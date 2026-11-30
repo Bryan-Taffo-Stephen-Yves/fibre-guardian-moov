@@ -120,6 +120,8 @@ test('Box muette : jamais bloquant pour le client (dossier fermé par l’équip
     for (let k = 0; k < 20; k++) { const d = VW.openDossier(t.store, t.awa, Date.now()); assert.ok(d); t.store.run("UPDATE noc_incidents SET status='closed' WHERE id=?", d.id); }
     J.settleBox(t.store, J.get(t.store, t.awa));
     assert.ok(J.get(t.store, t.awa).incidents.filter(i => i.channel === 'box').length <= 6);
+    const refs = J.get(t.store, t.awa).incidents.map(i => i.reference);
+    assert.equal(new Set(refs).size, refs.length, 'chaque dossier garde sa propre référence');
     assert.ok(J.reportByCode(t.store, t.awa, {kind: 'outage', description: 'Plus d’internet du tout', zone: 'Yopougon · Niangon'}));
   } finally { t.close(); VT.setVendorFetch(null); }
 });
