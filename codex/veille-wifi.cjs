@@ -46,8 +46,8 @@ const night = t => { const h = new Date(t).getUTCHours(); return h >= NIGHT[0] &
 // Ce que voit le propriétaire : surveillance active ou non, appareils habituels, nouveaux appareils à reconnaître, dernières alertes.
 function view(s, uid, now = Date.now()) {
   const w = row(s, uid), learning = !!w.on && now - w.on < LEARN_MS;
-  return {on: !!w.on, since: w.on || null, learning, learnLeft: learning ? Math.ceil((LEARN_MS - (now - w.on)) / 1000) : 0, usual: w.known.length,
-    pending: w.pending.filter(p => !p.refused).map(p => ({id: p.id, label: p.label, at: p.at, night: !!p.night})).reverse(),
+  return {on: !!w.on, since: w.on || null, learning, learnLeft: learning ? Math.ceil((LEARN_MS - (now - w.on)) / 1000) : 0, usual: w.known.filter(k => !k.startsWith('x:')).length,
+    pending: w.pending.map(p => ({id: p.id, label: p.label, at: p.at, night: !!p.night})).reverse(), message: asked(s, uid, now),
     log: w.log.map(l => ({kind: l.kind, text: l.text, at: l.at, whatsapp: l.channel === 'whatsapp'})).reverse()};
 }
 
@@ -77,17 +77,27 @@ function mine(s, uid, id) {
 // sur la box). Une seule demande ouverte à la fois (service-client.cjs) ; le client voit l'heure limite de l'appel.
 function notMine(s, uid, id, now = Date.now()) {
   insist(typeof id === 'string' && /^[0-9a-f]{12}$/.test(id), 'Appareil inconnu.');
-  const w = row(s, uid), p = w.pending.find(x => x.id === id && !x.refused);
+  insist(require('./operator-store.cjs').role(s, uid) === 'subscriber', 'Réservé aux clients.', 403);
+  const w = row(s, uid), p = w.pending.find(x => x.id === id);
   insist(p, 'Appareil inconnu.', 404);
   const SC = require('./service-client.cjs');
   const did = SC.open(s, {uid, kind: 'intrus', ref: uid, title: 'Changer le mot de passe du Wi-Fi',
     detail: 'Le client ne connaît pas l’appareil “' + p.label + '”, arrivé sur son Wi-Fi à ' + hhmm(p.at) + '. Appelez-le et changez avec lui le mot de passe du Wi-Fi (à distance, depuis la gestion des box), puis notez « Réglé au téléphone ».', silent: true}, now);
   const due = s.get('SELECT due FROM sc_demandes WHERE id=?', did)?.due || now;
-  p.refused = now;
+  // L'appareil refusé sort de la liste et n'est plus jamais signalé (« x: » : refusé, il ne compte pas dans les habituels).
+  w.pending = w.pending.filter(x => x.id !== id);
+  if (!w.known.includes('x:' + id)) w.known.push('x:' + id);
   save(s, uid, w);
-  const message = 'C’est noté. Un conseiller Moov vous appelle avant ' + SC.when(due, now) + ' pour changer avec vous le mot de passe du Wi-Fi.';
-  SC.notify(s, uid, 'Appareil inconnu : Moov vous rappelle', message, now);
-  return {...view(s, uid, now), message};
+  SC.notify(s, uid, 'Appareil inconnu : Moov vous rappelle', callText(SC, due, now), now);
+  return view(s, uid, now);
+}
+const callText = (SC, due, now) => 'C’est noté. Un conseiller Moov vous appelle avant ' + SC.when(due, now) + ' pour changer avec vous le mot de passe du Wi-Fi.';
+// Tant que la demande « Pas à moi » est ouverte, l'écran Appareils le redit (il se rafraîchit toutes les 6 secondes).
+function asked(s, uid, now = Date.now()) {
+  try {
+    const d = s.get("SELECT due FROM sc_demandes WHERE user_id=? AND kind='intrus' AND status IN ('recue','prise','appele','recours') ORDER BY created DESC LIMIT 1", uid);
+    return d ? callText(require('./service-client.cjs'), d.due, now) : null;
+  } catch { return null; }
 }
 
 // Les textes : courts, en mots simples, avec ce qu'il faut faire.
@@ -109,7 +119,7 @@ function scan(s, uid, devices, now = Date.now()) {
   for (const d of devices.slice(0, 64)) {
     if (!d?.mac || d.kind === 'box' || d.kind === 'partage' || d.kind === 'pc') continue;
     const id = wid(s, uid, d.mac);
-    if (w.known.includes(id) || w.pending.some(p => p.id === id)) continue;
+    if (w.known.includes(id) || w.known.includes('x:' + id) || w.pending.some(p => p.id === id)) continue;
     if (learning) { w.known.push(id); continue; }
     const label = String(d.label || 'Appareil').slice(0, 60), alert = {kind: 'nouveau', id, text: textNew(label, now), at: now};
     w.pending.push({id, label, at: now, night: night(now)});

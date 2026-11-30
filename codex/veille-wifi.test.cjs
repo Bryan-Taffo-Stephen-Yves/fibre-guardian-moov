@@ -276,8 +276,16 @@ test('« Pas à moi » : l’appareil n’est plus proposé, et un conseiller Mo
     assert.match(r.data.message, /^C’est noté\. Un conseiller Moov vous appelle avant .+ pour changer avec vous le mot de passe du Wi-Fi\.$/);
     assert.equal(r.data.usual, 0, 'un appareil refusé ne devient pas habituel');
     assert.equal((await t.call(awa, '/veille', {notMine: alert.id})).status, 404, 'déjà traité');
-    // Le même appareil revu par le PC : pas de nouvelle alerte.
+    // Le même appareil revu par le PC : pas de nouvelle alerte, même après 10 autres nouveaux appareils.
     assert.equal(VW.scan(t.store, t.awa, [{mac: 'AA:BB:CC:00:11:22', label: 'android-7f3a'}]).length, 0);
+    VW.scan(t.store, t.awa, Array.from({length: 10}, (_, k) => ({mac: 'AA:BB:CC:00:22:' + String(10 + k), label: 'x' + k})));
+    assert.equal(VW.scan(t.store, t.awa, [{mac: 'AA:BB:CC:00:11:22', label: 'android-7f3a'}]).length, 0, 'jamais resignalé');
+    // Le message reste affiché tant que la demande est ouverte (l'écran se rafraîchit).
+    assert.match((await t.call(awa, '/veille')).data.message, /Un conseiller Moov vous appelle avant/);
+    // Un compte de l'équipe Moov ne remplit pas la file « À rappeler » avec ce bouton.
+    VW.toggle(t.store, t.chef, true, {now: Date.now() - VW.LEARN_MS - 1000});
+    const [own] = VW.scan(t.store, t.chef, [{mac: 'AA:BB:CC:00:33:44', label: 'pc'}]);
+    assert.equal((await t.call(chef, '/veille', {notMine: own.id})).status, 403);
     // Côté Moov : la demande est dans la file « À rappeler », avec ce qu'il faut faire.
     const q = (await t.call(chef, '/noc/service-client')).data;
     const d = JSON.stringify(q);
