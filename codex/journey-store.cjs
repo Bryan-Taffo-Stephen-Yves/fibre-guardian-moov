@@ -233,6 +233,13 @@ function reportByCode(s,uid,{kind,description,zone}){return s.transaction(()=>{l
  insist(!active(st),'Un incident est déjà ouvert sur votre segment.',409);insist(st.incidents.length<15,'Maximum 15 incidents dans ce parcours.');
  const incident=openIncident(st,now,{zone:zone||st.zone,description:paragraph(description,'Description',500),kind,channel:'ussd'});
  require('./noc-store.cjs').importReport(s,uid,incident,{mode:'demo',source:'ussd'});st.version++;put(s,uid,st);return incident;});}
+// La box se signale toute seule : le PC branché sur le Wi-Fi du client (veille-wifi.cjs) se tait depuis une minute.
+// Guardian ouvre lui-même le dossier, le même que si le client avait signalé la panne : il n'a pas besoin d'appeler.
+// Rien n'est ouvert si un dossier est déjà en cours sur sa ligne (panne du quartier ou signalement du client).
+function reportByBox(s,uid,{from=Date.now()}={}){return s.transaction(()=>{let st=get(s,uid);if(!st){st=seed();put(s,uid,st);}
+ if(active(st)||st.incidents.length>=15)return null;const zone=require('./noc-store.cjs').memberZone(s,uid)?.zone||st.zone,d=new Date(from);
+ const incident=openIncident(st,Date.now(),{zone,description:'Box muette depuis '+d.getUTCHours()+' h '+String(d.getUTCMinutes()).padStart(2,'0')+' : Guardian ne reçoit plus rien du Wi-Fi du client (box coupée ou débranchée, ou ordinateur de surveillance éteint).',kind:'outage',channel:'box'});
+ require('./noc-store.cjs').importReport(s,uid,incident,{mode:'demo',source:'box'});st.version++;put(s,uid,st);return incident;});}
 function act(s,uid,d){return s.transaction(()=>{let st=get(s,uid);insist(st,'Démarrez votre démonstration.',409);// Marquer des messages comme lus ne dépend d'aucune version et n'en crée pas : ça ne fait jamais échouer une autre action du client.
  insist(d.type==='read'||d.version===st.version,'Le parcours a été actualisé. Réessayez.',409);const now=Date.now();applyNextPlan(st,now);
  usage.observe(s,uid,{...st,sharedIncident:sharedFault(s,uid)},now);
@@ -371,4 +378,4 @@ function boxPhoto(s,uid,d,reading){return s.transaction(()=>{const st=get(s,uid)
  st.messages.push({id:id(),role:'user',text:'Voici une photo de ma box.',photo:true},{id:id(),role:'assistant',text:r.message,facts:r.facts,action:r.action,verdict:r.verdict,concord:r.concord,...(voice?{voice}:{})});st.messages=st.messages.slice(-30);
  audit(st,'photo.read',(reading.source==='claude'?'Lecture Guardian':'Lecture sur le téléphone')+' · '+(r.verdict||'à reprendre')+' · photo non conservée');st.version++;put(s,uid,st);return snapshotFor(s,uid,st);});}
 function refine(s,uid,messageId,text){const st=get(s,uid);if(!st)return null;const m=st.messages.find(x=>x.id===messageId&&x.role==='assistant');if(!m)return snapshotFor(s,uid,st);m.text=text;put(s,uid,st);return snapshotFor(s,uid,st);}
-module.exports={notify,openIncident,PLANS,applyNextPlan,nextMonth,prorata,upgradeQuote,monthPrice,upgradeCosts,intent,optical,migrate,seed,get,put,snapshot,snapshotFor,active,sharedFault,TRIP,reportByCode,STEPS,LABELS,refine,boxPhoto,requestOtp,verifyOtp,act,reportReal,realReports,respondReal};
+module.exports={notify,openIncident,PLANS,applyNextPlan,nextMonth,prorata,upgradeQuote,monthPrice,upgradeCosts,intent,optical,migrate,seed,get,put,snapshot,snapshotFor,active,sharedFault,TRIP,reportByCode,reportByBox,STEPS,LABELS,refine,boxPhoto,requestOtp,verifyOtp,act,reportReal,realReports,respondReal};
