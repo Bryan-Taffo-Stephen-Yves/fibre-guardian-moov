@@ -19,11 +19,11 @@ function causeOf(plan,alarm){
 function snapshot(s,uid,now=Date.now()){
  const mine=s.get('SELECT segment_id FROM noc_members WHERE user_id=?',uid)?.segment_id||null;
  const quartiers=s.all('SELECT id,zone,online,total,alarm FROM noc_segments ORDER BY id').map(g=>{
-  const row=s.get("SELECT * FROM noc_incidents WHERE segment_id=? AND mode='demo' AND status IN ("+OPEN.map(()=>'?').join(',')+") ORDER BY created DESC LIMIT 1",g.id,...OPEN);
+  const row=s.get("SELECT * FROM noc_incidents WHERE segment_id=? AND mode='demo' AND source IS NOT 'box' AND status IN ("+OPEN.map(()=>'?').join(',')+") ORDER BY created DESC LIMIT 1",g.id,...OPEN);
   const i=row?{...row,plan:row.plan?JSON.parse(row.plan):null}:null;
   const z=plainZone(g.zone),off=Math.max(0,g.total-g.online);
   const cause=i||g.alarm!=='NONE'||off>0?causeOf(i?.plan,g.alarm):null;
-  const state=cause==='debit'?'lent':cause==='courant'?'courant':cause?'panne':s.get("SELECT 1 AS x FROM noc_incidents WHERE segment_id=? AND mode='demo' AND status='resolved' AND updated>=?",g.id,now-RECENT)?'retabli':'normal';
+  const state=cause==='debit'?'lent':cause==='courant'?'courant':cause?'panne':s.get("SELECT 1 AS x FROM noc_incidents WHERE segment_id=? AND mode='demo' AND source IS NOT 'box' AND status='resolved' AND updated>=?",g.id,now-RECENT)?'retabli':'normal';
   let retour=null;
   if(i){const e=A.estimate(i,s.all('SELECT kind,at FROM noc_events WHERE incident_id=? ORDER BY at,rowid',i.id),now);if(e?.at)retour=A.clock(Math.ceil(e.at/300000)*300000);}
   return {id:g.id,commune:z.commune,quartier:z.area,state,cause,boxEteintes:off,box:g.total,etape:i?STEP[i.status]||null:null,retour,chezMoi:g.id===mine};

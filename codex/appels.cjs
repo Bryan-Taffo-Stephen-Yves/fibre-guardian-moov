@@ -97,7 +97,7 @@ function stats(s,now=Date.now()){
   const informed=s.get('SELECT COUNT(DISTINCT n.user_id) AS n FROM noc_notifications n JOIN noc_events e ON e.id=n.event_id JOIN noc_members m ON m.user_id=n.user_id WHERE e.incident_id=?',i.id).n;
   const opened=s.get('SELECT COUNT(DISTINCT n.user_id) AS n FROM noc_notifications n JOIN noc_events e ON e.id=n.event_id JOIN noc_members m ON m.user_id=n.user_id WHERE e.incident_id=? AND n.read_at IS NOT NULL',i.id).n;
   const callers=new Set(s.all("SELECT user_id FROM noc_calls WHERE incident_id=? AND outcome='called'",i.id).map(r=>r.user_id));
-  for(const r of s.all("SELECT reporter FROM noc_incidents WHERE segment_id=? AND source<>'telemetry' AND reporter IS NOT NULL AND created>=? AND created<=?",i.segment_id,i.created,end))callers.add(r.reporter);
+  for(const r of s.all("SELECT reporter FROM noc_incidents WHERE segment_id=? AND source NOT IN ('telemetry','box') AND reporter IS NOT NULL AND created>=? AND created<=?",i.segment_id,i.created,end))callers.add(r.reporter);
   const reassured=s.get("SELECT COUNT(*) AS n FROM noc_calls WHERE incident_id=? AND outcome<>'called'",i.id).n;
   const zone=String(i.zone||i.segment_id||'').split(' · ');
   return {id:i.id,segment:i.segment_id,zone:zone[1]&&zone[1]!==zone[0]?zone[1]:zone[0],status:i.status,open:OPEN(i),informed,opened,reassured,called:callers.size,avoided:Math.max(0,informed-callers.size)};
