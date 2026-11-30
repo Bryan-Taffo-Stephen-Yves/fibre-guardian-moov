@@ -63,7 +63,7 @@ function tick(s,now=Date.now()){
 }
 
 // Ce que dit le serveur vocal quand le client appelle Moov depuis l'application.
-const CAUSE={FIBER_CUT_DISTRIBUTION:'un câble de fibre est coupé',ROADWORK_CUT:'un chantier a arraché un câble',CABINET_FLOOD:'une armoire de rue a pris l’eau',CABLE_THEFT:'un câble a été endommagé',OLT_FAILURE:'un équipement central est en panne',UPLINK_CONGESTION:'le réseau est très chargé',POWER_OUTAGE:'le courant est coupé (CIE)',DROP_CABLE:'un câble est tombé dans la rue',POLE_DAMAGE:'un poteau est endommagé',CABINET_OPEN:'un boîtier de rue est abîmé'};
+const CAUSE={FIBER_CUT_DISTRIBUTION:'un câble de fibre est coupé',ROADWORK_CUT:'un chantier a arraché un câble',CABINET_FLOOD:'une armoire de rue a pris l’eau',CABLE_THEFT:'un câble a été endommagé',OLT_FAILURE:'un équipement central est en panne',UPLINK_CONGESTION:'le réseau est très chargé',POWER_OUTAGE:'le courant est coupé (CIE)',DROP_CABLE:'un câble est tombé dans la rue',POLE_DAMAGE:'un poteau est endommagé',CABINET_OPEN:'un boîtier de rue est abîmé',BOX_SILENT:'votre box ne répond plus'};
 const STAGE={proposed:'Une équipe Moov prépare l’intervention.',approved:'L’intervention est validée.',dispatched:'Un technicien est affecté.',en_route:'Le technicien est en route.',on_site:'Le technicien est sur place.',verifying:'La réparation est faite, nous vérifions.'};
 // Réseau saturé : rien n'est coupé, internet est lent. Le serveur vocal et Guardian ne disent jamais « coupé » dans ce cas.
 const SLOW=cause=>cause==='UPLINK_CONGESTION';

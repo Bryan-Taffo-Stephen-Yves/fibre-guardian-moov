@@ -89,6 +89,28 @@ test('Box débranchée : Guardian ouvre le dossier lui-même, prévient le clien
   } finally { t.close(); VT.setVendorFetch(null); VW.BEATS.clear(); }
 });
 
+test('Box muette : l’équipe Moov reçoit une consigne claire (appeler le client d’abord), pas « vérification terrain »', async () => {
+  VT.setVendorFetch(async () => ({ok: false, status: 404, text: async () => ''}));
+  const t = await setup();
+  try {
+    const l = VT.link(t.store, t.awa);
+    await t.page('veille', l.token, {on: true});
+    await t.page('wifi', l.token, {...WIFI});
+    const last = VW.BEATS.get(t.awa).at;
+    await VW.check(t.store, () => null, {now: last + 70000});
+    const row = boxDossiers(t.store, t.awa)[0];
+    N.scan(t.store);
+    const i = N.overview(t.store, t.chef).incidents.find(x => x.id === row.id);
+    assert.equal(i.status, 'proposed');
+    assert.equal(i.plan.cause, 'BOX_SILENT');
+    assert.match(i.plan.title, /Box d’un seul client muette, le quartier va bien/);
+    assert.match(i.plan.first, /^D’abord, appelez le client/);
+    assert.match(i.plan.steps[0], /^Appeler le client/);
+    assert.match(i.plan.steps[2], /Guardian ferme le dossier tout seul/);
+    assert.equal(i.plan.dispatch, true, 'un technicien reste proposé si la box ne revient pas');
+  } finally { VW.BEATS.clear(); t.close(); }
+});
+
 test('Box muette pendant une panne du quartier : pas de dossier en plus, et les appels évités ne bougent pas', async () => {
   VT.setVendorFetch(async () => ({ok: false, status: 404, text: async () => ''}));
   const t = await setup();
