@@ -1,6 +1,6 @@
 # Brancher Fibre Guardian sur le vrai réseau Moov
 
-Ce document s'adresse à l'équipe informatique de Moov Africa Côte d'Ivoire. Il explique comment Fibre Guardian passe de la démonstration au vrai réseau **sans modifier l'application** : on règle quatre « prises », une par système Moov.
+Ce document s'adresse à l'équipe informatique de Moov Africa Côte d'Ivoire. Il explique comment Fibre Guardian passe de la démonstration au vrai réseau **sans modifier l'application** : on règle quatre « prises », une par système Moov, puis on l'ouvre depuis MyMoov (section 5).
 
 Tant qu'une prise n'a pas sa clé, elle est fermée (réponse 404) et l'application garde son simulateur. Dès que la clé est réglée sur le serveur, la prise s'ouvre. On peut brancher une seule prise, ou un seul quartier, pour un essai.
 
@@ -97,6 +97,20 @@ Content-Type: application/json
 
 - L'adresse doit être en `https`. Une petite passerelle HTTP devant le centre SMS (par exemple Kannel relié en SMPP) suffit.
 - Un échec n'arrête jamais le menu : il est noté et visible dans `GET /api/branchements`.
+
+## 5. Dans MyMoov : l'onglet « Ma fibre »
+
+MyMoov (l'application officielle de Moov Africa Côte d'Ivoire) sert à **acheter** : solde, forfaits, facture fibre, boutique. Fibre Guardian sert à **soigner** la fibre : diagnostic, panne du quartier, technicien, suivi jusqu'à la réparation. Les deux se complètent : Guardian devient l'onglet « Ma fibre » de MyMoov, puis de la future super-application.
+
+Comment on l'intègre, sans réécrire Guardian :
+
+1. **Une seule connexion.** Le client se connecte déjà à Guardian avec son numéro et un code reçu par SMS. Dans MyMoov, il est déjà connecté : MyMoov ouvre Guardian dans une vue web, avec son numéro reconnu par la prise « clients » (section 2). Pas de deuxième mot de passe.
+2. **Même numéro, tous les formats.** Guardian accepte `07 01 02 03 04`, `0701020304`, `225…` et `+225…`, et refuse un numéro ivoirien qui n'a pas 10 chiffres (au lieu de dire « ce numéro n'existe pas »).
+3. **Payer avec ce que MyMoov sait déjà faire.** La facture et le changement de forfait de Guardian passent par Moov Money, comme dans MyMoov.
+4. **Vendre au bon moment.** Quand Guardian voit un Wi-Fi faible dans une pièce, il propose ce que la boutique MyMoov vend déjà (répéteur, nouvelle box), au lieu d'une intervention.
+5. **Les alertes au même endroit.** Les messages de Guardian (panne du quartier, technicien en route, box qui ne répond plus) arrivent dans les notifications de MyMoov, et sur WhatsApp pour ceux qui l'ont choisi.
+
+Ce que Moov doit fournir : l'adresse de la vue web dans MyMoov, et la prise « clients » branchée. Le reste existe déjà dans Guardian.
 
 ## Ce qui reste à faire avec Moov pour un vrai lancement
 
