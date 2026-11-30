@@ -99,6 +99,11 @@ test('Box muette : l’équipe Moov reçoit une consigne claire (appeler le clie
     const last = VW.BEATS.get(t.awa).at;
     await VW.check(t.store, () => null, {now: last + 70000});
     const row = boxDossiers(t.store, t.awa)[0];
+    // Mesures du quartier périmées : Guardian ne dit pas « le quartier va bien » (ni dans le plan, ni au téléphone).
+    N.scan(t.store);
+    assert.equal(N.overview(t.store, t.chef).incidents.find(x => x.id === row.id).plan.cause, 'UNKNOWN');
+    assert.doesNotMatch(require('./appels.cjs').call(t.store, t.awa, {type: 'start'}).lines.join(' '), /va bien/);
+    t.store.run("UPDATE noc_incidents SET status='reported',plan=NULL WHERE id=?", row.id);
     N.refreshTelemetry(t.store); // mesures du quartier fraîches : « le quartier va bien » n'est dit que sur des mesures récentes
     N.scan(t.store);
     const i = N.overview(t.store, t.chef).incidents.find(x => x.id === row.id);
@@ -113,6 +118,14 @@ test('Box muette : l’équipe Moov reçoit une consigne claire (appeler le clie
     const voix = require('./appels.cjs').call(t.store, t.awa, {type: 'start'});
     assert.match(voix.lines.join(' '), /votre box ne répond plus\. Votre quartier, lui, va bien/);
     assert.doesNotMatch(voix.lines.join(' '), /coupé dans votre quartier|rien à faire/);
+    // Technicien affecté : le serveur vocal dit où il en est.
+    const v1 = N.overview(t.store, t.chef).incidents.find(x => x.id === row.id);
+    N.operate(t.store, t.chef, {type: 'approve', id: v1.id, version: v1.version, note: 'Client injoignable'});
+    const v2 = N.overview(t.store, t.chef).incidents.find(x => x.id === row.id);
+    N.operate(t.store, t.chef, {type: 'dispatch', id: v2.id, version: v2.version, technician: v2.plan.team.id, safety: true});
+    const voix2 = require('./appels.cjs').call(t.store, t.awa, {type: 'start'}).lines.join(' ');
+    assert.match(voix2, /Un technicien est affecté/);
+    assert.doesNotMatch(voix2, /un conseiller Moov vous appelle/);
   } finally { VW.BEATS.clear(); t.close(); }
 });
 
