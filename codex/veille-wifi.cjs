@@ -261,10 +261,22 @@ function heavyDevice(copy, now = Date.now()) {
 // surveille son Wi-Fi EN CE MOMENT (surveillance active et PC vivant : c'est son application que la salle regarde), puis
 // l'administrateur qui joue la scène, puis les téléphones de la salle du jury ouverte. Un client qui a activé la surveillance
 // il y a des semaines mais dont le PC est éteint ne reçoit rien. Un même numéro WhatsApp n'est prévenu qu'une fois.
+// Le PC du propriétaire doit être branché sur le réseau de démo de la salle du jury ouverte (même nom de Wi-Fi) : un vrai
+// client qui surveille son Wi-Fi chez lui au même moment ne reçoit jamais l'alerte jouée dans la Régie.
 function sceneOwner(s, adminUid, now = Date.now()) {
-  let watchers = [];
+  let watchers = [], net = null;
   try { watchers = s.all('SELECT user_id FROM wifi_watch WHERE on_at IS NOT NULL ORDER BY on_at DESC LIMIT 50').map(r => r.user_id); } catch {}
-  const VT = require('./vrai-test.cjs'), live = watchers.filter(u => { try { return VT.pcLive(s, u, now); } catch { return false; } });
+  try { net = s.get('SELECT n.ssid FROM jury_networks n JOIN jury_rooms r ON r.id=n.room WHERE r.closed=0 AND r.expires>? ORDER BY n.created DESC LIMIT 1', now)?.ssid || null; } catch {}
+  const VT = require('./vrai-test.cjs'), same = a => String(a || '').trim().toLowerCase();
+  const onScene = u => {
+    try {
+      return s.all('SELECT * FROM speed_links WHERE user_id=? AND expires>?', u, now).some(row => {
+        const r = VT.wifiRead(row);
+        return r.connected && (u === adminUid || (!!net && same(r.wifi?.ssid) === same(net)));
+      });
+    } catch { return false; }
+  };
+  const live = watchers.filter(onScene);
   return live.includes(adminUid) ? adminUid : live[0] || null;
 }
 async function regieHeavy(s, cfg, adminUid, copy, {fetchImpl = fetch, now = Date.now()} = {}) {

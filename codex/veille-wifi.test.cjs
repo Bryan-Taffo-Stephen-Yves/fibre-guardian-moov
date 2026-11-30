@@ -198,11 +198,16 @@ test('Surveillance du Wi-Fi : depuis l’écran Appareils (session), et « gross
     // Une autre cliente a activé la surveillance il y a longtemps, mais son PC est éteint : elle ne reçoit rien.
     const other = t.store.get("SELECT id FROM users WHERE email<>? AND email<>? AND email LIKE '%@demo.fibre-guardian.ci' LIMIT 1", DEMO.client.email, DEMO.admin.email).id;
     VW.toggle(t.store, other, true, {now: Date.now() - 30 * 86400000});
-    // Le PC d'Awa surveille son Wi-Fi en ce moment : c'est elle, la propriétaire de la scène.
-    const l = VT.link(t.store, t.awa); await t.page('wifi', l.token, {...WIFI});
+    // Un vrai client surveille son Wi-Fi chez lui au même moment (autre réseau) : il ne reçoit rien.
+    const home = t.store.get("SELECT id FROM users WHERE email<>? AND email<>? AND id<>? AND email LIKE '%@demo.fibre-guardian.ci' LIMIT 1", DEMO.client.email, DEMO.admin.email, other).id;
+    VW.toggle(t.store, home, true);
+    const lh = VT.link(t.store, home); await t.page('wifi', lh.token, {...WIFI, ssid: 'Wi-Fi-Maison-Yao'});
+    // Le PC d'Awa est sur le réseau de démo de la salle : c'est elle, la propriétaire de la scène.
+    const l = VT.link(t.store, t.awa); await t.page('wifi', l.token, {...WIFI, ssid: 'MOOV-FIBRE-DEMO'});
     const r = await t.call(chef, '/regie', {type: 'heavy'});
     assert.equal(r.status, 200); assert.equal(r.data.heavy.whatsapp, 0);
     assert.equal(VW.view(t.store, other).log.length, 0, 'un client dont le PC est éteint ne reçoit pas l’alerte de la scène');
+    assert.equal(VW.view(t.store, home).log.length, 0, 'un client chez lui, sur un autre Wi-Fi, ne reçoit pas l’alerte de la scène');
     assert.match(r.data.heavy.text, /utilise beaucoup de données : 18 Go depuis \d+ h, 6 fois plus que d’habitude/);
     const v = (await t.call(chef, '/veille')).data;
     assert.equal(v.log[0].kind, 'conso', 'l’alerte arrive aussi dans l’application de l’administrateur');
@@ -221,6 +226,8 @@ test('Grosse consommation (Régie) : le client propriétaire d’abord, et un nu
   const t = await setup();
   try {
     VW.toggle(t.store, t.awa, true);
+    t.store.run('INSERT INTO jury_rooms VALUES(?,?,?,?,?,0)', 'salle-1', 'ABCD', t.chef, Date.now(), Date.now() + 3600000);
+    t.store.run('INSERT INTO jury_networks VALUES(?,?,?)', 'salle-1', WIFI.ssid, Date.now());
     const l = VT.link(t.store, t.awa); await t.page('wifi', l.token, {...WIFI});
     const phone = '2250701020304', sent = [];
     t.store.run('INSERT INTO wa_accounts VALUES(?,?,?)', t.awa, phone, Date.now());
