@@ -257,21 +257,29 @@ function heavyDevice(copy, now = Date.now()) {
   return {label, usage: usage || 'de la vidéo en continu depuis plusieurs heures', gb: 18, times: 6, since: from.getUTCHours() + ' h'};
 }
 
-// Qui reçoit l'alerte « grosse consommation » : d'abord le propriétaire du Wi-Fi surveillé (le client qui a branché son PC et
-// activé « Me prévenir sur WhatsApp » : c'est son application que la salle regarde), puis les téléphones de la salle du jury
-// ouverte, puis l'administrateur qui joue la scène. Un même numéro WhatsApp n'est prévenu qu'une fois.
+// Qui reçoit l'alerte « grosse consommation » : d'abord le propriétaire du Wi-Fi de la scène, c'est-à-dire le compte dont le PC
+// surveille son Wi-Fi EN CE MOMENT (surveillance active et PC vivant : c'est son application que la salle regarde), puis
+// l'administrateur qui joue la scène, puis les téléphones de la salle du jury ouverte. Un client qui a activé la surveillance
+// il y a des semaines mais dont le PC est éteint ne reçoit rien. Un même numéro WhatsApp n'est prévenu qu'une fois.
+function sceneOwner(s, adminUid, now = Date.now()) {
+  let watchers = [];
+  try { watchers = s.all('SELECT user_id FROM wifi_watch WHERE on_at IS NOT NULL ORDER BY on_at DESC LIMIT 50').map(r => r.user_id); } catch {}
+  const VT = require('./vrai-test.cjs'), live = watchers.filter(u => { try { return VT.pcLive(s, u, now); } catch { return false; } });
+  return live.includes(adminUid) ? adminUid : live[0] || null;
+}
 async function regieHeavy(s, cfg, adminUid, copy, {fetchImpl = fetch, now = Date.now()} = {}) {
-  let users = [], owners = [];
+  let users = [];
   try { users = s.all('SELECT m.user_id FROM jury_members m JOIN jury_rooms r ON r.id=m.room AND r.closed=0 AND r.expires>? ORDER BY m.number LIMIT 60', now).map(r => r.user_id); } catch {}
-  try { owners = s.all('SELECT user_id FROM wifi_watch WHERE on_at IS NOT NULL ORDER BY on_at DESC LIMIT 20').map(r => r.user_id); } catch {}
-  // Sans copie du Wi-Fi : la télévision de la liste Appareils du propriétaire, pour que « Gérer » la retrouve sous le même nom.
+  const owner = sceneOwner(s, adminUid, now);
+  // Le propriétaire est un client (pas le compte de la Régie) : l'appareil nommé est la télévision de SA liste Appareils,
+  // pour que « Gérer » la retrouve sous le même nom. Sinon, l'appareil de la copie du Wi-Fi de la Régie, comme avant.
   let tv = null;
-  try { tv = (require('./journey-store.cjs').get(s, owners[0])?.devices || []).find(d => !d.guest && /\btv\b|télé/i.test(d.name || ''))?.name || null; } catch {}
-  const found = heavyDevice(copy, now), device = !copy?.devices?.length && tv ? {...found, label: tv} : found;
+  if (owner && owner !== adminUid) try { tv = (require('./journey-store.cjs').get(s, owner)?.devices || []).find(d => !d.guest && /\btv\b|télé/i.test(d.name || ''))?.name || null; } catch {}
+  const found = heavyDevice(owner && owner !== adminUid ? null : copy, now), device = tv ? {...found, label: tv} : found;
   const alert = heavy(device, now), sent = new Set();
   let whatsapp = 0;
-  for (const uid of [...new Set([...owners, ...users, adminUid])]) if ((await deliver(s, cfg, uid, alert, {fetchImpl, now, sent})).channel === 'whatsapp') whatsapp++;
-  return {device: device.label, text: alert.text, phones: users.length, owners: owners.filter(u => u !== adminUid).length, whatsapp};
+  for (const uid of [...new Set([owner, adminUid, ...users].filter(Boolean))]) if ((await deliver(s, cfg, uid, alert, {fetchImpl, now, sent})).channel === 'whatsapp') whatsapp++;
+  return {device: device.label, text: alert.text, phones: users.length, owners: owner && owner !== adminUid ? 1 : 0, whatsapp};
 }
 
-module.exports = {openDossier, noteBack, inApp, TITLES, beat, check, beatHook, textDown, textBack, textUnstable, SILENT_MS, BEATS, regieHeavy, migrate, view, toggle, mine, scan, heavy, heavyDevice, deliver, hook, keepLink, isOn, phoneOf, textNew, textHeavy, wid, LEARN_MS, HOUR_MAX};
+module.exports = {sceneOwner, openDossier, noteBack, inApp, TITLES, beat, check, beatHook, textDown, textBack, textUnstable, SILENT_MS, BEATS, regieHeavy, migrate, view, toggle, mine, scan, heavy, heavyDevice, deliver, hook, keepLink, isOn, phoneOf, textNew, textHeavy, wid, LEARN_MS, HOUR_MAX};

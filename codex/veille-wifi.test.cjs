@@ -195,8 +195,14 @@ test('Surveillance du Wi-Fi : depuis l’écran Appareils (session), et « gross
     assert.equal((await t.call(awa, '/regie', {type: 'heavy'})).status, 403, 'un client ne joue pas la Régie');
     assert.equal((await t.call(chef, '/regie', {type: 'heavy'})).status, 409, 'salle fermée');
     assert.equal((await t.call(chef, '/regie', {type: 'open', ssid: 'MOOV-FIBRE-DEMO'})).status, 200);
+    // Une autre cliente a activé la surveillance il y a longtemps, mais son PC est éteint : elle ne reçoit rien.
+    const other = t.store.get("SELECT id FROM users WHERE email<>? AND email<>? AND email LIKE '%@demo.fibre-guardian.ci' LIMIT 1", DEMO.client.email, DEMO.admin.email).id;
+    VW.toggle(t.store, other, true, {now: Date.now() - 30 * 86400000});
+    // Le PC d'Awa surveille son Wi-Fi en ce moment : c'est elle, la propriétaire de la scène.
+    const l = VT.link(t.store, t.awa); await t.page('wifi', l.token, {...WIFI});
     const r = await t.call(chef, '/regie', {type: 'heavy'});
     assert.equal(r.status, 200); assert.equal(r.data.heavy.whatsapp, 0);
+    assert.equal(VW.view(t.store, other).log.length, 0, 'un client dont le PC est éteint ne reçoit pas l’alerte de la scène');
     assert.match(r.data.heavy.text, /utilise beaucoup de données : 18 Go depuis \d+ h, 6 fois plus que d’habitude/);
     const v = (await t.call(chef, '/veille')).data;
     assert.equal(v.log[0].kind, 'conso', 'l’alerte arrive aussi dans l’application de l’administrateur');
@@ -215,6 +221,7 @@ test('Grosse consommation (Régie) : le client propriétaire d’abord, et un nu
   const t = await setup();
   try {
     VW.toggle(t.store, t.awa, true);
+    const l = VT.link(t.store, t.awa); await t.page('wifi', l.token, {...WIFI});
     const phone = '2250701020304', sent = [];
     t.store.run('INSERT INTO wa_accounts VALUES(?,?,?)', t.awa, phone, Date.now());
     t.store.run('INSERT INTO wa_accounts VALUES(?,?,?)', t.chef, phone, Date.now());
