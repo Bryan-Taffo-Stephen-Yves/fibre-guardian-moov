@@ -200,6 +200,30 @@ test('Surveillance du Wi-Fi : depuis l’écran Appareils (session), et « gross
     assert.match(r.data.heavy.text, /utilise beaucoup de données : 18 Go depuis \d+ h, 6 fois plus que d’habitude/);
     const v = (await t.call(chef, '/veille')).data;
     assert.equal(v.log[0].kind, 'conso', 'l’alerte arrive aussi dans l’application de l’administrateur');
+    // Le client qui surveille son Wi-Fi est le propriétaire : l'alerte arrive dans SON application (Mes messages, Appareils).
+    assert.equal(r.data.heavy.owners, 1);
+    const mine = (await t.call(awa, '/veille')).data;
+    assert.equal(mine.log[0].kind, 'conso', 'le propriétaire du Wi-Fi surveillé reçoit l’alerte');
+    const st = require('./journey-store.cjs').get(t.store, t.awa);
+    assert.equal(st.notifications[0].title, 'Un appareil consomme beaucoup');
+    assert.equal(st.notifications[0].page, 'devices');
+    assert.match(r.data.heavy.text, /« LG TV du salon »/, 'le même nom que dans l’écran Appareils du client, où se trouve « Gérer »');
+  } finally { t.close(); }
+});
+
+test('Grosse consommation (Régie) : le client propriétaire d’abord, et un numéro relié à deux comptes ne reçoit qu’un WhatsApp', async () => {
+  const t = await setup();
+  try {
+    VW.toggle(t.store, t.awa, true);
+    const phone = '2250701020304', sent = [];
+    t.store.run('INSERT INTO wa_accounts VALUES(?,?,?)', t.awa, phone, Date.now());
+    t.store.run('INSERT INTO wa_accounts VALUES(?,?,?)', t.chef, phone, Date.now());
+    const cfg = {provider: 'greenapi', id: '1', token: 't', url: 'https://wa.test', clients: [], list: []};
+    const fetchImpl = async (url, o) => { sent.push(JSON.parse(o.body).chatId); return {ok: true, status: 200, json: async () => ({})}; };
+    const r = await VW.regieHeavy(t.store, cfg, t.chef, null, {fetchImpl});
+    assert.equal(r.whatsapp, 1); assert.deepEqual(sent, [phone + '@c.us']);
+    assert.equal(VW.view(t.store, t.awa).log[0].whatsapp, true, 'le WhatsApp est compté chez le client, pas chez l’administrateur');
+    assert.equal(VW.view(t.store, t.chef).log[0].whatsapp, false);
   } finally { t.close(); }
 });
 

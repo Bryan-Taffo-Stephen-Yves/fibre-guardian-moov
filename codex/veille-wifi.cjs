@@ -116,10 +116,12 @@ function phoneOf(s, cfg, uid) {
 }
 
 // L'alerte est toujours notée dans l'application ; elle part aussi sur WhatsApp si le compte en a un (6 par heure au plus).
-async function deliver(s, cfg, uid, alert, {fetchImpl = fetch, now = Date.now()} = {}) {
+// sent : numéros déjà prévenus pour cette même alerte (un téléphone relié à deux comptes ne la reçoit qu'une fois).
+async function deliver(s, cfg, uid, alert, {fetchImpl = fetch, now = Date.now(), sent = null} = {}) {
   const w = row(s, uid), WA = require('./whatsapp.cjs');
   const recent = w.log.filter(l => l.channel === 'whatsapp' && now - l.at < 3600000).length;
-  const phone = cfg && recent < HOUR_MAX && !WA.full(s, cfg, now) ? phoneOf(s, cfg, uid) : null;
+  let phone = cfg && recent < HOUR_MAX && !WA.full(s, cfg, now) ? phoneOf(s, cfg, uid) : null;
+  if (phone && sent) { if (sent.has(phone)) phone = null; else sent.add(phone); }
   let channel = 'app';
   if (phone) {
     try { await WA.PROVIDERS[cfg.provider].send(cfg, phone, 'Moov Africa · Fibre Guardian\n\n' + alert.text, fetchImpl); channel = 'whatsapp'; }
@@ -255,14 +257,21 @@ function heavyDevice(copy, now = Date.now()) {
   return {label, usage: usage || 'de la vidéo en continu depuis plusieurs heures', gb: 18, times: 6, since: from.getUTCHours() + ' h'};
 }
 
-// Les téléphones de la salle du jury ouverte (et l'administrateur qui joue la scène) : chacun reçoit l'alerte « grosse consommation ».
+// Qui reçoit l'alerte « grosse consommation » : d'abord le propriétaire du Wi-Fi surveillé (le client qui a branché son PC et
+// activé « Me prévenir sur WhatsApp » : c'est son application que la salle regarde), puis les téléphones de la salle du jury
+// ouverte, puis l'administrateur qui joue la scène. Un même numéro WhatsApp n'est prévenu qu'une fois.
 async function regieHeavy(s, cfg, adminUid, copy, {fetchImpl = fetch, now = Date.now()} = {}) {
-  let users = [];
+  let users = [], owners = [];
   try { users = s.all('SELECT m.user_id FROM jury_members m JOIN jury_rooms r ON r.id=m.room AND r.closed=0 AND r.expires>? ORDER BY m.number LIMIT 60', now).map(r => r.user_id); } catch {}
-  const device = heavyDevice(copy, now), alert = heavy(device, now);
+  try { owners = s.all('SELECT user_id FROM wifi_watch WHERE on_at IS NOT NULL ORDER BY on_at DESC LIMIT 20').map(r => r.user_id); } catch {}
+  // Sans copie du Wi-Fi : la télévision de la liste Appareils du propriétaire, pour que « Gérer » la retrouve sous le même nom.
+  let tv = null;
+  try { tv = (require('./journey-store.cjs').get(s, owners[0])?.devices || []).find(d => !d.guest && /\btv\b|télé/i.test(d.name || ''))?.name || null; } catch {}
+  const found = heavyDevice(copy, now), device = !copy?.devices?.length && tv ? {...found, label: tv} : found;
+  const alert = heavy(device, now), sent = new Set();
   let whatsapp = 0;
-  for (const uid of [adminUid, ...users.filter(u => u !== adminUid)]) if ((await deliver(s, cfg, uid, alert, {fetchImpl, now})).channel === 'whatsapp') whatsapp++;
-  return {device: device.label, text: alert.text, phones: users.length, whatsapp};
+  for (const uid of [...new Set([...owners, ...users, adminUid])]) if ((await deliver(s, cfg, uid, alert, {fetchImpl, now, sent})).channel === 'whatsapp') whatsapp++;
+  return {device: device.label, text: alert.text, phones: users.length, owners: owners.filter(u => u !== adminUid).length, whatsapp};
 }
 
 module.exports = {openDossier, noteBack, inApp, TITLES, beat, check, beatHook, textDown, textBack, textUnstable, SILENT_MS, BEATS, regieHeavy, migrate, view, toggle, mine, scan, heavy, heavyDevice, deliver, hook, keepLink, isOn, phoneOf, textNew, textHeavy, wid, LEARN_MS, HOUR_MAX};
