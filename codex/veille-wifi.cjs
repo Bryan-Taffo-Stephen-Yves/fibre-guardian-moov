@@ -179,8 +179,20 @@ function openDossier(s, uid, from) {
   try { const i = require('./journey-store.cjs').reportByBox(s, uid, {from}); return i ? {id: i.id, ref: require('./noc-store.cjs').ref(i.id)} : null; } catch { return null; }
 }
 // Quand la box répond de nouveau, le dossier ouvert par Guardian le note : l'équipe voit que la connexion est revenue.
+// Si aucun technicien n'est encore parti (dossier reçu, plan à valider ou validé), Guardian ferme le dossier : rien à réparer.
+// Si un technicien est déjà en route ou sur place, le dossier reste ouvert : c'est lui qui vérifie et termine.
+const BEFORE_TRIP = ['reported', 'proposed', 'approved', 'rejected'];
 function noteBack(s, dossier, from, at) {
-  try { const N = require('./noc-store.cjs'), i = s.get('SELECT status FROM noc_incidents WHERE id=?', dossier); if (i && !['closed', 'resolved'].includes(i.status)) N.event(s, dossier, null, 'box.back', 'La box répond de nouveau depuis ' + hhmm(at) + ' (coupée ' + minutes(at - from) + '). Mesure réelle envoyée par le Wi-Fi du client.', {from, at}); } catch {}
+  try {
+    const N = require('./noc-store.cjs'), i = s.get('SELECT status,reporter FROM noc_incidents WHERE id=?', dossier);
+    if (!i || ['closed', 'resolved'].includes(i.status)) return;
+    N.event(s, dossier, null, 'box.back', 'La box répond de nouveau depuis ' + hhmm(at) + ' (coupée ' + minutes(at - from) + '). Mesure réelle envoyée par le Wi-Fi du client.', {from, at});
+    if (!BEFORE_TRIP.includes(i.status)) return;
+    s.run("UPDATE noc_incidents SET status='closed',updated=?,version=version+1 WHERE id=?", at, dossier);
+    N.event(s, dossier, null, 'closed', 'Votre connexion est revenue : Guardian a fermé ce dossier. Aucune intervention n’est nécessaire.', {networkVerified: true, by: 'box'});
+    const J = require('./journey-store.cjs'), st = J.get(s, i.reporter);
+    if (st && J.settleBox(s, st)) { st.version++; J.put(s, i.reporter, st); }
+  } catch {}
 }
 function textBack(from, at) {
   return 'Votre connexion est revenue à ' + hhmm(at) + '. Elle a été coupée ' + minutes(at - from) + ', depuis ' + hhmm(from) + '.';
