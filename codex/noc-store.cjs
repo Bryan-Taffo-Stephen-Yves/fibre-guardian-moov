@@ -51,6 +51,16 @@ function readIncident(s,i){const row=s.get('SELECT * FROM noc_incidents WHERE id
 function settings(s){return s.get('SELECT * FROM noc_settings WHERE id=1');}
 // Ce que dit l'alarme, en mots simples (la description du dossier est lue par toute l'équipe Moov).
 const ALARM_TEXT={LOS:'la lumière ne passe plus dans la fibre',LOS_WORKS:'fibre coupée, chantier signalé',DYING_GASP:'les box n’ont plus de courant',WATER:'armoire de rue sous l’eau',INTRUSION:'boîtier de rue ouvert',OLT_DOWN:'équipement central muet',UPLINK_HIGH:'réseau très chargé'};
+// Une box déjà muette (dossier ouvert par Guardian) dans un quartier qui tombe en panne : c'est la panne du quartier qui l'explique.
+// Le dossier de la box est fermé et renvoie au dossier du quartier : le client et l'équipe ne suivent plus qu'un seul dossier,
+// réparé et fermé avec le quartier. Un dossier de box où un technicien est déjà parti reste ouvert (c'est lui qui termine).
+function mergeBoxes(s,segment,quartier,now=Date.now()){
+ for(const b of s.all("SELECT id,reporter FROM noc_incidents WHERE segment_id=? AND source='box' AND status IN ('reported','proposed','approved','rejected')",segment)){
+  s.run("UPDATE noc_incidents SET status='closed',updated=?,version=version+1 WHERE id=?",now,b.id);
+  event(s,b.id,null,'closed','Votre box s’est coupée à cause de la panne de votre quartier. Moov la répare dans le dossier '+ref(quartier)+' : vous n’avez rien à faire, ce dossier-ci est fermé.',{merged:quartier,by:'quartier'});
+  try{const J=require('./journey-store.cjs'),st=b.reporter&&J.get(s,b.reporter);if(st&&J.settleBox(s,st)){st.version++;J.put(s,b.reporter,st);}}catch{}
+ }
+}
 function scan(s){if(settings(s).paused)return;const now=Date.now();s.run('UPDATE noc_settings SET last_scan=? WHERE id=1',now);for(const seg of s.all('SELECT * FROM noc_segments')){
   // Les valeurs ne sont pas inventées lorsque la télémétrie est trop ancienne.
   if(now-seg.sample_at>180000)continue;
@@ -59,6 +69,7 @@ function scan(s){if(settings(s).paused)return;const now=Date.now();s.run('UPDATE
   if((abnormal||seg.alarm==='UPLINK_HIGH')&&!s.get('SELECT id FROM noc_incidents WHERE segment_id=? AND source=? AND '+OPEN,seg.id,'telemetry')){
    const iid=id();s.run('INSERT INTO noc_incidents(id,segment_id,source,mode,status,title,description,created,updated) VALUES(?,?,?,?,?,?,?,?,?)',iid,seg.id,'telemetry','demo','reported',seg.alarm==='UPLINK_HIGH'?'Capacité de collecte sollicitée':'Panne de quartier',degraded+' / '+seg.total+' box hors ligne'+(ALARM_TEXT[seg.alarm]?' · '+ALARM_TEXT[seg.alarm]:''),now,now);
    event(s,iid,null,'detected','Problème détecté à '+plainZone(seg.zone)+'. Analyse en cours.',{online:seg.online,total:seg.total,alarm:seg.alarm,sampleAt:seg.sample_at});
+   if(seg.alarm!=='UPLINK_HIGH')mergeBoxes(s,seg.id,iid,now);
   }
  }
  for(const {id:iid} of s.all("SELECT id FROM noc_incidents WHERE status='reported' ORDER BY created LIMIT 5")){const i=readIncident(s,iid),plan=analyze(s,i);s.run("UPDATE noc_incidents SET plan=?,status='proposed',version=version+1,updated=? WHERE id=?",JSON.stringify(plan),now,iid);event(s,iid,null,'plan.proposed','Analyse préparée. Validation du responsable attendue.',{plan});}
