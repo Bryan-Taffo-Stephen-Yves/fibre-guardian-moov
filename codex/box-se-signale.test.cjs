@@ -99,6 +99,7 @@ test('Box muette : l’équipe Moov reçoit une consigne claire (appeler le clie
     const last = VW.BEATS.get(t.awa).at;
     await VW.check(t.store, () => null, {now: last + 70000});
     const row = boxDossiers(t.store, t.awa)[0];
+    N.refreshTelemetry(t.store); // mesures du quartier fraîches : « le quartier va bien » n'est dit que sur des mesures récentes
     N.scan(t.store);
     const i = N.overview(t.store, t.chef).incidents.find(x => x.id === row.id);
     assert.equal(i.status, 'proposed');
@@ -108,6 +109,10 @@ test('Box muette : l’équipe Moov reçoit une consigne claire (appeler le clie
     assert.match(i.plan.steps[0], /^Appeler le client/);
     assert.match(i.plan.steps[2], /Guardian ferme le dossier tout seul/);
     assert.equal(i.plan.dispatch, true, 'un technicien reste proposé si la box ne revient pas');
+    // Le serveur vocal, si le client appelle Moov : sa box, pas une panne du quartier, et pas « vous n'avez rien à faire ».
+    const voix = require('./appels.cjs').call(t.store, t.awa, {type: 'start'});
+    assert.match(voix.lines.join(' '), /votre box ne répond plus\. Votre quartier, lui, va bien/);
+    assert.doesNotMatch(voix.lines.join(' '), /coupé dans votre quartier|rien à faire/);
   } finally { VW.BEATS.clear(); t.close(); }
 });
 

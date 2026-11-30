@@ -80,6 +80,8 @@ function call(s,uid,d){
  if(d.type==='start'){
   if(!item)return {known:false,lines:['Bonjour'+(first?' '+first:'')+', ici Moov.','Aucune panne n’est signalée dans votre quartier en ce moment.','Guardian peut vérifier votre box tout de suite, sans attendre.'],choices:['guardian','called']};
   const r=item.restore;
+  // Box muette chez ce seul client (dossier ouvert par Guardian) : le quartier va bien, rien ne dit « panne du quartier ».
+  if(item.cause==='BOX_SILENT'||item.source==='box')return {known:true,incident:item.id,zone:item.zone,restore:null,lines:['Bonjour'+(first?' '+first:'')+', ici Moov.','Nous savons que votre box ne répond plus. Votre quartier, lui, va bien.','Vérifiez qu’elle est branchée et allumée, et que le courant est là chez vous. Souvent, la rebrancher suffit.','Votre dossier est déjà ouvert : si la box reste éteinte, un conseiller Moov vous appelle.'],choices:['reassured','called']};
   return {known:true,incident:item.id,zone:item.zone,restore:r||null,lines:['Bonjour'+(first?' '+first:'')+', ici Moov.',known(item.cause,item.zone),STAGE[item.status]||'Une équipe Moov s’en occupe.',r?.power?'Votre box repartira toute seule au retour du courant.':r?.label?back(item.cause,r.label):'Vous aurez l’heure de retour dès que le plan est validé. Nous vous prévenons à chaque étape.','Vous n’avez rien à faire. Vous n’avez pas à vous inquiéter.'],choices:['reassured','called']};
  }
  insist(['reassured','called','guardian'].includes(d.outcome),'Choix inconnu.');
