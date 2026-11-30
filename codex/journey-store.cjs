@@ -230,7 +230,7 @@ function openIncident(st,now,{zone,description,photo=null,lat,lon,kind,channel='
 // Mode survie : signalement fait depuis le menu USSD (ussd.cjs), sans internet, donc sans photo ni position.
 // Mêmes règles que l'application : un seul incident ouvert par tronçon, 15 au plus par parcours.
 function reportByCode(s,uid,{kind,description,zone}){return s.transaction(()=>{let st=get(s,uid);if(!st){st=seed();put(s,uid,st);}const now=Date.now();settleBox(s,st);
- insist(!active(st),'Un incident est déjà ouvert sur votre segment.',409);insist(st.incidents.length<15,'Maximum 15 incidents dans ce parcours.');
+ insist(!active(st),'Un incident est déjà ouvert sur votre segment.',409);insist(st.incidents.filter(i=>i.channel!=='box').length<15,'Maximum 15 incidents dans ce parcours.');
  const incident=openIncident(st,now,{zone:zone||st.zone,description:paragraph(description,'Description',500),kind,channel:'ussd'});
  require('./noc-store.cjs').importReport(s,uid,incident,{mode:'demo',source:'ussd'});st.version++;put(s,uid,st);return incident;});}
 // La box se signale toute seule : le PC branché sur le Wi-Fi du client (veille-wifi.cjs) se tait depuis une minute.
@@ -240,10 +240,12 @@ function reportByCode(s,uid,{kind,description,zone}){return s.transaction(()=>{l
 function settleBox(s,st){let n=0;for(const i of st.incidents)if(i.channel==='box'&&!['resolved','false_alarm'].includes(i.status)){const r=s.get('SELECT status FROM noc_incidents WHERE id=?',i.id);if(!r||['resolved','closed'].includes(r.status)){i.status='resolved';n++;}}return n;}
 function reportByBox(s,uid,{from=Date.now()}={}){return s.transaction(()=>{let st=get(s,uid);if(!st){st=seed();put(s,uid,st);}
  if(settleBox(s,st))put(s,uid,st);
- if(active(st)||sharedFault(s,uid)||st.incidents.filter(i=>i.channel==='box').length>=15)return null;const zone=require('./noc-store.cjs').memberZone(s,uid)?.zone||st.zone,d=new Date(from);
+ if(active(st)||sharedFault(s,uid))return null;
+ // Les dossiers de box muette ne comptent pas dans la limite des signalements ; on garde seulement les 5 derniers fermés.
+ const shut=st.incidents.filter(i=>i.channel==='box'&&i.status==='resolved');if(shut.length>=5){const drop=new Set(shut.slice(4).map(i=>i.id));st.incidents=st.incidents.filter(i=>!drop.has(i.id));}const zone=require('./noc-store.cjs').memberZone(s,uid)?.zone||st.zone,d=new Date(from);
  const incident=openIncident(st,Date.now(),{zone,description:'Box muette depuis '+d.getUTCHours()+' h '+String(d.getUTCMinutes()).padStart(2,'0')+' : Guardian ne reçoit plus rien du Wi-Fi du client (box coupée ou débranchée, ou ordinateur de surveillance éteint).',kind:'outage',channel:'box'});
  require('./noc-store.cjs').importReport(s,uid,incident,{mode:'demo',source:'box'});st.version++;put(s,uid,st);return incident;});}
-function act(s,uid,d){return s.transaction(()=>{let st=get(s,uid);insist(st,'Démarrez votre démonstration.',409);// Marquer des messages comme lus ne dépend d'aucune version et n'en crée pas : ça ne fait jamais échouer une autre action du client.
+function act(s,uid,d){return s.transaction(()=>{let st=get(s,uid);insist(st,'Démarrez votre démonstration.',409);settleBox(s,st);// Marquer des messages comme lus ne dépend d'aucune version et n'en crée pas : ça ne fait jamais échouer une autre action du client.
  insist(d.type==='read'||d.version===st.version,'Le parcours a été actualisé. Réessayez.',409);const now=Date.now();applyNextPlan(st,now);
  usage.observe(s,uid,{...st,sharedIncident:sharedFault(s,uid)},now);
  if(d.type==='scenario'){
@@ -347,7 +349,7 @@ function act(s,uid,d){return s.transaction(()=>{let st=get(s,uid);insist(st,'Dé
   insist(d.confirm===true,'Confirmez le contexte d’usage.');insist(Object.hasOwn(usage.CONTEXTS,d.value),'Contexte inconnu.');st.usageContext=d.value;st.proposal=null;audit(st,'usage.context',usage.CONTEXTS[d.value].label+' · aucune action sur le débit');
  }else if(d.type==='baseline'){st.usual=snapshot(st).metrics.connected;audit(st,'baseline','Nombre habituel confirmé : '+st.usual);
  }else if(d.type==='report'){
-  insist(d.consent===true,'Consentement au partage requis.');insist(st.incidents.length<15,'Maximum 15 incidents dans ce parcours.');const description=paragraph(d.description,'Description',500),zone=word(d.zone,'Zone',100);number(d.lat,'Latitude',-90,90,false);number(d.lon,'Longitude',-180,180,false);const photo=d.photo?validatePhoto(d.photo):null;const existing=active(st);
+  insist(d.consent===true,'Consentement au partage requis.');insist(st.incidents.filter(i=>i.channel!=='box').length<15,'Maximum 15 incidents dans ce parcours.');const description=paragraph(d.description,'Description',500),zone=word(d.zone,'Zone',100);number(d.lat,'Latitude',-90,90,false);number(d.lon,'Longitude',-180,180,false);const photo=d.photo?validatePhoto(d.photo):null;const existing=active(st);
   insist(!existing,'Un incident est déjà ouvert sur votre segment. Utilisez « Je suis aussi touché ».',409);
   openIncident(st,now,{zone,description,photo,lat:d.lat,lon:d.lon,kind:d.kind});
  }else if(d.type==='affected'){
