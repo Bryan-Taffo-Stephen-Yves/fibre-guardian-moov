@@ -215,3 +215,33 @@
 .oc-command .oc-net .oc-button{min-height:46px;justify-content:center}
 .oc-command .oc-net-row{display:flex;flex-wrap:wrap;gap:10px}
 .oc-command .oc-net-who{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--moov-white);border:1px dashed var(--moov-primary-200)}
+/* Vraie box en direct (PC branché sur le Wi-Fi d'un client) */
+.oc-command .rb-title{display:flex;align-items:center;gap:10px}
+.oc-command .rb-live{flex-shrink:0;color:var(--moov-success-500);width:8px;height:8px;border-radius:50%;background:var(--moov-success-500);animation:oc-ping 1.6s ease-out infinite}
+.oc-command .rb-live--down{color:var(--moov-danger-500);background:var(--moov-danger-500)}
+.oc-command .rb-list{display:grid;gap:14px}
+.oc-command .rb-box{border:1px solid var(--moov-neutral-150);border-radius:16px;padding:16px;background:var(--moov-white);display:grid;gap:14px;transition:background .3s,border-color .3s}
+.oc-command .rb-box--down{border-color:var(--moov-danger-300);background:var(--moov-danger-50)}
+.oc-command .rb-box--watch{border-color:var(--moov-warning-300);background:var(--moov-warning-100)}
+.oc-command .rb-head{display:flex;gap:12px;align-items:flex-start}
+.oc-command .rb-head strong{display:block;font-size:18px;color:var(--moov-neutral-900)}
+.oc-command .rb-head small{display:block;font-size:13px;color:var(--moov-neutral-600);margin-top:2px}
+.oc-command .rb-dot{flex-shrink:0;width:14px;height:14px;margin-top:5px;border-radius:50%;background:var(--moov-success-500);box-shadow:0 0 0 5px var(--moov-success-100)}
+.oc-command .rb-box--watch .rb-dot{background:var(--moov-warning-700);box-shadow:0 0 0 5px var(--moov-warning-100)}
+.oc-command .rb-box--down .rb-dot{color:var(--moov-danger-500);background:var(--moov-danger-500);box-shadow:0 0 0 5px var(--moov-danger-100);animation:oc-ping 1.2s ease-out infinite}
+.oc-command .rb-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.oc-command .rb-stats>div{border-radius:12px;background:var(--moov-neutral-50);padding:10px 12px;min-width:0}
+.oc-command .rb-stats span{display:block;font-size:12px;color:var(--moov-neutral-600)}
+.oc-command .rb-stats strong{display:block;font-size:22px;color:var(--moov-neutral-900);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oc-command .rb-box--down .rb-stats strong{color:var(--moov-neutral-500)}
+.oc-command .rb-devices{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.oc-command .rb-devices li{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--moov-neutral-150);border-radius:999px;padding:6px 12px 6px 8px;font-size:13px;color:var(--moov-neutral-800);background:var(--moov-white)}
+.oc-command .rb-box--down .rb-devices li{opacity:.55}
+.oc-command .rb-device-icon{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--moov-primary-100);color:var(--moov-primary-700)}
+.oc-command .rb-devices em{font-style:normal;font-size:12px;color:var(--moov-primary-700)}
+.oc-command .rb-events{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13px;color:var(--moov-neutral-600)}
+.oc-command .rb-ev{font-weight:600;border-radius:6px;padding:1px 6px}
+.oc-command .rb-ev--arrive{background:var(--moov-success-100);color:var(--moov-success-700)}
+.oc-command .rb-ev--parti{background:var(--moov-neutral-100);color:var(--moov-neutral-700)}
+@media(max-width:650px){.oc-command .rb-stats{gap:6px}.oc-command .rb-stats>div{padding:8px}.oc-command .rb-stats span{font-size:11px}.oc-command .rb-stats strong{font-size:17px}.oc-command .rb-head strong{font-size:16px}}
+@media(prefers-reduced-motion:reduce){.oc-command .rb-live,.oc-command .rb-box--down .rb-dot{animation:none}}

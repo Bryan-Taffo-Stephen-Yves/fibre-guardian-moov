@@ -267,6 +267,7 @@ function createGuardianServer(options={}){
     if(route==='/api/noc/workspace/action'&&method==='POST')return json(res,workspace.action(store,user.id,await body(req,8192)));
     if(route==='/api/noc/action'&&method==='POST')return json(res,noc.operate(store,user.id,await body(req,8192)));
     if(route==='/api/track/link'&&method==='POST')return json(res,noc.trackLink(store,user.id,await body(req,1024)));
+    if(route==='/api/repeteur'&&method==='POST'){store.rate('repeteur:'+user.id,5,600000);return json(res,require('./service-client.cjs').askRepeater(store,user.id));}
     if(route==='/api/echange-box'&&method==='GET')return json(res,EB.state(store,user.id));
     if(route==='/api/echange-box'&&method==='POST'){store.rate('echange:'+user.id,10,600000);const d=await body(req,1024);return json(res,d.action==='cancel'?EB.cancel(store,user.id):EB.ask(store,user.id,d));}
     if(route==='/api/demenagement'&&method==='GET')return json(res,DM.state(store,user.id));
