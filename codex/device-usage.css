@@ -35,3 +35,5 @@
 .du-advice-bars strong{text-align:right;font-variant-numeric:tabular-nums;color:var(--moov-neutral-800)}
 .du-advice .du-advice-cta{justify-self:start;min-height:44px!important}
 @media(max-width:600px){.du-advice{padding:16px 14px}.du-advice-bars li{grid-template-columns:minmax(0,7rem) minmax(0,1fr) 2.8rem}.du-advice .du-advice-cta{justify-self:stretch}}
+.du-watch-actions{display:flex;gap:6px;flex:none}
+@media(max-width:400px){.du-watch-list li{flex-wrap:wrap}.du-watch-actions{width:100%}.du-watch-actions .j-button{flex:1}}

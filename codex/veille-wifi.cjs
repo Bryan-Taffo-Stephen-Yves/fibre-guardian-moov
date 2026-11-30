@@ -47,7 +47,7 @@ const night = t => { const h = new Date(t).getUTCHours(); return h >= NIGHT[0] &
 function view(s, uid, now = Date.now()) {
   const w = row(s, uid), learning = !!w.on && now - w.on < LEARN_MS;
   return {on: !!w.on, since: w.on || null, learning, learnLeft: learning ? Math.ceil((LEARN_MS - (now - w.on)) / 1000) : 0, usual: w.known.length,
-    pending: w.pending.map(p => ({id: p.id, label: p.label, at: p.at, night: !!p.night})).reverse(),
+    pending: w.pending.filter(p => !p.refused).map(p => ({id: p.id, label: p.label, at: p.at, night: !!p.night})).reverse(),
     log: w.log.map(l => ({kind: l.kind, text: l.text, at: l.at, whatsapp: l.channel === 'whatsapp'})).reverse()};
 }
 
@@ -72,11 +72,29 @@ function mine(s, uid, id) {
   return view(s, uid);
 }
 
+// « Pas à moi » : l'appareil reste inconnu (Guardian ne le signale plus), et la demande part dans la file « À rappeler » du
+// Centre d'opérations : un conseiller appelle le client et change avec lui le mot de passe du Wi-Fi (Moov le fait à distance
+// sur la box). Une seule demande ouverte à la fois (service-client.cjs) ; le client voit l'heure limite de l'appel.
+function notMine(s, uid, id, now = Date.now()) {
+  insist(typeof id === 'string' && /^[0-9a-f]{12}$/.test(id), 'Appareil inconnu.');
+  const w = row(s, uid), p = w.pending.find(x => x.id === id && !x.refused);
+  insist(p, 'Appareil inconnu.', 404);
+  const SC = require('./service-client.cjs');
+  const did = SC.open(s, {uid, kind: 'intrus', ref: uid, title: 'Changer le mot de passe du Wi-Fi',
+    detail: 'Le client ne connaît pas l’appareil “' + p.label + '”, arrivé sur son Wi-Fi à ' + hhmm(p.at) + '. Appelez-le et changez avec lui le mot de passe du Wi-Fi (à distance, depuis la gestion des box), puis notez « Réglé au téléphone ».', silent: true}, now);
+  const due = s.get('SELECT due FROM sc_demandes WHERE id=?', did)?.due || now;
+  p.refused = now;
+  save(s, uid, w);
+  const message = 'C’est noté. Un conseiller Moov vous appelle avant ' + SC.when(due, now) + ' pour changer avec vous le mot de passe du Wi-Fi.';
+  SC.notify(s, uid, 'Appareil inconnu : Moov vous rappelle', message, now);
+  return {...view(s, uid, now), message};
+}
+
 // Les textes : courts, en mots simples, avec ce qu'il faut faire.
 function textNew(label, at) {
   return 'Un nouvel appareil vient de se connecter à votre Wi-Fi à ' + hhmm(at) + (night(at) ? ', en pleine nuit' : '') + ' : « ' + label + ' ».\n\n'
     + 'Si c’est à vous ou à un proche, touchez « C’est à moi » dans l’application Fibre Guardian, écran Appareils.\n'
-    + 'Si vous ne le connaissez pas, changez le mot de passe du Wi-Fi : le 111 de Moov peut le faire avec vous.';
+    + 'Si vous ne le connaissez pas, touchez « Pas à moi » : un conseiller Moov vous appelle pour changer avec vous le mot de passe du Wi-Fi.';
 }
 function textHeavy(d) {
   return 'L’appareil « ' + d.label + ' » utilise beaucoup de données : ' + d.gb + ' Go depuis ' + d.since + ', ' + d.times + ' fois plus que d’habitude.\n\n'
@@ -265,4 +283,4 @@ async function regieHeavy(s, cfg, adminUid, copy, {fetchImpl = fetch, now = Date
   return {device: device.label, text: alert.text, phones: users.length, whatsapp};
 }
 
-module.exports = {openDossier, noteBack, inApp, TITLES, beat, check, beatHook, textDown, textBack, textUnstable, SILENT_MS, BEATS, regieHeavy, migrate, view, toggle, mine, scan, heavy, heavyDevice, deliver, hook, keepLink, isOn, phoneOf, textNew, textHeavy, wid, LEARN_MS, HOUR_MAX};
+module.exports = {notMine, openDossier, noteBack, inApp, TITLES, beat, check, beatHook, textDown, textBack, textUnstable, SILENT_MS, BEATS, regieHeavy, migrate, view, toggle, mine, scan, heavy, heavyDevice, deliver, hook, keepLink, isOn, phoneOf, textNew, textHeavy, wid, LEARN_MS, HOUR_MAX};

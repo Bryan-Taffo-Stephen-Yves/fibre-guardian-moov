@@ -292,3 +292,5 @@ div.vt-twin-wait p{color:inherit!important}
 }
 .vt-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .vt [hidden]{display:none!important}
+.vt-mine-actions{display:flex;gap:6px;flex:none}
+@media(max-width:400px){.vt-watch-new{grid-template-columns:minmax(0,1fr)}.vt-mine-actions .vt-btn{flex:1}}

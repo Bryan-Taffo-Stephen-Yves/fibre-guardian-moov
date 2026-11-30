@@ -16,7 +16,7 @@ const O=require('./operator-store.cjs');
 const {insist}=require('./pilot-model.cjs');
 const HOUR=3600000,DAY=24*HOUR,MIN=60000;
 const DUE={1:4*HOUR,2:2*HOUR},RETRY=2*HOUR,CONFIRM=48*HOUR,MAX_TRIES=3;
-const KINDS={reclamation:'Réclamation',echange:'Échange de box',retard:'Technicien pas venu',demenagement:'Déménagement',panne:'Panne qui revient',eligibilite:'Fibre à mon adresse',repeteur:'Répéteur Wi-Fi'};
+const KINDS={reclamation:'Réclamation',echange:'Échange de box',retard:'Technicien pas venu',demenagement:'Déménagement',panne:'Panne qui revient',eligibilite:'Fibre à mon adresse',repeteur:'Répéteur Wi-Fi',intrus:'Appareil inconnu sur le Wi-Fi'};
 // Ce que le conseiller peut noter après l'appel. « wait » : la demande attend une suite (technicien, box) avant d'être réglée.
 const OUTCOMES={
  regle:{label:'Réglé au téléphone',client:'Votre problème est réglé.'},
@@ -206,4 +206,4 @@ function askRepeater(s,uid,now=Date.now()){ensure(s);insist(O.role(s,uid)==='sub
  notify(s,uid,'Demande de répéteur enregistrée','Un conseiller Moov vous appelle avant '+when(r.due,now)+' pour le répéteur et sa pose.',now);
  return {ok:true,message:'C’est noté. Un conseiller Moov vous appelle avant '+when(r.due,now)+' pour le répéteur et sa pose.'};
 }
-module.exports={askRepeater,migrate,open,cancelRef,settle,mine,answer,queue,act,when,KINDS,OUTCOMES,DUE};
+module.exports={notify,askRepeater,migrate,open,cancelRef,settle,mine,answer,queue,act,when,KINDS,OUTCOMES,DUE};
