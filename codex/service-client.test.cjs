@@ -135,3 +135,23 @@ test('Effacement du compte d’un ancien conseiller : son nom part aussi des dem
  assert.equal(row.agent_id,null);assert.equal(row.agent_name,null);
  assert.ok(r.current);
 });
+
+test('Répéteur Wi-Fi : Guardian le propose, le client le demande, le conseiller rappelle et le commande',async()=>{
+ const {s,ids}=await setup(),t=Date.UTC(2026,10,30,9);
+ // Guardian, sur une question de Wi-Fi faible, propose le bouton « Demander un répéteur ».
+ const st=journey.get(s,ids.awa);
+ journey.act(s,ids.awa,{type:'chat',version:st.version,text:'le wifi capte mal dans la chambre'});
+ const said=journey.get(s,ids.awa).messages.filter(m=>m.role==='assistant').at(-1);
+ assert.equal(said.action,'repeteur');assert.match(said.text,/répéteur Wi-Fi/);
+ const r=SC.askRepeater(s,ids.awa,t);
+ assert.match(r.message,/Un conseiller Moov vous appelle avant 13\sh\s00 pour le répéteur/);
+ assert.equal(last(s,ids.awa).title,'Demande de répéteur enregistrée');
+ SC.askRepeater(s,ids.awa,t+60000);
+ let q=SC.queue(s,ids.kader,t+5*60000);assert.equal(q.items.length,1,'une seule demande ouverte');
+ assert.equal(q.items[0].kind,'repeteur');
+ SC.act(s,ids.kader,{id:q.items[0].id,action:'take'},t+6*60000);
+ assert.throws(()=>SC.act(s,ids.kader,{id:q.items[0].id,action:'result',outcome:'echange'},t+7*60000),/ne concerne pas/);
+ SC.act(s,ids.kader,{id:q.items[0].id,action:'result',outcome:'repeteur'},t+8*60000);
+ assert.match(JSON.stringify(journey.get(s,ids.awa).notifications.slice(0,3)),/répéteur Wi-Fi est commandé/);
+ assert.equal(item(s,ids.awa,t+9*60000).kind,'repeteur');
+});
