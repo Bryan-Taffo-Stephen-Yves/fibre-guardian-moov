@@ -154,4 +154,10 @@ test('Répéteur Wi-Fi : Guardian le propose, le client le demande, le conseille
  SC.act(s,ids.kader,{id:q.items[0].id,action:'result',outcome:'repeteur'},t+8*60000);
  assert.match(JSON.stringify(journey.get(s,ids.awa).notifications.slice(0,3)),/répéteur Wi-Fi est commandé/);
  assert.equal(item(s,ids.awa,t+9*60000).kind,'repeteur');
+ // Pas de « C'est réglé ? » avant la pose : la demande attend. Une fois posé, le conseiller note « Réglé ».
+ assert.equal(item(s,ids.awa,t+9*60000).status,'appele');
+ SC.act(s,ids.kader,{id:q.items[0].id,action:'result',outcome:'regle'},t+DAY);
+ assert.equal(item(s,ids.awa,t+DAY+60000).status,'reglee');
+ // Un compte de l'équipe Moov ne crée pas de demande à son nom.
+ assert.throws(()=>SC.askRepeater(s,ids.kader,t),/Réservé aux clients/);
 });

@@ -23,7 +23,7 @@ const OUTCOMES={
  technicien:{label:'Technicien envoyé',client:'Un technicien passe chez vous. Vous le suivez dans « Ma réparation ».',wait:true},
  echange:{label:'Échange confirmé',client:'Votre échange de box est confirmé. Vous suivez chaque étape ici.',wait:true,only:'echange'},
  demenagement:{label:'Déménagement confirmé',client:'Votre déménagement est confirmé : le technicien installe votre fibre à la nouvelle adresse le jour prévu.',wait:true,only:'demenagement'},
- repeteur:{label:'Répéteur commandé',client:'Votre répéteur Wi-Fi est commandé. Un technicien Moov vient le poser et vérifie le Wi-Fi dans chaque pièce.',only:'repeteur'},
+ repeteur:{label:'Répéteur commandé',client:'Votre répéteur Wi-Fi est commandé. Un technicien Moov vient le poser et vérifie le Wi-Fi dans chaque pièce.',wait:true,only:'repeteur'},
  absent:{label:'Pas de réponse',client:null}
 };
 const STEPS=['Demande reçue','Conseiller','Appel','Réglé','Votre avis'];
@@ -199,7 +199,8 @@ function act(s,uid,d,now=Date.now()){return s.transaction(()=>{
 
 // Wi-Fi faible dans une pièce (Guardian) : le client demande un répéteur. Ce n'est pas une panne : pas de technicien fibre,
 // un conseiller rappelle pour proposer le répéteur et sa pose. Une seule demande ouverte à la fois.
-function askRepeater(s,uid,now=Date.now()){ensure(s);
+// Une fois le répéteur posé, le conseiller note « Réglé » sur la même demande : le client donne alors son avis.
+function askRepeater(s,uid,now=Date.now()){ensure(s);insist(O.role(s,uid)==='subscriber','Réservé aux clients.',403);
  const id=open(s,{uid,kind:'repeteur',ref:uid,title:'Répéteur Wi-Fi demandé',detail:'Guardian a vu un Wi-Fi faible dans une pièce. La fibre va bien. Proposez le répéteur Wi-Fi et sa pose.',silent:true},now);
  const r=s.get('SELECT due FROM sc_demandes WHERE id=?',id);
  notify(s,uid,'Demande de répéteur enregistrée','Un conseiller Moov vous appelle avant '+when(r.due,now)+' pour le répéteur et sa pose.',now);
