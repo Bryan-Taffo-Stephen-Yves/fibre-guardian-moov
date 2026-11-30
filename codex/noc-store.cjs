@@ -58,7 +58,8 @@ const ALARM_TEXT={LOS:'la lumière ne passe plus dans la fibre',LOS_WORKS:'fibre
 function mergeBoxes(s,segment,quartier,now=Date.now()){
  for(const b of s.all("SELECT id,reporter FROM noc_incidents WHERE segment_id=? AND source='box' AND status IN ('reported','proposed','approved','rejected')",segment)){
   s.run("UPDATE noc_incidents SET status='closed',updated=?,version=version+1 WHERE id=?",now,b.id);
-  event(s,b.id,null,'closed','Votre box s’est coupée à cause de la panne de votre quartier. Moov la répare dans le dossier '+ref(quartier)+' : vous n’avez rien à faire, ce dossier-ci est fermé.',{merged:quartier,by:'quartier'});
+  const power=JSON.parse(s.get('SELECT plan FROM noc_incidents WHERE id=?',quartier)?.plan||'{}').cause==='POWER_OUTAGE';
+  event(s,b.id,null,'closed','Votre box s’est coupée à cause de la panne de votre quartier'+(power?' (courant coupé). Elle repartira avec le quartier ; suivez le dossier ':'. Moov la répare dans le dossier ')+ref(quartier)+' : vous n’avez rien à faire, ce dossier-ci est fermé.',{merged:quartier,by:'quartier'});
   try{const J=require('./journey-store.cjs'),st=b.reporter&&J.get(s,b.reporter);if(st&&J.settleBox(s,st)){st.version++;J.put(s,b.reporter,st);}}catch{}
  }
 }
