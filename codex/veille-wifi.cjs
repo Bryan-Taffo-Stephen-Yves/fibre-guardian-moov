@@ -2,6 +2,7 @@
 // Surveillance du Wi-Fi : Guardian prévient le propriétaire de la box sur WhatsApp
 //   1. quand un appareil qu'il ne connaît pas se connecte à son Wi-Fi (vrai : vu par le PC Windows branché, « Guardian-Wi-Fi.cmd ») ;
 //   2. quand la connexion tombe, revient, ou devient instable (vrai : le PC branché se tait, puis réécrit ; il mesure Internet) ;
+//      quand elle tombe, Guardian ouvre aussi lui-même le dossier de panne dans le Centre d'opérations : le client n'appelle pas ;
 //   3. quand un appareil consomme beaucoup plus que d'habitude (joué dans la Régie : seule la box connaît la consommation de
 //      chaque appareil, et seul Moov peut la lire à distance, par son système de gestion des box).
 // C'est le propriétaire qui l'active. Guardian apprend d'abord les appareils habituels (ceux là pendant la première minute),
@@ -167,9 +168,31 @@ function hook(s, getCfg, {onError} = {}) {
 const SILENT_MS = 60000, FORGET_MS = 30 * 60000, BAD_ROUNDS = 3, BAD_MS = 300, UNSTABLE_GAP = 30 * 60000;
 const BEATS = new Map();
 const minutes = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m + ' minute' + (m > 1 ? 's' : ''); };
-function textDown(from) {
+function textDown(from, dossier = null) {
   return 'Guardian ne reçoit plus rien de votre Wi-Fi depuis ' + hhmm(from) + '. Votre connexion Internet est sans doute coupée (ou le PC qui surveille est éteint).\n\n'
-    + 'Regardez le voyant de la box : s’il est rouge, la fibre est coupée. Ouvrez l’application Fibre Guardian avec vos données mobiles : elle vous dit si c’est une panne du quartier.';
+    + (dossier ? 'Guardian a ouvert le dossier ' + dossier + ' pour vous : l’équipe Moov s’en occupe, vous n’avez pas besoin d’appeler. Suivez-le dans l’application Fibre Guardian avec vos données mobiles.'
+      : 'Regardez le voyant de la box : s’il est rouge, la fibre est coupée. Ouvrez l’application Fibre Guardian avec vos données mobiles : elle vous dit si c’est une panne du quartier.');
+}
+// La box se signale toute seule : Guardian ouvre le dossier de panne dans le Centre d'opérations (journey-store.cjs).
+// Renvoie la référence du dossier, ou null si un dossier était déjà en cours (rien n'est ouvert en double).
+function openDossier(s, uid, from) {
+  try { const i = require('./journey-store.cjs').reportByBox(s, uid, {from}); return i ? {id: i.id, ref: require('./noc-store.cjs').ref(i.id)} : null; } catch { return null; }
+}
+// Quand la box répond de nouveau, le dossier ouvert par Guardian le note : l'équipe voit que la connexion est revenue.
+// Si aucun technicien n'est encore parti (dossier reçu, plan à valider ou validé), Guardian ferme le dossier : rien à réparer.
+// Si un technicien est déjà en route ou sur place, le dossier reste ouvert : c'est lui qui vérifie et termine.
+const BEFORE_TRIP = ['reported', 'proposed', 'approved', 'rejected'];
+function noteBack(s, dossier, from, at) {
+  try {
+    const N = require('./noc-store.cjs'), i = s.get('SELECT status,reporter FROM noc_incidents WHERE id=?', dossier);
+    if (!i || ['closed', 'resolved'].includes(i.status)) return;
+    N.event(s, dossier, null, 'box.back', 'La box répond de nouveau depuis ' + hhmm(at) + ' (coupée ' + minutes(at - from) + '). Mesure réelle envoyée par le Wi-Fi du client.', {from, at});
+    if (!BEFORE_TRIP.includes(i.status)) return;
+    s.run("UPDATE noc_incidents SET status='closed',updated=?,version=version+1 WHERE id=?", at, dossier);
+    N.event(s, dossier, null, 'closed', 'Votre connexion est revenue : Guardian a fermé ce dossier. Aucune intervention n’est nécessaire.', {networkVerified: true, by: 'box'});
+    const J = require('./journey-store.cjs'), st = J.get(s, i.reporter);
+    if (st && J.settleBox(s, st)) { st.version++; J.put(s, i.reporter, st); }
+  } catch {}
 }
 function textBack(from, at) {
   return 'Votre connexion est revenue à ' + hhmm(at) + '. Elle a été coupée ' + minutes(at - from) + ', depuis ' + hhmm(from) + '.';
@@ -184,6 +207,7 @@ function beat(s, uid, d = {}, now = Date.now()) {
   if (!isOn(s, uid)) { BEATS.delete(uid); return []; }
   const b = BEATS.get(uid) || {at: now, down: null, bad: 0, unstable: 0}, out = [];
   if (b.down?.alerted) out.push({kind: 'retour', text: textBack(b.down.from, now), at: now});
+  if (b.down?.dossier) noteBack(s, b.down.dossier, b.down.from, now);
   b.down = null; b.at = now;
   const net = d?.net;
   if (net && typeof net === 'object') {
@@ -201,7 +225,9 @@ async function check(s, getCfg, {now = Date.now(), fetchImpl = fetch} = {}) {
     if (!on || now - b.at > FORGET_MS) { BEATS.delete(uid); continue; }
     if (b.down || now - b.at < SILENT_MS) continue;
     b.down = {from: b.at, alerted: false};
-    await deliver(s, getCfg(), uid, {kind: 'coupure', text: textDown(b.at), at: now}, {fetchImpl, now});
+    const dossier = openDossier(s, uid, b.at);
+    if (dossier) b.down.dossier = dossier.id;
+    await deliver(s, getCfg(), uid, {kind: 'coupure', text: textDown(b.at, dossier?.ref), at: now}, {fetchImpl, now});
     b.down.alerted = true;
   }
 }
@@ -239,4 +265,4 @@ async function regieHeavy(s, cfg, adminUid, copy, {fetchImpl = fetch, now = Date
   return {device: device.label, text: alert.text, phones: users.length, whatsapp};
 }
 
-module.exports = {inApp, TITLES, beat, check, beatHook, textDown, textBack, textUnstable, SILENT_MS, BEATS, regieHeavy, migrate, view, toggle, mine, scan, heavy, heavyDevice, deliver, hook, keepLink, isOn, phoneOf, textNew, textHeavy, wid, LEARN_MS, HOUR_MAX};
+module.exports = {openDossier, noteBack, inApp, TITLES, beat, check, beatHook, textDown, textBack, textUnstable, SILENT_MS, BEATS, regieHeavy, migrate, view, toggle, mine, scan, heavy, heavyDevice, deliver, hook, keepLink, isOn, phoneOf, textNew, textHeavy, wid, LEARN_MS, HOUR_MAX};
