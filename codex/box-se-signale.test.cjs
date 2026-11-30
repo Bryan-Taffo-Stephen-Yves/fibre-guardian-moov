@@ -89,7 +89,7 @@ test('Box débranchée : Guardian ouvre le dossier lui-même, prévient le clien
   } finally { t.close(); VT.setVendorFetch(null); VW.BEATS.clear(); }
 });
 
-test('Box déjà muette, puis le quartier tombe en panne : un seul dossier à suivre, celui du quartier', async () => {
+test('Box déjà muette, puis panne du quartier validée : un seul dossier ; box encore muette après la réparation : dossier rouvert', async () => {
   VT.setVendorFetch(async () => ({ok: false, status: 404, text: async () => ''}));
   const t = await setup();
   try {
@@ -103,20 +103,34 @@ test('Box déjà muette, puis le quartier tombe en panne : un seul dossier à su
     assert.ok(J.active(J.get(t.store, t.awa)), 'le client voit « Votre box ne répond plus »');
     const seg = t.store.get('SELECT segment_id FROM noc_members WHERE user_id=?', t.awa).segment_id;
     N.operate(t.store, t.chef, {type: 'simulate', segment: seg, scenario: 'fiber'});
-    const quartier = t.store.get("SELECT id FROM noc_incidents WHERE segment_id=? AND source='telemetry' AND status NOT IN ('resolved','closed')", seg);
-    assert.ok(quartier, 'la panne du quartier est détectée');
-    const after = t.store.get('SELECT status FROM noc_incidents WHERE id=?', box.id);
-    assert.equal(after.status, 'closed', 'le dossier de la box est fermé');
+    const qid = t.store.get("SELECT id FROM noc_incidents WHERE segment_id=? AND source='telemetry' AND status NOT IN ('resolved','closed')", seg).id;
+    // Détectée mais pas encore validée : rien ne change pour la box (pas un mot d'une panne non validée).
+    assert.notEqual(t.store.get('SELECT status FROM noc_incidents WHERE id=?', box.id).status, 'closed');
+    let q = N.overview(t.store, t.chef).incidents.find(x => x.id === qid);
+    if (q.status === 'reported') { N.operate(t.store, t.chef, {type: 'analyze', id: q.id, version: q.version}); q = N.overview(t.store, t.chef).incidents.find(x => x.id === qid); }
+    N.operate(t.store, t.chef, {type: 'approve', id: q.id, version: q.version, note: 'Validé'});
+    assert.equal(t.store.get('SELECT status FROM noc_incidents WHERE id=?', box.id).status, 'closed', 'rattaché au quartier à la validation');
     const ev = t.store.get("SELECT * FROM noc_events WHERE incident_id=? AND kind='closed'", box.id);
     assert.match(ev.public_text, /à cause de la panne de votre quartier/);
-    assert.equal(JSON.parse(ev.detail).merged, quartier.id);
+    assert.equal(JSON.parse(ev.detail).merged, qid);
     const st = J.get(t.store, t.awa);
     assert.equal(st.incidents.find(i => i.id === box.id).status, 'resolved', 'le parcours du client ne garde pas la box muette');
     assert.ok(!J.active(st), 'plus de « Votre box ne répond plus »');
     assert.ok(J.sharedFault(t.store, t.awa), 'le client suit la panne du quartier');
-    // Retour de la box (PC de nouveau vivant) : rien de plus, le dossier est déjà fermé.
+    const journal = JSON.stringify(require('./superviseur.cjs').bilan(t.store, t.chef));
+    assert.match(journal, /est rattachée au dossier de la panne du quartier/);
+    // Le quartier est réparé, mais la box d'Awa reste muette : Guardian rouvre un dossier de box, sans nouveau WhatsApp.
+    await VW.check(t.store, () => null, {now: last + 100000});
+    assert.equal(boxDossiers(t.store, t.awa).filter(r => r.status !== 'closed').length, 0, 'pas tant que le quartier est en panne');
+    t.store.run("UPDATE noc_incidents SET status='resolved' WHERE id=?", qid);
+    await VW.check(t.store, () => null, {now: last + 130000});
+    const open = boxDossiers(t.store, t.awa).filter(r => r.status !== 'closed');
+    assert.equal(open.length, 1, 'un nouveau dossier de box, pour que l’équipe rappelle le client');
+    await VW.check(t.store, () => null, {now: last + 160000});
+    assert.equal(boxDossiers(t.store, t.awa).filter(r => r.status !== 'closed').length, 1, 'un seul');
+    // La box revient : ce dossier se ferme tout seul.
     await t.page('wifi', l.token, {...WIFI});
-    assert.equal(t.store.get('SELECT status FROM noc_incidents WHERE id=?', box.id).status, 'closed');
+    assert.equal(t.store.get('SELECT status FROM noc_incidents WHERE id=?', open[0].id).status, 'closed');
   } finally { VW.BEATS.clear(); t.close(); }
 });
 

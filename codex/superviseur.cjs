@@ -137,7 +137,7 @@ function journal(s,ports,now){
    verifying:()=>'Réparation déclarée à '+zone+' : j’attends les mesures pour la confirmer.',
    dispatched:()=>'Équipe affectée à '+zone+'.',
    resolved:()=>'Retour du réseau vérifié à '+zone+'.',
-   closed:()=>'Dossier de '+zone+' clos.',
+   closed:()=>d.merged?'La box muette d’un client de '+zone+' est rattachée au dossier de la panne du quartier.':'Dossier de '+zone+' clos.',
    'superviseur.signal':()=>(r.actor||'Un membre de l’équipe')+' a transmis au responsable : '+(d.title||'un problème')+'.'
   }[r.kind];
   return text?{at:r.at,kind:r.kind,tone:r.kind==='simulation'&&d.scenario!=='normal'?'bad':['resolved','telemetry.recovered'].includes(r.kind)||d.scenario==='normal'?'ok':'info',text:text()}:null;
