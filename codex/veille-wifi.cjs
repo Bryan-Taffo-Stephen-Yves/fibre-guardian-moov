@@ -220,15 +220,33 @@ function beat(s, uid, d = {}, now = Date.now()) {
   BEATS.set(uid, b);
   return out;
 }
+// Box toujours muette alors que la panne du quartier est terminée : son dossier avait été rattaché à celui du quartier
+// (noc-store.cjs, mergeBoxes), ou n'avait pas été ouvert parce que le quartier était déjà en panne. Guardian rouvre un dossier
+// de box pour que l'équipe rappelle le client. Pas de nouveau WhatsApp « coupure » : le client l'a déjà reçu.
+// Un dossier fermé par l'équipe elle-même n'est jamais rouvert.
+function followUp(s, uid, down) {
+  try {
+    if (down.dossier) {
+      const ev = s.get("SELECT detail FROM noc_events WHERE incident_id=? AND kind='closed' ORDER BY at DESC, rowid DESC LIMIT 1", down.dossier);
+      const merged = ev ? JSON.parse(ev.detail || '{}').merged : null;
+      if (!merged) return;
+      const q = s.get('SELECT status FROM noc_incidents WHERE id=?', merged);
+      if (q && !['resolved', 'closed'].includes(q.status)) return;
+    } else if (!down.waiting) return;
+    const again = openDossier(s, uid, down.from);
+    if (again) { down.dossier = again.id; down.waiting = false; }
+  } catch {}
+}
 // Toutes les 15 secondes : un PC qui se tait depuis une minute = coupure probable.
 async function check(s, getCfg, {now = Date.now(), fetchImpl = fetch} = {}) {
   for (const [uid, b] of BEATS) {
     let on = false; try { on = isOn(s, uid); } catch {}
     if (!on || now - b.at > FORGET_MS) { BEATS.delete(uid); continue; }
-    if (b.down || now - b.at < SILENT_MS) continue;
+    if (b.down) { followUp(s, uid, b.down); continue; }
+    if (now - b.at < SILENT_MS) continue;
     b.down = {from: b.at, alerted: false};
     const dossier = openDossier(s, uid, b.at);
-    if (dossier) b.down.dossier = dossier.id;
+    if (dossier) b.down.dossier = dossier.id; else b.down.waiting = true;
     await deliver(s, getCfg(), uid, {kind: 'coupure', text: textDown(b.at, dossier?.ref), at: now}, {fetchImpl, now});
     b.down.alerted = true;
   }
@@ -294,4 +312,4 @@ async function regieHeavy(s, cfg, adminUid, copy, {fetchImpl = fetch, now = Date
   return {device: device.label, text: alert.text, phones: users.length, owners: owner && owner !== adminUid ? 1 : 0, whatsapp};
 }
 
-module.exports = {sceneOwner, openDossier, noteBack, inApp, TITLES, beat, check, beatHook, textDown, textBack, textUnstable, SILENT_MS, BEATS, regieHeavy, migrate, view, toggle, mine, scan, heavy, heavyDevice, deliver, hook, keepLink, isOn, phoneOf, textNew, textHeavy, wid, LEARN_MS, HOUR_MAX};
+module.exports = {sceneOwner, followUp, openDossier, noteBack, inApp, TITLES, beat, check, beatHook, textDown, textBack, textUnstable, SILENT_MS, BEATS, regieHeavy, migrate, view, toggle, mine, scan, heavy, heavyDevice, deliver, hook, keepLink, isOn, phoneOf, textNew, textHeavy, wid, LEARN_MS, HOUR_MAX};

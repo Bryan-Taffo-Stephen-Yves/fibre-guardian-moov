@@ -89,6 +89,91 @@ test('Box débranchée : Guardian ouvre le dossier lui-même, prévient le clien
   } finally { t.close(); VT.setVendorFetch(null); VW.BEATS.clear(); }
 });
 
+test('Box muette : l’équipe Moov reçoit une consigne claire (appeler le client d’abord), pas « vérification terrain »', async () => {
+  VT.setVendorFetch(async () => ({ok: false, status: 404, text: async () => ''}));
+  const t = await setup();
+  try {
+    const l = VT.link(t.store, t.awa);
+    await t.page('veille', l.token, {on: true});
+    await t.page('wifi', l.token, {...WIFI});
+    const last = VW.BEATS.get(t.awa).at;
+    await VW.check(t.store, () => null, {now: last + 70000});
+    const row = boxDossiers(t.store, t.awa)[0];
+    // Mesures du quartier périmées : Guardian ne dit pas « le quartier va bien » (ni dans le plan, ni au téléphone).
+    N.scan(t.store);
+    assert.equal(N.overview(t.store, t.chef).incidents.find(x => x.id === row.id).plan.cause, 'UNKNOWN');
+    assert.doesNotMatch(require('./appels.cjs').call(t.store, t.awa, {type: 'start'}).lines.join(' '), /va bien/);
+    t.store.run("UPDATE noc_incidents SET status='reported',plan=NULL WHERE id=?", row.id);
+    N.refreshTelemetry(t.store); // mesures du quartier fraîches : « le quartier va bien » n'est dit que sur des mesures récentes
+    N.scan(t.store);
+    const i = N.overview(t.store, t.chef).incidents.find(x => x.id === row.id);
+    assert.equal(i.status, 'proposed');
+    assert.equal(i.plan.cause, 'BOX_SILENT');
+    assert.match(i.plan.title, /Box d’un seul client muette, le quartier va bien/);
+    assert.match(i.plan.first, /^D’abord, appelez le client/);
+    assert.match(i.plan.steps[0], /^Appeler le client/);
+    assert.match(i.plan.steps[2], /Guardian ferme le dossier tout seul/);
+    assert.equal(i.plan.dispatch, true, 'un technicien reste proposé si la box ne revient pas');
+    // Le serveur vocal, si le client appelle Moov : sa box, pas une panne du quartier, et pas « vous n'avez rien à faire ».
+    const voix = require('./appels.cjs').call(t.store, t.awa, {type: 'start'});
+    assert.match(voix.lines.join(' '), /votre box ne répond plus\. Votre quartier, lui, va bien/);
+    assert.doesNotMatch(voix.lines.join(' '), /coupé dans votre quartier|rien à faire/);
+    // Technicien affecté : le serveur vocal dit où il en est.
+    const v1 = N.overview(t.store, t.chef).incidents.find(x => x.id === row.id);
+    N.operate(t.store, t.chef, {type: 'approve', id: v1.id, version: v1.version, note: 'Client injoignable'});
+    const v2 = N.overview(t.store, t.chef).incidents.find(x => x.id === row.id);
+    N.operate(t.store, t.chef, {type: 'dispatch', id: v2.id, version: v2.version, technician: v2.plan.team.id, safety: true});
+    const voix2 = require('./appels.cjs').call(t.store, t.awa, {type: 'start'}).lines.join(' ');
+    assert.match(voix2, /Un technicien est affecté/);
+    assert.doesNotMatch(voix2, /un conseiller Moov vous appelle/);
+  } finally { VW.BEATS.clear(); t.close(); }
+});
+
+test('Box déjà muette, puis panne du quartier validée : un seul dossier ; box encore muette après la réparation : dossier rouvert', async () => {
+  VT.setVendorFetch(async () => ({ok: false, status: 404, text: async () => ''}));
+  const t = await setup();
+  try {
+    const l = VT.link(t.store, t.awa);
+    await t.page('veille', l.token, {on: true});
+    await t.page('wifi', l.token, {...WIFI});
+    const last = VW.BEATS.get(t.awa).at;
+    await VW.check(t.store, () => null, {now: last + 70000});
+    const box = boxDossiers(t.store, t.awa)[0];
+    assert.ok(box, 'le dossier de la box est ouvert');
+    assert.ok(J.active(J.get(t.store, t.awa)), 'le client voit « Votre box ne répond plus »');
+    const seg = t.store.get('SELECT segment_id FROM noc_members WHERE user_id=?', t.awa).segment_id;
+    N.operate(t.store, t.chef, {type: 'simulate', segment: seg, scenario: 'fiber'});
+    const qid = t.store.get("SELECT id FROM noc_incidents WHERE segment_id=? AND source='telemetry' AND status NOT IN ('resolved','closed')", seg).id;
+    // Détectée mais pas encore validée : rien ne change pour la box (pas un mot d'une panne non validée).
+    assert.notEqual(t.store.get('SELECT status FROM noc_incidents WHERE id=?', box.id).status, 'closed');
+    let q = N.overview(t.store, t.chef).incidents.find(x => x.id === qid);
+    if (q.status === 'reported') { N.operate(t.store, t.chef, {type: 'analyze', id: q.id, version: q.version}); q = N.overview(t.store, t.chef).incidents.find(x => x.id === qid); }
+    N.operate(t.store, t.chef, {type: 'approve', id: q.id, version: q.version, note: 'Validé'});
+    assert.equal(t.store.get('SELECT status FROM noc_incidents WHERE id=?', box.id).status, 'closed', 'rattaché au quartier à la validation');
+    const ev = t.store.get("SELECT * FROM noc_events WHERE incident_id=? AND kind='closed'", box.id);
+    assert.match(ev.public_text, /à cause de la panne de votre quartier/);
+    assert.equal(JSON.parse(ev.detail).merged, qid);
+    const st = J.get(t.store, t.awa);
+    assert.equal(st.incidents.find(i => i.id === box.id).status, 'resolved', 'le parcours du client ne garde pas la box muette');
+    assert.ok(!J.active(st), 'plus de « Votre box ne répond plus »');
+    assert.ok(J.sharedFault(t.store, t.awa), 'le client suit la panne du quartier');
+    const journal = JSON.stringify(require('./superviseur.cjs').bilan(t.store, t.chef));
+    assert.match(journal, /est rattachée au dossier de la panne du quartier/);
+    // Le quartier est réparé, mais la box d'Awa reste muette : Guardian rouvre un dossier de box, sans nouveau WhatsApp.
+    await VW.check(t.store, () => null, {now: last + 100000});
+    assert.equal(boxDossiers(t.store, t.awa).filter(r => r.status !== 'closed').length, 0, 'pas tant que le quartier est en panne');
+    t.store.run("UPDATE noc_incidents SET status='resolved' WHERE id=?", qid);
+    await VW.check(t.store, () => null, {now: last + 130000});
+    const open = boxDossiers(t.store, t.awa).filter(r => r.status !== 'closed');
+    assert.equal(open.length, 1, 'un nouveau dossier de box, pour que l’équipe rappelle le client');
+    await VW.check(t.store, () => null, {now: last + 160000});
+    assert.equal(boxDossiers(t.store, t.awa).filter(r => r.status !== 'closed').length, 1, 'un seul');
+    // La box revient : ce dossier se ferme tout seul.
+    await t.page('wifi', l.token, {...WIFI});
+    assert.equal(t.store.get('SELECT status FROM noc_incidents WHERE id=?', open[0].id).status, 'closed');
+  } finally { VW.BEATS.clear(); t.close(); }
+});
+
 test('Box muette pendant une panne du quartier : pas de dossier en plus, et les appels évités ne bougent pas', async () => {
   VT.setVendorFetch(async () => ({ok: false, status: 404, text: async () => ''}));
   const t = await setup();
