@@ -144,10 +144,12 @@ function phoneOf(s, cfg, uid) {
 }
 
 // L'alerte est toujours notée dans l'application ; elle part aussi sur WhatsApp si le compte en a un (6 par heure au plus).
-async function deliver(s, cfg, uid, alert, {fetchImpl = fetch, now = Date.now()} = {}) {
+// sent : numéros déjà prévenus pour cette même alerte (un téléphone relié à deux comptes ne la reçoit qu'une fois).
+async function deliver(s, cfg, uid, alert, {fetchImpl = fetch, now = Date.now(), sent = null} = {}) {
   const w = row(s, uid), WA = require('./whatsapp.cjs');
   const recent = w.log.filter(l => l.channel === 'whatsapp' && now - l.at < 3600000).length;
-  const phone = cfg && recent < HOUR_MAX && !WA.full(s, cfg, now) ? phoneOf(s, cfg, uid) : null;
+  let phone = cfg && recent < HOUR_MAX && !WA.full(s, cfg, now) ? phoneOf(s, cfg, uid) : null;
+  if (phone && sent) { if (sent.has(phone)) phone = null; else sent.add(phone); }
   let channel = 'app';
   if (phone) {
     try { await WA.PROVIDERS[cfg.provider].send(cfg, phone, 'Moov Africa · Fibre Guardian\n\n' + alert.text, fetchImpl); channel = 'whatsapp'; }
@@ -246,15 +248,33 @@ function beat(s, uid, d = {}, now = Date.now()) {
   BEATS.set(uid, b);
   return out;
 }
+// Box toujours muette alors que la panne du quartier est terminée : son dossier avait été rattaché à celui du quartier
+// (noc-store.cjs, mergeBoxes), ou n'avait pas été ouvert parce que le quartier était déjà en panne. Guardian rouvre un dossier
+// de box pour que l'équipe rappelle le client. Pas de nouveau WhatsApp « coupure » : le client l'a déjà reçu.
+// Un dossier fermé par l'équipe elle-même n'est jamais rouvert.
+function followUp(s, uid, down) {
+  try {
+    if (down.dossier) {
+      const ev = s.get("SELECT detail FROM noc_events WHERE incident_id=? AND kind='closed' ORDER BY at DESC, rowid DESC LIMIT 1", down.dossier);
+      const merged = ev ? JSON.parse(ev.detail || '{}').merged : null;
+      if (!merged) return;
+      const q = s.get('SELECT status FROM noc_incidents WHERE id=?', merged);
+      if (q && !['resolved', 'closed'].includes(q.status)) return;
+    } else if (!down.waiting) return;
+    const again = openDossier(s, uid, down.from);
+    if (again) { down.dossier = again.id; down.waiting = false; }
+  } catch {}
+}
 // Toutes les 15 secondes : un PC qui se tait depuis une minute = coupure probable.
 async function check(s, getCfg, {now = Date.now(), fetchImpl = fetch} = {}) {
   for (const [uid, b] of BEATS) {
     let on = false; try { on = isOn(s, uid); } catch {}
     if (!on || now - b.at > FORGET_MS) { BEATS.delete(uid); continue; }
-    if (b.down || now - b.at < SILENT_MS) continue;
+    if (b.down) { followUp(s, uid, b.down); continue; }
+    if (now - b.at < SILENT_MS) continue;
     b.down = {from: b.at, alerted: false};
     const dossier = openDossier(s, uid, b.at);
-    if (dossier) b.down.dossier = dossier.id;
+    if (dossier) b.down.dossier = dossier.id; else b.down.waiting = true;
     await deliver(s, getCfg(), uid, {kind: 'coupure', text: textDown(b.at, dossier?.ref), at: now}, {fetchImpl, now});
     b.down.alerted = true;
   }
@@ -283,14 +303,41 @@ function heavyDevice(copy, now = Date.now()) {
   return {label, usage: usage || 'de la vidéo en continu depuis plusieurs heures', gb: 18, times: 6, since: from.getUTCHours() + ' h'};
 }
 
-// Les téléphones de la salle du jury ouverte (et l'administrateur qui joue la scène) : chacun reçoit l'alerte « grosse consommation ».
+// Qui reçoit l'alerte « grosse consommation » : d'abord le propriétaire du Wi-Fi de la scène, c'est-à-dire le compte dont le PC
+// surveille son Wi-Fi EN CE MOMENT (surveillance active et PC vivant : c'est son application que la salle regarde), puis
+// l'administrateur qui joue la scène, puis les téléphones de la salle du jury ouverte. Un client qui a activé la surveillance
+// il y a des semaines mais dont le PC est éteint ne reçoit rien. Un même numéro WhatsApp n'est prévenu qu'une fois.
+// Le PC du propriétaire doit être branché sur le réseau de démo de la salle du jury ouverte (même nom de Wi-Fi) : un vrai
+// client qui surveille son Wi-Fi chez lui au même moment ne reçoit jamais l'alerte jouée dans la Régie.
+function sceneOwner(s, adminUid, now = Date.now()) {
+  let watchers = [], net = null;
+  try { watchers = s.all('SELECT user_id FROM wifi_watch WHERE on_at IS NOT NULL ORDER BY on_at DESC LIMIT 50').map(r => r.user_id); } catch {}
+  try { net = s.get('SELECT n.ssid FROM jury_networks n JOIN jury_rooms r ON r.id=n.room WHERE r.closed=0 AND r.expires>? ORDER BY n.created DESC LIMIT 1', now)?.ssid || null; } catch {}
+  const VT = require('./vrai-test.cjs'), same = a => String(a || '').trim().toLowerCase();
+  const onScene = u => {
+    try {
+      return s.all('SELECT * FROM speed_links WHERE user_id=? AND expires>?', u, now).some(row => {
+        const r = VT.wifiRead(row);
+        return r.connected && (u === adminUid || (!!net && same(r.wifi?.ssid) === same(net)));
+      });
+    } catch { return false; }
+  };
+  const live = watchers.filter(onScene);
+  return live.includes(adminUid) ? adminUid : live[0] || null;
+}
 async function regieHeavy(s, cfg, adminUid, copy, {fetchImpl = fetch, now = Date.now()} = {}) {
   let users = [];
   try { users = s.all('SELECT m.user_id FROM jury_members m JOIN jury_rooms r ON r.id=m.room AND r.closed=0 AND r.expires>? ORDER BY m.number LIMIT 60', now).map(r => r.user_id); } catch {}
-  const device = heavyDevice(copy, now), alert = heavy(device, now);
+  const owner = sceneOwner(s, adminUid, now);
+  // Le propriétaire est un client (pas le compte de la Régie) : l'appareil nommé est la télévision de SA liste Appareils,
+  // pour que « Gérer » la retrouve sous le même nom. Sinon, l'appareil de la copie du Wi-Fi de la Régie, comme avant.
+  let tv = null;
+  if (owner && owner !== adminUid) try { tv = (require('./journey-store.cjs').get(s, owner)?.devices || []).find(d => !d.guest && /\btv\b|télé/i.test(d.name || ''))?.name || null; } catch {}
+  const found = heavyDevice(owner && owner !== adminUid ? null : copy, now), device = tv ? {...found, label: tv} : found;
+  const alert = heavy(device, now), sent = new Set();
   let whatsapp = 0;
-  for (const uid of [adminUid, ...users.filter(u => u !== adminUid)]) if ((await deliver(s, cfg, uid, alert, {fetchImpl, now})).channel === 'whatsapp') whatsapp++;
-  return {device: device.label, text: alert.text, phones: users.length, whatsapp};
+  for (const uid of [...new Set([owner, adminUid, ...users].filter(Boolean))]) if ((await deliver(s, cfg, uid, alert, {fetchImpl, now, sent})).channel === 'whatsapp') whatsapp++;
+  return {device: device.label, text: alert.text, phones: users.length, owners: owner && owner !== adminUid ? 1 : 0, whatsapp};
 }
 
-module.exports = {notMine, openDossier, noteBack, inApp, TITLES, beat, check, beatHook, textDown, textBack, textUnstable, SILENT_MS, BEATS, regieHeavy, migrate, view, toggle, mine, scan, heavy, heavyDevice, deliver, hook, keepLink, isOn, phoneOf, textNew, textHeavy, wid, LEARN_MS, HOUR_MAX};
+module.exports = {notMine, sceneOwner, followUp, openDossier, noteBack, inApp, TITLES, beat, check, beatHook, textDown, textBack, textUnstable, SILENT_MS, BEATS, regieHeavy, migrate, view, toggle, mine, scan, heavy, heavyDevice, deliver, hook, keepLink, isOn, phoneOf, textNew, textHeavy, wid, LEARN_MS, HOUR_MAX};
