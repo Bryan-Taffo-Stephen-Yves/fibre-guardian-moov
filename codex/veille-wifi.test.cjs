@@ -299,3 +299,38 @@ test('Wi-Fi : un nom accentué mal lu par Windows (« RÃ‰SEAU ») est remis d
   assert.equal(VT.unmangle('Été'), 'Été');
   assert.equal(VT.unmangle(null), null);
 });
+
+test('« Pas à moi » : l’appareil n’est plus proposé, et un conseiller Moov a la demande dans « À rappeler » avec la consigne', async () => {
+  const t = await setup();
+  try {
+    const awa = await t.login(DEMO.client.email, DEMO.client.fallback), chef = await t.login(DEMO.admin.email, 'direction-test-2026');
+    VW.toggle(t.store, t.awa, true, {now: Date.now() - VW.LEARN_MS - 1000});
+    const [alert] = VW.scan(t.store, t.awa, [{mac: 'AA:BB:CC:00:11:22', label: 'android-7f3a'}]);
+    assert.match(alert.text, /touchez « Pas à moi » : un conseiller Moov vous appelle pour changer avec vous le mot de passe du Wi-Fi/);
+    assert.equal((await t.call(awa, '/veille', {notMine: 'zz'})).status, 400);
+    const r = await t.call(awa, '/veille', {notMine: alert.id});
+    assert.equal(r.status, 200);
+    assert.equal(r.data.pending.length, 0, 'l’appareil n’est plus proposé');
+    assert.match(r.data.message, /^C’est noté\. Un conseiller Moov vous appelle avant .+ pour changer avec vous le mot de passe du Wi-Fi\.$/);
+    assert.equal(r.data.usual, 0, 'un appareil refusé ne devient pas habituel');
+    assert.equal((await t.call(awa, '/veille', {notMine: alert.id})).status, 404, 'déjà traité');
+    // Le même appareil revu par le PC : pas de nouvelle alerte, même après 10 autres nouveaux appareils.
+    assert.equal(VW.scan(t.store, t.awa, [{mac: 'AA:BB:CC:00:11:22', label: 'android-7f3a'}]).length, 0);
+    VW.scan(t.store, t.awa, Array.from({length: 10}, (_, k) => ({mac: 'AA:BB:CC:00:22:' + String(10 + k), label: 'x' + k})));
+    assert.equal(VW.scan(t.store, t.awa, [{mac: 'AA:BB:CC:00:11:22', label: 'android-7f3a'}]).length, 0, 'jamais resignalé');
+    // Le message reste affiché tant que la demande est ouverte (l'écran se rafraîchit).
+    assert.match((await t.call(awa, '/veille')).data.message, /Un conseiller Moov vous appelle avant/);
+    // Un compte de l'équipe Moov ne remplit pas la file « À rappeler » avec ce bouton.
+    VW.toggle(t.store, t.chef, true, {now: Date.now() - VW.LEARN_MS - 1000});
+    const [own] = VW.scan(t.store, t.chef, [{mac: 'AA:BB:CC:00:33:44', label: 'pc'}]);
+    assert.equal((await t.call(chef, '/veille', {notMine: own.id})).status, 403);
+    // Côté Moov : la demande est dans la file « À rappeler », avec ce qu'il faut faire.
+    const q = (await t.call(chef, '/noc/service-client')).data;
+    const d = JSON.stringify(q);
+    assert.match(d, /Appareil inconnu sur le Wi-Fi/);
+    assert.match(d, /changez avec lui le mot de passe du Wi-Fi/);
+    // Côté client : le message dit l'heure de l'appel.
+    const st = require('./journey-store.cjs').get(t.store, t.awa);
+    assert.equal(st.notifications[0].title, 'Appareil inconnu : Moov vous rappelle');
+  } finally { t.close(); }
+});

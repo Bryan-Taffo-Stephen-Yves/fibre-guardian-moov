@@ -155,7 +155,7 @@ function createGuardianServer(options={}){
      if(route==='/api/test/agent'&&method==='GET'){store.rate('vt-agent:'+key,10,VT.LINK_MS);const file=VT.agent(origin,req.headers['x-test-token']);res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="Guardian-Wi-Fi.cmd"','Content-Length':Buffer.byteLength(file)});res.end(file);return;}
      if(route==='/api/test/wifi'&&method==='POST'){store.rate('vt-wifi-in:'+key,1200,VT.LINK_MS);const r=VT.wifiSave(row,await body(req,16384));VW.keepLink(store,row);return json(res,r);}
      if(route==='/api/test/veille'&&method==='GET'){store.rate('vt-veille:'+key,600,VT.LINK_MS);return json(res,VW.view(store,row.user_id));}
-     if(route==='/api/test/veille'&&method==='POST'){store.rate('vt-veille-in:'+key,60,VT.LINK_MS);const d=await body(req,512);return json(res,typeof d.mine==='string'?VW.mine(store,row.user_id,d.mine):VW.toggle(store,row.user_id,d.on));}
+     if(route==='/api/test/veille'&&method==='POST'){store.rate('vt-veille-in:'+key,60,VT.LINK_MS);const d=await body(req,512);return json(res,typeof d.notMine==='string'?VW.notMine(store,row.user_id,d.notMine):typeof d.mine==='string'?VW.mine(store,row.user_id,d.mine):VW.toggle(store,row.user_id,d.on));}
      if(route==='/api/test/copy'&&method==='GET'){store.rate('vt-copy:'+key,600,VT.LINK_MS);return json(res,CW.latest(store,row));}
      if(route==='/api/test/copy'&&method==='POST'){store.rate('vt-copy-in:'+key,300,VT.LINK_MS);const d=await body(req,8192),net=await VT.network(ip(req));return json(res,d.new===true?CW.start(store,row,d,{net}):CW.update(store,row,d,{net}),d.new===true?201:200);}
      if(route==='/api/test/copy/simulate'&&method==='POST'){store.rate('vt-copy-sim:'+key,300,VT.LINK_MS);return json(res,CW.simulate(store,row,await body(req,1024)));}
@@ -369,7 +369,7 @@ function createGuardianServer(options={}){
     if(route==='/api/push'&&method==='DELETE')return json(res,PU.unsubscribe(store,user.id,await body(req,4096)));
     if(route==='/api/push/essai'&&method==='POST'){store.rate('push-essai:'+user.id,6,600000);const d=await body(req,4096);return json(res,{sent:await PU.toUser(store,user.id,{title:'Alertes activées',body:'Guardian vous préviendra ici, même quand l’application est fermée.',tag:'fg-essai',url:'./'},{endpoint:d.endpoint,always:true})});}
     if(route==='/api/veille'&&method==='GET')return json(res,{...VW.view(store,user.id),pc:VT.pcLive(store,user.id),pcDevices:VT.pcDevices(store,user.id)});
-    if(route==='/api/veille'&&method==='POST'){const d=await body(req,512);return json(res,{...(typeof d.mine==='string'?VW.mine(store,user.id,d.mine):VW.toggle(store,user.id,d.on)),pc:VT.pcLive(store,user.id),pcDevices:VT.pcDevices(store,user.id)});}
+    if(route==='/api/veille'&&method==='POST'){const d=await body(req,512);if(typeof d.notMine==='string')store.rate('pas-a-moi:'+user.id,10,600000);return json(res,{...(typeof d.notMine==='string'?VW.notMine(store,user.id,d.notMine):typeof d.mine==='string'?VW.mine(store,user.id,d.mine):VW.toggle(store,user.id,d.on)),pc:VT.pcLive(store,user.id),pcDevices:VT.pcDevices(store,user.id)});}
     if(route==='/api/test/link'&&method==='POST'){store.rate('vt-link:'+user.id,10,600000);return json(res,VT.link(store,user.id,{origin}));}
     // « Mon compte » : le client relie son WhatsApp (un code, envoyé à Guardian depuis son téléphone, puis le numéro confirmé
     // ici), ou arrête. Clients seulement (vérifié dans whatsapp-compte.cjs).
