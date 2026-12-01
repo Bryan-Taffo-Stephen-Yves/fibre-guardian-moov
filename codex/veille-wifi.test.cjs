@@ -195,11 +195,49 @@ test('Surveillance du Wi-Fi : depuis l’écran Appareils (session), et « gross
     assert.equal((await t.call(awa, '/regie', {type: 'heavy'})).status, 403, 'un client ne joue pas la Régie');
     assert.equal((await t.call(chef, '/regie', {type: 'heavy'})).status, 409, 'salle fermée');
     assert.equal((await t.call(chef, '/regie', {type: 'open', ssid: 'MOOV-FIBRE-DEMO'})).status, 200);
+    // Une autre cliente a activé la surveillance il y a longtemps, mais son PC est éteint : elle ne reçoit rien.
+    const other = t.store.get("SELECT id FROM users WHERE email<>? AND email<>? AND email LIKE '%@demo.fibre-guardian.ci' LIMIT 1", DEMO.client.email, DEMO.admin.email).id;
+    VW.toggle(t.store, other, true, {now: Date.now() - 30 * 86400000});
+    // Un vrai client surveille son Wi-Fi chez lui au même moment (autre réseau) : il ne reçoit rien.
+    const home = t.store.get("SELECT id FROM users WHERE email<>? AND email<>? AND id<>? AND email LIKE '%@demo.fibre-guardian.ci' LIMIT 1", DEMO.client.email, DEMO.admin.email, other).id;
+    VW.toggle(t.store, home, true);
+    const lh = VT.link(t.store, home); await t.page('wifi', lh.token, {...WIFI, ssid: 'Wi-Fi-Maison-Yao'});
+    // Le PC d'Awa est sur le réseau de démo de la salle : c'est elle, la propriétaire de la scène.
+    const l = VT.link(t.store, t.awa); await t.page('wifi', l.token, {...WIFI, ssid: 'MOOV-FIBRE-DEMO'});
     const r = await t.call(chef, '/regie', {type: 'heavy'});
     assert.equal(r.status, 200); assert.equal(r.data.heavy.whatsapp, 0);
+    assert.equal(VW.view(t.store, other).log.length, 0, 'un client dont le PC est éteint ne reçoit pas l’alerte de la scène');
+    assert.equal(VW.view(t.store, home).log.length, 0, 'un client chez lui, sur un autre Wi-Fi, ne reçoit pas l’alerte de la scène');
     assert.match(r.data.heavy.text, /utilise beaucoup de données : 18 Go depuis \d+ h, 6 fois plus que d’habitude/);
     const v = (await t.call(chef, '/veille')).data;
     assert.equal(v.log[0].kind, 'conso', 'l’alerte arrive aussi dans l’application de l’administrateur');
+    // Le client qui surveille son Wi-Fi est le propriétaire : l'alerte arrive dans SON application (Mes messages, Appareils).
+    assert.equal(r.data.heavy.owners, 1);
+    const mine = (await t.call(awa, '/veille')).data;
+    assert.equal(mine.log[0].kind, 'conso', 'le propriétaire du Wi-Fi surveillé reçoit l’alerte');
+    const st = require('./journey-store.cjs').get(t.store, t.awa);
+    assert.equal(st.notifications[0].title, 'Un appareil consomme beaucoup');
+    assert.equal(st.notifications[0].page, 'devices');
+    assert.match(r.data.heavy.text, /« LG TV du salon »/, 'le même nom que dans l’écran Appareils du client, où se trouve « Gérer »');
+  } finally { t.close(); }
+});
+
+test('Grosse consommation (Régie) : le client propriétaire d’abord, et un numéro relié à deux comptes ne reçoit qu’un WhatsApp', async () => {
+  const t = await setup();
+  try {
+    VW.toggle(t.store, t.awa, true);
+    t.store.run('INSERT INTO jury_rooms VALUES(?,?,?,?,?,0)', 'salle-1', 'ABCD', t.chef, Date.now(), Date.now() + 3600000);
+    t.store.run('INSERT INTO jury_networks VALUES(?,?,?)', 'salle-1', WIFI.ssid, Date.now());
+    const l = VT.link(t.store, t.awa); await t.page('wifi', l.token, {...WIFI});
+    const phone = '2250701020304', sent = [];
+    t.store.run('INSERT INTO wa_accounts VALUES(?,?,?)', t.awa, phone, Date.now());
+    t.store.run('INSERT INTO wa_accounts VALUES(?,?,?)', t.chef, phone, Date.now());
+    const cfg = {provider: 'greenapi', id: '1', token: 't', url: 'https://wa.test', clients: [], list: []};
+    const fetchImpl = async (url, o) => { sent.push(JSON.parse(o.body).chatId); return {ok: true, status: 200, json: async () => ({})}; };
+    const r = await VW.regieHeavy(t.store, cfg, t.chef, null, {fetchImpl});
+    assert.equal(r.whatsapp, 1); assert.deepEqual(sent, [phone + '@c.us']);
+    assert.equal(VW.view(t.store, t.awa).log[0].whatsapp, true, 'le WhatsApp est compté chez le client, pas chez l’administrateur');
+    assert.equal(VW.view(t.store, t.chef).log[0].whatsapp, false);
   } finally { t.close(); }
 });
 
