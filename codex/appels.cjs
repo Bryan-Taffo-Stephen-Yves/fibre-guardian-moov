@@ -63,7 +63,7 @@ function tick(s,now=Date.now()){
 }
 
 // Ce que dit le serveur vocal quand le client appelle Moov depuis l'application.
-const CAUSE={FIBER_CUT_DISTRIBUTION:'un câble de fibre est coupé',ROADWORK_CUT:'un chantier a arraché un câble',CABINET_FLOOD:'une armoire de rue a pris l’eau',CABLE_THEFT:'un câble a été endommagé',OLT_FAILURE:'un équipement central est en panne',UPLINK_CONGESTION:'le réseau est très chargé',POWER_OUTAGE:'le courant est coupé (CIE)',DROP_CABLE:'un câble est tombé dans la rue',POLE_DAMAGE:'un poteau est endommagé',CABINET_OPEN:'un boîtier de rue est abîmé'};
+const CAUSE={FIBER_CUT_DISTRIBUTION:'un câble de fibre est coupé',ROADWORK_CUT:'un chantier a arraché un câble',CABINET_FLOOD:'une armoire de rue a pris l’eau',CABLE_THEFT:'un câble a été endommagé',OLT_FAILURE:'un équipement central est en panne',UPLINK_CONGESTION:'le réseau est très chargé',POWER_OUTAGE:'le courant est coupé (CIE)',DROP_CABLE:'un câble est tombé dans la rue',POLE_DAMAGE:'un poteau est endommagé',CABINET_OPEN:'un boîtier de rue est abîmé',BOX_SILENT:'votre box ne répond plus'};
 const STAGE={proposed:'Une équipe Moov prépare l’intervention.',approved:'L’intervention est validée.',dispatched:'Un technicien est affecté.',en_route:'Le technicien est en route.',on_site:'Le technicien est sur place.',verifying:'La réparation est faite, nous vérifions.'};
 // Réseau saturé : rien n'est coupé, internet est lent. Le serveur vocal et Guardian ne disent jamais « coupé » dans ce cas.
 const SLOW=cause=>cause==='UPLINK_CONGESTION';
@@ -80,6 +80,13 @@ function call(s,uid,d){
  if(d.type==='start'){
   if(!item)return {known:false,lines:['Bonjour'+(first?' '+first:'')+', ici Moov.','Aucune panne n’est signalée dans votre quartier en ce moment.','Guardian peut vérifier votre box tout de suite, sans attendre.'],choices:['guardian','called']};
   const r=item.restore;
+  // Box muette chez ce seul client (dossier ouvert par Guardian) : le quartier va bien, rien ne dit « panne du quartier ».
+  // « Le quartier va bien » seulement quand Guardian l'a vérifié sur des mesures récentes (plan BOX_SILENT). Technicien déjà
+  // affecté : on dit où il en est, plus « un conseiller vous appelle ».
+  if(item.cause==='BOX_SILENT'||item.source==='box'){const trip=['dispatched','en_route','on_site','verifying'].includes(item.status);
+   return {known:true,incident:item.id,zone:item.zone,restore:null,lines:['Bonjour'+(first?' '+first:'')+', ici Moov.','Nous savons que votre box ne répond plus.'+(item.cause==='BOX_SILENT'?' Votre quartier, lui, va bien.':''),
+    trip?STAGE[item.status]:'Vérifiez qu’elle est branchée et allumée, et que le courant est là chez vous. Souvent, la rebrancher suffit.',
+    trip?'Nous vous prévenons à chaque étape.':'Votre dossier est déjà ouvert : si la box reste éteinte, un conseiller Moov vous appelle.'],choices:['reassured','called']};}
   return {known:true,incident:item.id,zone:item.zone,restore:r||null,lines:['Bonjour'+(first?' '+first:'')+', ici Moov.',known(item.cause,item.zone),STAGE[item.status]||'Une équipe Moov s’en occupe.',r?.power?'Votre box repartira toute seule au retour du courant.':r?.label?back(item.cause,r.label):'Vous aurez l’heure de retour dès que le plan est validé. Nous vous prévenons à chaque étape.','Vous n’avez rien à faire. Vous n’avez pas à vous inquiéter.'],choices:['reassured','called']};
  }
  insist(['reassured','called','guardian'].includes(d.outcome),'Choix inconnu.');

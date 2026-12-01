@@ -106,9 +106,14 @@ function analyze(s,i){const seg=i.segment_id?s.get('SELECT * FROM noc_segments W
  else if(fresh&&seg.alarm==='UPLINK_HIGH'){cause='UPLINK_CONGESTION';title='Saturation de capacité, pas de coupure fibre';runbook='RB-CAPACITY-v1';dispatch=false;steps=['Contrôler la charge de collecte.','Transmettre au responsable capacité.','Vérifier le retour de la latence à sa référence.'];}
  // Signalement d'un client sur un quartier sans alarme : Guardian part de ce que le client a vu (câble, poteau, boîtier).
  if(cause==='UNKNOWN'&&['customer_report','ussd'].includes(i.source)){const said=String(i.description||'').toLowerCase(),pick=CUSTOMER_CAUSES.find(c=>c.match.test(said));if(pick){cause=pick.cause;title=pick.title;runbook=pick.runbook;steps=pick.steps;}}
+ // Box muette chez un seul client, quartier sans alarme : souvent une box débranchée ou un courant coupé chez lui.
+ // L'équipe appelle d'abord le client ; le technicien ne part que si la box reste muette. Si elle revient avant, Guardian ferme seul.
+ let first=null;
+ if(cause==='UNKNOWN'&&i.source==='box'&&fresh&&(!seg.alarm||seg.alarm==='NONE')){cause='BOX_SILENT';title='Box d’un seul client muette, le quartier va bien';runbook='RB-BOX-v1';first='D’abord, appelez le client : box branchée, courant présent ? Si la box reste muette, envoyez le technicien.';
+  steps=['Appeler le client : la box est-elle branchée et allumée ? Le courant est-il là chez lui ? Souvent, la rebrancher suffit.','Si la box est allumée mais que son voyant est rouge : envoyer le technicien vérifier le câble entre le poteau et la box.','Rien à fermer à la main : si la box répond de nouveau avant qu’un technicien soit affecté, Guardian ferme le dossier tout seul.'];}
  const evidence=seg?[{label:'Segment',value:seg.id},{label:'Box hors ligne',value:(seg.total-seg.online)+' / '+seg.total},{label:'Alarme',value:seg.alarm},{label:'Latence',value:seg.latency+' ms'},{label:'Fraîcheur',value:fresh?'Moins de 3 minutes':'Mesures périmées — nouvelle collecte requise'}]:[{label:'Source',value:'Signalement client sans télémétrie opérateur'}];
  const team=dispatch&&i.mode==='demo'?suggestTech(s,seg):null;
- return {engine:'rules-v1',source:'Analyse Guardian',cause,title,runbook,evidence,steps,dispatch:dispatch&&i.mode==='demo',team,limits:'Hypothèse à confirmer. Aucune localisation au poteau sans topologie ni mesure discriminante.',generatedAt:Date.now(),expiresAt:Date.now()+900000,segmentSample:seg?.sample_at||null};
+ return {engine:'rules-v1',source:'Analyse Guardian',cause,title,...(first?{first}:{}),runbook,evidence,steps,dispatch:dispatch&&i.mode==='demo',team,limits:'Hypothèse à confirmer. Aucune localisation au poteau sans topologie ni mesure discriminante.',generatedAt:Date.now(),expiresAt:Date.now()+900000,segmentSample:seg?.sample_at||null};
 }
 // Réparation partielle : Guardian lit les mesures après la réparation déclarée. S'il reste des foyers coupés,
 // il garde le dossier ouvert et l'écrit dans le dossier, avec les nombres mesurés (pas un texte fixe).
