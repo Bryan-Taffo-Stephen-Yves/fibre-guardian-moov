@@ -287,9 +287,10 @@ function beatHook(s, getCfg, {onError} = {}) {
   };
 }
 
-// Tant que la surveillance est active et que le PC envoie ses relevés, son lien de test reste valable (30 minutes glissantes).
+// Tant que le PC envoie ses relevés, son lien de test reste valable (30 minutes glissantes), surveillance allumée ou non :
+// sinon la fenêtre noire se fermait au bout de 30 minutes et le Centre d'opérations voyait à tort une « Box injoignable ».
+// Le lien expire 30 minutes après le dernier relevé du PC.
 function keepLink(s, linkRow, now = Date.now()) {
-  if (!isOn(s, linkRow.user_id)) return;
   s.run('UPDATE speed_links SET expires=max(expires,?) WHERE token_hash=?', now + 30 * 60000, linkRow.token_hash);
 }
 

@@ -313,12 +313,14 @@ function devicesView(p, now = Date.now()) {
     events: p.events.slice(-6).reverse().map(e => ({type: e.type, ago: now - e.at, label: p.devices.get(e.id)?.label || 'Un appareil'})),
     scan: {...p.scan, age: now - p.scan.at, counting: p.count || null}};
 }
-// Écran Appareils de l'application : les appareils vus en ce moment par le PC branché sur ce compte, avec leurs données.
+// Écran Appareils de l'application : les appareils vus en ce moment par le PC branché sur ce compte, avec leurs données,
+// le nom du Wi-Fi et la force du signal lus par Windows (l'écran montre alors ces vrais appareils à la place de la liste de démo).
 function pcDevices(s, uid, now = Date.now()) {
   for (const r of s.all('SELECT token_hash FROM speed_links WHERE user_id=? AND expires>? ORDER BY created DESC', uid, now)) {
     const p = PC.get(r.token_hash); if (!p || !(now - p.at < LIVE_MS) || !p.scan) continue;
     const v = devicesView(p, now);
-    return {medium: p.scan.medium, counting: p.count || null, devices: v.devices.filter(d => !['box', 'partage', 'pc'].includes(d.kind)).map(({id, kind, label, down, up, mbps, since}) => ({id, kind, label, down, up, mbps, since}))};
+    const w = p.w && !p.w.error ? p.w : null;
+    return {medium: p.scan.medium, counting: p.count || null, ssid: w?.ssid || null, signal: w?.signal ?? null, devices: v.devices.filter(d => !['box', 'partage', 'pc'].includes(d.kind)).map(({id, kind, label, down, up, mbps, since}) => ({id, kind, label, down, up, mbps, since}))};
   }
   return null;
 }

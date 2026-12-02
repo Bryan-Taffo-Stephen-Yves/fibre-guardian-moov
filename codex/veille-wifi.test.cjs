@@ -134,6 +134,8 @@ test('Données de chaque appareil : le PC qui partage sa connexion envoie ses co
     const awa = await t.login(DEMO.client.email, DEMO.client.fallback);
     const v = await later(25000, async () => (await t.call(awa, '/veille')).data);
     assert.equal(v.pcDevices.devices.length, 2);
+    // Le nom du Wi-Fi et le signal lus par Windows arrivent aussi : l'écran Appareils montre ces vrais appareils à la place de la démo.
+    assert.equal(v.pcDevices.ssid, WIFI.ssid); assert.equal(v.pcDevices.signal, 70);
   } finally { t.close(); VT.setVendorFetch(null); }
 });
 
@@ -332,5 +334,19 @@ test('« Pas à moi » : l’appareil n’est plus proposé, et un conseiller Mo
     // Côté client : le message dit l'heure de l'appel.
     const st = require('./journey-store.cjs').get(t.store, t.awa);
     assert.equal(st.notifications[0].title, 'Appareil inconnu : Moov vous rappelle');
+  } finally { t.close(); }
+});
+
+test('Le PC reste branché tant qu’il envoie ses relevés, même sans « Me prévenir » (plus de fausse « Box injoignable » à 30 min)', async () => {
+  const t = await setup();
+  try {
+    const l = VT.link(t.store, t.awa);
+    assert.equal(VW.isOn(t.store, t.awa), false);
+    // 25 minutes plus tard, le PC envoie encore : le lien est repoussé de 30 minutes après ce relevé.
+    await later(25 * 60000, async () => assert.equal((await t.page('wifi', l.token, {...WIFI, scan: scanOf([])})).status, 200));
+    // 50 minutes après le début (au-delà des 30 minutes d'origine), le PC est toujours accepté.
+    await later(50 * 60000, async () => assert.equal((await t.page('wifi', l.token, {...WIFI, scan: scanOf([])})).status, 200));
+    // Le PC se tait : 30 minutes après son dernier relevé, le lien expire comme avant.
+    await later(81 * 60000, async () => assert.equal((await t.page('wifi', l.token, {...WIFI})).status, 404));
   } finally { t.close(); }
 });
