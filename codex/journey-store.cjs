@@ -61,16 +61,18 @@ function put(s,uid,state){try{require('./push.cjs').fromJourney(s,uid,state);}ca
 function audit(st,action,detail){st.audit.unshift({id:id(),at:Date.now(),action,detail});st.audit=st.audit.slice(0,100);}
 function notify(st,incident,title){for(const home of st.homes.filter(h=>h.segment===incident.segment)){const key=incident.id+':'+incident.status+':'+home.id;if(!st.notifications.some(n=>n.key===key))st.notifications.unshift({key,home:home.id,at:Date.now(),title,body:'Incident '+incident.reference+' · '+incident.zone,read:false});}st.notifications=st.notifications.slice(0,100);}
 function active(st){return st.incidents.find(i=>i.segment===st.segment&&i.status!=='resolved'&&i.status!=='false_alarm');}
-function snapshot(st){const now=Date.now(),down=!!active(st),rebooting=!down&&st.rebootUntil>now,cap=down||rebooting?0:st.scenario==='slow'?12:st.capacity;
+function snapshot(st){const now=Date.now(),down=!!active(st),off=!down&&st.simBoxOff?.until>now,rebooting=!down&&!off&&st.rebootUntil>now,cap=down||off||rebooting?0:st.scenario==='slow'?12:st.simBusy?.until>now?Math.round(st.capacity*.3):st.capacity; // simBusy : quartier saturé, joué sur la page Simulations (simulations.cjs)
  const devices=st.devices.map(d=>({...d,limit:d.until>now?d.limit:null,until:d.until>now?d.until:null}));
  const demand=devices.map(d=>d.blocked?0:Math.min(d.demand,d.limit??Infinity)),total=demand.reduce((a,b)=>a+b,0);
  devices.forEach((d,i)=>{d.mbps=Math.round((total>cap?demand[i]*cap/total:demand[i])*10)/10;});
- return {...st,devices,metrics:{at:now,capacity:cap,used:Math.round(devices.reduce((a,d)=>a+d.mbps,0)*10)/10,latency:down||rebooting?null:total>cap?85:18,connected:devices.filter(d=>!d.blocked).length,state:down?'panne':rebooting?'redémarrage':total>cap?'dégradée':'stable',rebootUntil:rebooting?st.rebootUntil:null},optical:optical(st,now),prevention:st.prevention||null,incidents:st.incidents.map(i=>({...i,progress:i.status==='en_route'?Math.min(1,(now-i.departed)/120000):STEPS.indexOf(i.status)>3?1:0,eta:i.status==='en_route'?Math.max(0,Math.ceil((120000-(now-i.departed))/1000)):null}))};}
+ return {...st,devices,metrics:{at:now,capacity:cap,used:Math.round(devices.reduce((a,d)=>a+d.mbps,0)*10)/10,latency:down||off||rebooting?null:total>cap?85:18,connected:off?0:devices.filter(d=>!d.blocked).length,state:down?'panne':off?'éteinte':rebooting?'redémarrage':total>cap?'dégradée':'stable',rebootUntil:rebooting?st.rebootUntil:null},optical:optical(st,now),prevention:st.prevention||null,incidents:st.incidents.map(i=>({...i,progress:i.status==='en_route'?Math.min(1,(now-i.departed)/120000):STEPS.indexOf(i.status)>3?1:0,eta:i.status==='en_route'?Math.max(0,Math.ceil((120000-(now-i.departed))/1000)):null}))};}
 function validatePhoto(value){insist(typeof value==='string'&&value.length<480000,'Photo limitée à 350 Ko.');const m=value.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);insist(m,'Photo PNG ou JPEG requise.');const bytes=Buffer.from(m[2],'base64');insist(bytes.length>12&&bytes.length<=350000,'Taille de photo invalide.');insist(m[1]==='png'?bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a':bytes[0]===255&&bytes[1]===216&&bytes[2]===255,'Format de photo invalide.');return value;}
 // Ce que veut l'abonné, d'après ses mots (et le sens en français pour le nouchi ou le dioula).
 // Les demandes de forfait, de jeu, de film ou de visio gardent leurs règles plus bas.
 const INTENTS=[
  ['resiliation',/resili|(annuler|arreter|stopper) (mon |l')?abonnement|quitter moov/],
+ // « Pourquoi ma facture a augmenté ? » : on explique le montant du mois, au lieu de proposer un autre forfait.
+ ['hausse',/(factur|prix|abonnement|montant).{0,30}(augment|hausse|plus cher|monte|grimp|change|double)|(augment|hausse|plus cher|monte).{0,30}(factur|prix|abonnement|montant)|pourquoi .{0,25}(paye|payer|paie) plus/],
  ['upgrade',/forfait (plus|superieur)|meilleur forfait|changer de forfait|plus de debit|plus rapide|augmenter (mon )?debit|upgrade|\b\d+ ?(mbps|mb\/s|megabits)/],
  // « Qui consomme le plus ? » : le conseiller conso (forfait-bilan.cjs) répond avec les vrais chiffres de la maison.
  ['conso',/qui (consomme|utilise|prend|bouffe) (le plus|tout|beaucoup)|consomm|combien de (data|donnees|go|mo)\b|\bdata\b|quel appareil (prend|utilise|consomme)/],
@@ -129,15 +131,38 @@ function proofFor(kind,snap,st,largest){
   box:{assumed:['Votre box est bloquée : la ligne reçoit moins que votre forfait.'],tests:['Redémarrez la box à distance avec le bouton ci-dessous.'],confirms:['Le débit revient vers votre forfait : c’était la box.','Le débit reste bas : je transmets la panne à Moov avec ces mesures.']},
   coupure:{assumed:['Un appareil ou le Wi-Fi ne se connecte plus, alors que la ligne marche.'],tests:['Redémarrez la box à distance.','Essayez un autre appareil, ou branchez un câble.'],confirms:['Ça revient : c’était la box ou l’appareil.','Rien ne revient, même avec un câble : signalez la panne, elle part directement à l’équipe Moov.']}}[kind];
  return {measured:measured(snap,st),...p};}
+// Réponses de Guardian pendant une simulation de la Régie (simulations.cjs), avant les offres de forfait.
+function sceneReply(st,ask,text,hello,facts){
+ const t=langues.fold(text);
+ // simBoxOff : box éteinte chez le client ; le quartier va bien. Un forfait plus rapide ne la rallumerait pas.
+ if(st.simBoxOff?.until>Date.now())return {message:hello+'Votre box ne me répond plus, mais les autres box de votre quartier vont bien : ce n’est pas une panne Moov. Vérifiez qu’elle est branchée, que son bouton est sur marche et que le courant n’est pas coupé chez vous. Je ne peux pas la redémarrer à distance tant qu’elle est éteinte.'+(['upgrade','prix','usage'].includes(ask)?' Un forfait plus rapide ne rallumera pas la box : attendez qu’elle revienne.':''),facts};
+ if(st.simScene==='arnaque'&&(/\bcode\b|sms|arnaque|faux|vrai|message|moov money|pin/.test(t)||['salut','inconnu'].includes(ask)))
+  return {message:hello+'C’est une arnaque : Moov ne vous demandera jamais votre code Moov Money, ni par SMS, ni par appel, ni sur WhatsApp. Ne répondez pas et supprimez le message. Si vous avez déjà donné votre code, changez-le tout de suite dans Moov Money et appelez le 111.',facts};
+ if(st.simScene==='facture'&&(/factur|payer|paie|paye|plusieurs fois|en (2|3|deux|trois) fois/.test(t)||['salut','inconnu'].includes(ask)))
+  return {message:hello+'Votre facture du mois se règle avec Moov Money dans « Ma fidélité » : payée à temps, elle vous rapporte des points. Si le mois est difficile, payez-la en 2 ou 3 fois, sans frais, dans « Offres solidaires » : votre fibre reste allumée.',facts};
+ if(st.simScene==='chambre'&&(['wifi','lent','coupure','salut','inconnu'].includes(ask)))
+  return {message:hello+'Votre fibre va bien : c’est le Wi-Fi qui arrive mal dans la chambre des enfants. Posez la box en hauteur, au centre de la maison, loin des murs épais et du frigo. Si ça ne suffit pas, un répéteur Wi-Fi dans le couloir règle le problème : Moov peut vous le poser.',facts,action:'repeteur'};
+ return null;
+}
 function diagnostic(st,text,context=null){const snap=snapshot(st),fault=context||active(st),connected=snap.devices.filter(d=>!d.blocked),largest=connected.slice().sort((a,b)=>b.mbps-a.mbps)[0];
  const facts=[{label:'Incident du quartier',value:fault?(fault.zone||fault.segment||fault.reference||st.segment):'Aucun incident ouvert'},{label:'Appareils connectés',value:connected.length+' / '+st.usual+' habituels'},{label:'Plus gros usage',value:largest?largest.name+' · '+largest.mbps+' Mb/s':'Aucun appareil actif'}];
  const ask=intent(text),hello=ask==='salut'?'Bonjour ! ':'';
+ // Ligne suspendue pour facture impayée (ligne.cjs) : c'est la vraie raison, avant toute panne ou réglage.
+ if(st.suspended&&ask!=='merci'){st.proposal=null;st.upgrade=null;const F=Number(st.suspended.amount).toLocaleString('fr-FR')+' F';
+  if(st.suspended.kind==='part')return {message:hello+'Votre internet est suspendu car une part de votre facture de '+st.suspended.label+' ('+F+') est en retard. Payez-la dans « Offres solidaires » : internet revient tout de suite.',facts,action:'payer-part'};
+  return {message:hello+'Votre internet est suspendu car la facture de '+st.suspended.label+' ('+F+') n’est pas payée. Payez-la avec Moov Money dans « Mon compte » : internet revient tout de suite. Si vous avez déjà payé, dites-le aussi dans « Mon compte ».',facts,action:'payer'};}
  if(fault){st.proposal=null;st.upgrade=null;
   if(ask==='merci')return {message:'Avec plaisir. Je vous préviens dès que votre internet revient.',facts,action:'tracking'};
   return {message:hello+faultMessage(fault,st)+(['upgrade','usage'].includes(ask)?' Un forfait plus rapide ou un partage du débit ne réglerait pas cette coupure.':''),facts,action:'tracking'};}
  if(ask==='merci')return {message:'Avec plaisir. Je reste là si votre connexion fait des siennes.',facts};
  if(ask==='resiliation')return {message:'Je suis désolé que vous en soyez là. Une résiliation se fait en agence Moov ou au service client, pas depuis Guardian. Dites-moi d’abord ce qui ne va pas : je peux peut-être le régler tout de suite.',facts};
+ // Une situation jouée depuis la Régie (simulations.cjs) : Guardian reste cohérent avec ce qu'il vient d'écrire au client.
+ const scene=sceneReply(st,ask,text,hello,facts);if(scene)return scene;
  const requested=Number(text.match(/(\d+)\s*(?:mbps|mb\/s|mégabits|megabits)/i)?.[1]||0),plan=st.plan||PLANS[1];
+ if(ask==='hausse'){const due=monthPrice(st),p=st.payment,next=st.nextPlan,month=monthOf(Date.now());
+  const why=p&&Number.isFinite(p.fromPrice)&&Date.now()<p.nextBilling?' Ce mois-ci, vous avez déjà payé '+fcfa(p.amount)+' pour passer à '+plan.mbps+' Mb/s plus tôt : votre facture de '+month+' reste à '+fcfa(due)+'. Le nouveau prix de '+fcfa(plan.price)+' commence le '+firstOf(p.nextBilling)+'.'
+   :next?' Vous avez choisi '+next.plan.mbps+' Mb/s pour '+fcfa(next.plan.price)+' à partir du '+firstOf(next.at)+'.':' Votre prix n’a pas changé.';
+  return {message:'Votre facture de '+month+' est de '+fcfa(due)+' pour '+plan.mbps+' Mb/s.'+why+' Si vous voyez un autre montant, regardez « Mes paiements » dans « Mon compte » : un paiement en plusieurs fois ou un retard peut changer ce qui reste à payer.',facts};}
  if(ask==='prix'&&!requested)return {message:'Votre forfait actuel vous donne '+plan.mbps+' Mb/s pour '+plan.price.toLocaleString('fr-FR')+' FCFA par mois. Pour en changer, ouvrez « Changer de forfait » dans votre compte : vous y voyez toutes les offres et leur prix.',facts};
  if(ask==='upgrade'||requested>plan.mbps){
   st.proposal=null;st.upgrade=null;
@@ -153,12 +178,13 @@ function diagnostic(st,text,context=null){const snap=snapshot(st),fault=context|
  if(st.scenario==='fading'){const f=optical(st);if(f.state==='fading'){const who=(f.technician?.name||'un technicien').split(' ')[0];
   return {message:'Votre connexion marche pour l’instant, mais la lumière qui arrive à votre box baisse un peu chaque jour. Au rythme actuel, internet risque de se couper d’ici '+Math.max(1,Math.round(f.daysLeft))+' jour'+(Math.round(f.daysLeft)>1?'s':'')+'. '+(st.prevention?'C’est prévu : '+who+' passe '+day(st.prevention.slot)+', vous ne serez pas coupé.':'Je vous propose un passage de '+who+' avant la coupure : choisissez le moment sur votre accueil.'),
    facts:[...facts,{label:'Lumière reçue par la box',value:dbm(f.current)+' dBm (coupure vers '+dbm(f.threshold)+' dBm)'},{label:'Baisse mesurée',value:dbm(Math.abs(f.slope))+' dB par jour sur 7 jours'}]};}}
+ if(st.simBusy?.until>Date.now())return {message:hello+'Votre débit est bas parce que beaucoup de foyers du quartier utilisent la fibre en même temps. Votre box et vos appareils n’y sont pour rien : ne redémarrez pas la box. L’équipe Moov répartit la charge, le débit revient dans quelques minutes.',facts};
  if(st.scenario==='slow'&&!(st.rebootUntil>Date.now()))return {message:hello+'Votre débit est tombé à '+snap.metrics.capacity+' Mb/s alors que votre offre prévoit '+plan.mbps+' Mb/s. Vos appareils n’en sont pas la cause. Un redémarrage de la box règle souvent ce souci : voulez-vous la redémarrer à distance ?',facts,action:'reboot',proof:proofFor('box',snap,st,largest)};
  if(connected.length>st.usual+1)return {message:'Le nombre d’appareils est inhabituel. Un appareil nouveau n’est pas forcément un intrus : vérifiez ceux auxquels vous avez donné le mot de passe avant de les bloquer.',facts,action:'devices'};
  const line=snap.metrics.state==='redémarrage'?null:snap.metrics.capacity;
  if(ask==='coupure')return line?{message:'J’ai vérifié : de notre côté, votre box est en ligne et reçoit '+line+' Mb/s, et aucune panne n’est signalée dans votre quartier. Le souci vient sans doute d’un appareil ou du Wi-Fi, mais je ne peux pas encore le prouver. Redémarrer la box à distance règle souvent ce souci. Si rien ne revient ensuite, signalez la panne : elle part directement à l’équipe Moov.',facts,action:'reboot',proof:proofFor('coupure',snap,st,largest)}:{message:'Votre box est en train de redémarrer : internet revient dans quelques secondes.',facts};
  if(ask==='reboot')return line?{message:'Je peux redémarrer votre box à distance. Internet sera coupé quelques secondes, le temps qu’elle redémarre. Appuyez sur le bouton ci-dessous pour confirmer.',facts,action:'reboot'}:{message:'Votre box est déjà en train de redémarrer : internet revient dans quelques secondes.',facts};
- if(ask==='wifi')return {message:'La fibre arrive bien jusqu’à votre box'+(line?' : '+line+' Mb/s':'')+'. Je ne mesure pas le Wi-Fi dans vos pièces, donc je ne peux pas encore conclure. Faites ce test : comparez près de la box, puis dans la pièce concernée. Si c’est rapide près de la box et lent dans la pièce, le Wi-Fi passe mal à travers les murs : rapprochez-vous de la box ou placez-la en hauteur, au centre du logement.',facts,proof:proofFor('wifi',snap,st,largest)};
+ if(ask==='wifi')return {message:'La fibre arrive bien jusqu’à votre box'+(line?' : '+line+' Mb/s':'')+'. Je ne mesure pas le Wi-Fi dans vos pièces, donc je ne peux pas encore conclure. Faites ce test : comparez près de la box, puis dans la pièce concernée. Si c’est rapide près de la box et lent dans la pièce, le Wi-Fi passe mal à travers les murs : rapprochez-vous de la box ou placez-la en hauteur, au centre du logement. Si la pièce reste loin de la box, un répéteur Wi-Fi règle le problème : Moov peut vous le poser.',facts,proof:proofFor('wifi',snap,st,largest),action:'repeteur'};
  // « C'est lent » : Guardian dit ce qu'il mesure jusqu'à la box et propose le test qui tranche, sans accuser le Wi-Fi d'office.
  if(ask==='lent'&&line&&/lent|rame|ralenti|\blag|saccad|charge (pas|mal|lentement)/.test(langues.fold(text))&&!['work','developers'].includes(st.usageContext)){const busy=snap.metrics.used>=snap.metrics.capacity*.9;
   return busy?{message:hello+'J’ai mesuré votre ligne : '+line+' Mb/s arrivent à votre box, et la maison en utilise presque tout. '+(largest?largest.name+' utilise actuellement '+largest.mbps+' Mb/s. ':'')+'Je pense que le débit est partagé entre trop d’usages, mais je ne peux pas encore le prouver : mettez ce gros usage en pause 2 minutes et dites-moi si ça va mieux.',facts,action:'usage',proof:proofFor('sature',snap,st,largest)}
@@ -187,8 +213,10 @@ function diagnostic(st,text,context=null){const snap=snapshot(st),fault=context|
  return {message:hello+(snap.metrics.used>=snap.metrics.capacity*.9?'La connexion est très sollicitée. ': 'J’ai vérifié vos mesures. ')+(largest?largest.name+' utilise actuellement '+largest.mbps+' Mb/s. ':'')+(['work','developers'].includes(st.usageContext)?'Cet usage peut être nécessaire au travail : un gros volume n’est pas une anomalie. Quelle tâche souhaitez-vous préserver, et quels transferts peuvent attendre ?':'Que souhaitez-vous faire : jouer, regarder un film, télécharger ou participer à une visio ?'),facts,action:'usage'};
 }
 // Un client tape souvent son numéro comme sur sa carte SIM : 07 07 07 07 07, ou 225 07…, ou 00225 07….
+// Numéro de connexion : 07 01 02 03 04, 0701020304, 225… ou +225… sont le même numéro. Un numéro ivoirien a toujours
+// 10 chiffres (depuis 2021) : l'ancien format à 8 chiffres reçoit une explication, pas un « numéro inexistant ».
 function localPhone(v){let p=String(v||'').replace(/[\s().-]/g,'');if(/^00[1-9]/.test(p))p='+'+p.slice(2);else if(/^0\d{9}$/.test(p))p='+225'+p;else if(/^225\d{10}$/.test(p))p='+'+p;return p;}
-async function requestOtp(s,d,ip){insist(d.mode==='demo','Connexion par SMS momentanément indisponible. Réessayez plus tard.',503);s.rate('otp-ip:'+ip,8,600000);const phone=localPhone(d.phone);insist(/^\+[1-9]\d{7,14}$/.test(phone),'Numéro incomplet. Exemple : 07 00 00 00 01 ou +225 07 00 00 00 01.');s.rate('otp-phone:'+hash(phone),3,600000);const name=word(d.name||'Visiteur','Nom',60),cid=id(),proof=token(),code=String(crypto.randomInt(100000,1000000));s.run('DELETE FROM journey_otp WHERE expires<?',Date.now());s.run('INSERT INTO journey_otp(id,proof,code,name,expires) VALUES(?,?,?,?,?)',cid,hash(proof),hash(cid+code),name,Date.now()+300000);return {id:cid,proof,demoCode:code,expires:Date.now()+300000,mode:'demo',notice:'Code envoyé. Il est valable 5 minutes.'};}
+async function requestOtp(s,d,ip){insist(d.mode==='demo','Connexion par SMS momentanément indisponible. Réessayez plus tard.',503);s.rate('otp-ip:'+ip,8,600000);const phone=localPhone(d.phone);insist(!/^0?\d{8}$/.test(phone),'Depuis 2021, un numéro ivoirien a 10 chiffres. Ajoutez 01 (Moov), 05 (MTN) ou 07 (Orange) devant votre ancien numéro.');insist(/^\+[1-9]\d{7,14}$/.test(phone)&&(!phone.startsWith('+225')||/^\+225\d{10}$/.test(phone)),'Numéro incomplet. Un numéro ivoirien a 10 chiffres, par exemple 07 00 00 00 01 ou +225 07 00 00 00 01.');s.rate('otp-phone:'+hash(phone),3,600000);const name=word(d.name||'Visiteur','Nom',60),cid=id(),proof=token(),code=String(crypto.randomInt(100000,1000000));s.run('DELETE FROM journey_otp WHERE expires<?',Date.now());s.run('INSERT INTO journey_otp(id,proof,code,name,expires) VALUES(?,?,?,?,?)',cid,hash(proof),hash(cid+code),name,Date.now()+300000);return {id:cid,proof,demoCode:code,expires:Date.now()+300000,mode:'demo',notice:'Code envoyé. Il est valable 5 minutes.'};}
 async function verifyOtp(s,d,ip){s.rate('otp-verify:'+ip,25,600000);const row=s.get('SELECT * FROM journey_otp WHERE id=?',String(d.id||''));insist(row&&row.proof===hash(String(d.proof||''))&&!row.used&&row.expires>Date.now()&&row.attempts<5,'Code expiré ou trop de tentatives. Demandez un nouveau code.',401);s.run('UPDATE journey_otp SET attempts=attempts+1 WHERE id=?',row.id);insist(hash(row.id+String(d.code||''))===row.code,'Code incorrect.',401);s.run('UPDATE journey_otp SET used=1 WHERE id=?',row.id);const result=await s.register({email:'demo-'+id()+'@guardian.invalid',name:row.name,password:token()});put(s,result.user.id,seed());return result.user;}
 // Plusieurs pannes ouvertes autour du client : Guardian parle d'abord de celle où un technicien est affecté, en route ou sur place
 // (c'est elle que suit le lien de suivi envoyé sur WhatsApp), sinon de la plus récente.
@@ -199,15 +227,28 @@ function sharedFault(s,uid){const noc=require('./noc-store.cjs'),jury=require('.
 function zoneNews(s,uid,now=Date.now()){const noc=require('./noc-store.cjs');const i=noc.client(s,uid).incidents.filter(x=>x.status==='resolved'&&x.restorationVerified&&x.events?.length).map(x=>({segment:x.segment,zone:x.zone,start:x.events[0].at,end:x.events.at(-1).at})).filter(x=>now-x.end<24*3600000).sort((a,b)=>b.end-a.end)[0];return i||null;}
 // Ce que coûterait aujourd'hui chaque forfait plus cher : l'écran « Changer de forfait » l'affiche sans rien recalculer.
 function upgradeCosts(st,now=Date.now()){const plan=st.plan||PLANS[1];return Object.fromEntries(PLANS.filter(p=>p.price>plan.price).map(p=>[p.id,prorata(p.price-plan.price,now)]));}
-function snapshotFor(s,uid,st){applyNextPlan(st);const result={...snapshot(st),plans:PLANS,upgradeCosts:upgradeCosts(st),usageContext:st.usageContext||'home',sharedIncident:sharedFault(s,uid),zoneNews:zoneNews(s,uid),homeZone:require('./noc-store.cjs').memberZone(s,uid)};usage.observe(s,uid,result);return result;}
-function openIncident(st,now,{zone,description,photo=null,lat,lon,kind,channel='app'}){const incident={id:id(),reference:'FG-'+String(st.incidents.length+1).padStart(3,'0'),segment:st.segment,zone,description,photo,lat,lon,status:'reported',created:now,events:[{at:now,label:LABELS[0]}],confirmations:['home-1'],electrical:kind==='pole',kind,channel};st.incidents.unshift(incident);audit(st,'report',incident.reference+(channel==='ussd'?' · code court sans internet':''));return incident;}
+function snapshotFor(s,uid,st){applyNextPlan(st);const result={...snapshot(st),plans:PLANS,upgradeCosts:upgradeCosts(st),usageContext:st.usageContext||'home',sharedIncident:sharedFault(s,uid),zoneNews:zoneNews(s,uid),homeZone:require('./noc-store.cjs').memberZone(s,uid),simulation:require('./simulations.cjs').status(st)};usage.observe(s,uid,result);return result;}
+function openIncident(st,now,{zone,description,photo=null,lat,lon,kind,channel='app'}){const incident={id:id(),reference:'FG-'+String(Math.max(st.incidents.length,...st.incidents.map(i=>Number(String(i.reference||'').slice(3))||0))+1).padStart(3,'0'),segment:st.segment,zone,description,photo,lat,lon,status:'reported',created:now,events:[{at:now,label:LABELS[0]}],confirmations:['home-1'],electrical:kind==='pole',kind,channel};st.incidents.unshift(incident);audit(st,'report',incident.reference+(channel==='ussd'?' · code court sans internet':''));return incident;}
 // Mode survie : signalement fait depuis le menu USSD (ussd.cjs), sans internet, donc sans photo ni position.
 // Mêmes règles que l'application : un seul incident ouvert par tronçon, 15 au plus par parcours.
-function reportByCode(s,uid,{kind,description,zone}){return s.transaction(()=>{let st=get(s,uid);if(!st){st=seed();put(s,uid,st);}const now=Date.now();
- insist(!active(st),'Un incident est déjà ouvert sur votre segment.',409);insist(st.incidents.length<15,'Maximum 15 incidents dans ce parcours.');
+function reportByCode(s,uid,{kind,description,zone}){return s.transaction(()=>{let st=get(s,uid);if(!st){st=seed();put(s,uid,st);}const now=Date.now();settleBox(s,st);
+ insist(!active(st),'Un incident est déjà ouvert sur votre segment.',409);insist(st.incidents.filter(i=>i.channel!=='box').length<15,'Maximum 15 incidents dans ce parcours.');
  const incident=openIncident(st,now,{zone:zone||st.zone,description:paragraph(description,'Description',500),kind,channel:'ussd'});
  require('./noc-store.cjs').importReport(s,uid,incident,{mode:'demo',source:'ussd'});st.version++;put(s,uid,st);return incident;});}
-function act(s,uid,d){return s.transaction(()=>{let st=get(s,uid);insist(st,'Démarrez votre démonstration.',409);insist(d.version===st.version,'Le parcours a été actualisé. Réessayez.',409);const now=Date.now();applyNextPlan(st,now);
+// La box se signale toute seule : le PC branché sur le Wi-Fi du client (veille-wifi.cjs) se tait depuis une minute.
+// Guardian ouvre lui-même le dossier, le même que si le client avait signalé la panne : il n'a pas besoin d'appeler.
+// Rien n'est ouvert si un dossier est déjà en cours sur sa ligne (panne du quartier ou signalement du client).
+// Un dossier ouvert par Guardian puis fermé par l'équipe (ou à son retour) ne bloque plus le parcours du client.
+function settleBox(s,st){let n=0;for(const i of st.incidents)if(i.channel==='box'&&!['resolved','false_alarm'].includes(i.status)){const r=s.get('SELECT status FROM noc_incidents WHERE id=?',i.id);if(!r||['resolved','closed'].includes(r.status)){i.status='resolved';n++;}}return n;}
+function reportByBox(s,uid,{from=Date.now()}={}){return s.transaction(()=>{let st=get(s,uid);if(!st){st=seed();put(s,uid,st);}
+ if(settleBox(s,st))put(s,uid,st);
+ if(active(st)||sharedFault(s,uid))return null;
+ // Les dossiers de box muette ne comptent pas dans la limite des signalements ; on garde seulement les 5 derniers fermés.
+ const shut=st.incidents.filter(i=>i.channel==='box'&&i.status==='resolved');if(shut.length>=5){const drop=new Set(shut.slice(4).map(i=>i.id));st.incidents=st.incidents.filter(i=>!drop.has(i.id));}const zone=require('./noc-store.cjs').memberZone(s,uid)?.zone||st.zone,d=new Date(from);
+ const incident=openIncident(st,Date.now(),{zone,description:'Box muette depuis '+d.getUTCHours()+' h '+String(d.getUTCMinutes()).padStart(2,'0')+' : Guardian ne reçoit plus rien du Wi-Fi du client (box coupée ou débranchée, ou ordinateur de surveillance éteint).',kind:'outage',channel:'box'});
+ require('./noc-store.cjs').importReport(s,uid,incident,{mode:'demo',source:'box'});st.version++;put(s,uid,st);return incident;});}
+function act(s,uid,d){return s.transaction(()=>{let st=get(s,uid);insist(st,'Démarrez votre démonstration.',409);settleBox(s,st);// Marquer des messages comme lus ne dépend d'aucune version et n'en crée pas : ça ne fait jamais échouer une autre action du client.
+ insist(d.type==='read'||d.version===st.version,'Le parcours a été actualisé. Réessayez.',409);const now=Date.now();applyNextPlan(st,now);
  usage.observe(s,uid,{...st,sharedIncident:sharedFault(s,uid)},now);
  if(d.type==='scenario'){
   insist(['normal','download','slow','devices','fading'].includes(d.value),'Scénario inconnu.');const changed=st.scenario!==d.value;st.scenario=d.value;
@@ -215,11 +256,11 @@ function act(s,uid,d){return s.transaction(()=>{let st=get(s,uid);insist(st,'Dé
   if(changed&&d.value==='fading'){const f=optical(st,now);st.notifications.unshift({key:id(),home:'home-1',at:now,title:'Guardian a vu venir une panne',body:'La lumière qui arrive à votre box baisse chaque jour. Un passage du technicien est proposé avant la coupure.',read:false});st.notifications=st.notifications.slice(0,100);audit(st,'forecast.detected',dbm(f.current)+' dBm, '+f.slope+' dB par jour');}
   if(d.value!=='devices')st.devices=st.devices.filter(x=>!x.guest);
   st.devices.find(x=>x.id==='ps5').demand=d.value==='download'?110:6;
-  if(changed){st.proposal=null;st.upgrade=null;} // Un partage proposé sur un autre scénario ne doit plus être validable.
+  if(changed){st.proposal=null;st.upgrade=null;require('./simulations.cjs').clear(st,{keepScenario:true});} // Un partage proposé sur un autre scénario ne doit plus être validable.
   if(d.value==='devices'){
    for(const guest of [{id:'guest-1',name:'Samsung Galaxy invité',demand:8,guest:true,recognized:false},{id:'guest-2',name:'Smart TV LED 32 pouces',demand:15,guest:true,recognized:false}])if(!st.devices.some(x=>x.id===guest.id))st.devices.push(guest);
    const connected=snapshot(st).metrics.connected;
-   if(changed&&connected>st.usual+1)st.notifications.unshift({key:id(),home:'home-1',at:now,title:'Nombre inhabituel d’appareils',body:connected+' appareils au lieu des '+st.usual+' habituels. Vérifiez avant de bloquer.',read:false});
+   if(changed&&connected>st.usual+1)st.notifications.unshift({key:id(),home:'home-1',at:now,title:'Nombre inhabituel d’appareils',body:connected+' appareils au lieu des '+st.usual+' habituels. Vérifiez avant de bloquer.',page:'devices',read:false});
    st.notifications=st.notifications.slice(0,100);
   }
   audit(st,'scenario',d.value);
@@ -288,6 +329,7 @@ function act(s,uid,d){return s.transaction(()=>{let st=get(s,uid);insist(st,'Dé
   insist(d.confirm===true,'Confirmez le redémarrage de votre box.');
   insist(!active(st)&&!sharedFault(s,uid),'Un incident de zone est en cours : redémarrer votre box ne réglera pas la coupure. Suivez plutôt l’intervention.',409);
   insist(!(st.rebootUntil>now),'Votre box est déjà en train de redémarrer.',409);
+  insist(!(st.simBoxOff?.until>now),'Votre box est éteinte : Guardian ne peut pas la redémarrer à distance. Vérifiez qu’elle est branchée et allumée.',409);
   const gate=rebootGate(st.reboots||[],now,true);insist(gate.ok,gate.message,429);
   const fixed=st.scenario==='slow';st.reboots=gate.recent.concat(now);st.rebootUntil=now+REBOOT_MS;
   if(fixed){st.scenario='normal';st.proposal=null;st.upgrade=null;}
@@ -297,7 +339,7 @@ function act(s,uid,d){return s.transaction(()=>{let st=get(s,uid);insist(st,'Dé
  }else if(d.type==='restore'){for(const dev of st.devices){dev.limit=null;dev.until=null;}st.proposal=null;audit(st,'qos.restore','Limites temporaires annulées');
  }else if(d.type==='device'){
   const dev=st.devices.find(v=>v.id===d.id);insist(dev,'Appareil inconnu.',404);insist(['recognize','block','unblock','limit','unlimit','remove'].includes(d.action),'Action inconnue.');
-  if(d.action==='recognize')dev.recognized=true;
+  if(d.action==='recognize'){dev.recognized=true;if(dev.autoBlocked){dev.blocked=false;dev.autoBlocked=false;}} // bloqué par Guardian faute de réponse (simulations.cjs) : « C'est à moi » le rend
   else{insist(!dev.protected||['limit','unlimit'].includes(d.action),'Cet appareil est protégé : vous pouvez réduire son débit, pas le couper ni le retirer.',403);insist(d.confirm===true,'Confirmation obligatoire.');
    // Limite choisie par le client : reste en place jusqu'à ce qu'il l'enlève (plancher de 2 Mb/s conservé).
    if(d.action==='limit'){insist(DEVICE_LIMITS.includes(d.mbps),'Débit proposé : '+DEVICE_LIMITS.join(', ')+' Mb/s.');insist(!dev.blocked,'Débloquez d’abord cet appareil.',409);dev.limit=d.mbps;dev.until=now+MANUAL_LIMIT_MS;dev.manual=true;}
@@ -309,7 +351,7 @@ function act(s,uid,d){return s.transaction(()=>{let st=get(s,uid);insist(st,'Dé
   insist(d.confirm===true,'Confirmez le contexte d’usage.');insist(Object.hasOwn(usage.CONTEXTS,d.value),'Contexte inconnu.');st.usageContext=d.value;st.proposal=null;audit(st,'usage.context',usage.CONTEXTS[d.value].label+' · aucune action sur le débit');
  }else if(d.type==='baseline'){st.usual=snapshot(st).metrics.connected;audit(st,'baseline','Nombre habituel confirmé : '+st.usual);
  }else if(d.type==='report'){
-  insist(d.consent===true,'Consentement au partage requis.');insist(st.incidents.length<15,'Maximum 15 incidents dans ce parcours.');const description=paragraph(d.description,'Description',500),zone=word(d.zone,'Zone',100);number(d.lat,'Latitude',-90,90,false);number(d.lon,'Longitude',-180,180,false);const photo=validatePhoto(d.photo);const existing=active(st);
+  insist(d.consent===true,'Consentement au partage requis.');insist(st.incidents.filter(i=>i.channel!=='box').length<15,'Maximum 15 incidents dans ce parcours.');const description=paragraph(d.description,'Description',500),zone=word(d.zone,'Zone',100);number(d.lat,'Latitude',-90,90,false);number(d.lon,'Longitude',-180,180,false);const photo=d.photo?validatePhoto(d.photo):null;const existing=active(st);
   insist(!existing,'Un incident est déjà ouvert sur votre segment. Utilisez « Je suis aussi touché ».',409);
   openIncident(st,now,{zone,description,photo,lat:d.lat,lon:d.lon,kind:d.kind});
  }else if(d.type==='affected'){
@@ -323,10 +365,13 @@ function act(s,uid,d){return s.transaction(()=>{let st=get(s,uid);insist(st,'Dé
   if(i.status==='resolved'){i.resolved=now;i.verification={source:'simulateur',at:now,online:true,mbps:100};}
   i.events.push({at:now,label:LABELS[step+1]});notify(st,i,i.status==='en_route'?'L’équipe est en route · arrivée dans environ 2 minutes.':LABELS[step+1]);audit(st,'incident.'+i.status,i.reference);
  }else if(d.type==='confirm-restored'){const i=st.incidents.find(v=>v.id===d.id);insist(i?.status==='resolved','Attendez le contrôle de rétablissement.',409);i.customerConfirmed=now;audit(st,'customer.restored',i.reference);
- }else if(d.type==='read'){for(const n of st.notifications)if(n.home===d.home)n.read=true;
+ }else if(d.type==='read'){
+  // Sans service : tous les messages du foyer. Avec service (dossier, appareils, guardian) : seulement ceux de ce service (notif-services.js).
+  const svc=require('./notif-services.js');insist(d.service===undefined||d.service===null||svc.SERVICES.includes(d.service),'Service inconnu.');
+  for(const n of st.notifications)if(n.home===d.home&&(d.service==null||svc.service(n)===d.service))n.read=true;
  }else if(d.type==='reset'){usage.clear(s,uid);st=seed();st.version=d.version;
  }else insist(false,'Action inconnue.',404);
- if(d.type==='report')require('./noc-store.cjs').importReport(s,uid,st.incidents[0],{mode:'demo'});st.version++;put(s,uid,st);return snapshotFor(s,uid,st);
+ if(d.type==='report')require('./noc-store.cjs').importReport(s,uid,st.incidents[0],{mode:'demo'});if(d.type!=='read')st.version++;put(s,uid,st);return snapshotFor(s,uid,st);
  });}
 function reportReal(s,uid,d){insist(d.consent===true,'Consentement au partage de la photo et de la position requis.');s.rate('citizen:'+uid,5,86400000);const photo=validatePhoto(d.photo),rid=id();s.run('INSERT INTO citizen_reports(id,user_id,created,zone,description,photo,lat,lon) VALUES(?,?,?,?,?,?,?,?)',rid,uid,Date.now(),word(d.zone,'Zone',100),paragraph(d.description,'Description',500),photo,number(d.lat,'Latitude',-90,90,false),number(d.lon,'Longitude',-180,180,false));require('./noc-store.cjs').importReport(s,uid,s.get('SELECT * FROM citizen_reports WHERE id=?',rid));return {id:rid,notice:'Signalement transmis au support. Vous serez prévenu de sa prise en charge.'};}
 function realReports(s,user){const staff=['admin','supervisor','agent'].includes(operator.role(s,user.id));return {reports:staff?s.all('SELECT * FROM citizen_reports ORDER BY created DESC LIMIT 100'):s.all('SELECT * FROM citizen_reports WHERE user_id=? ORDER BY created DESC LIMIT 30',user.id),staff};}
@@ -340,4 +385,4 @@ function boxPhoto(s,uid,d,reading){return s.transaction(()=>{const st=get(s,uid)
  st.messages.push({id:id(),role:'user',text:'Voici une photo de ma box.',photo:true},{id:id(),role:'assistant',text:r.message,facts:r.facts,action:r.action,verdict:r.verdict,concord:r.concord,...(voice?{voice}:{})});st.messages=st.messages.slice(-30);
  audit(st,'photo.read',(reading.source==='claude'?'Lecture Guardian':'Lecture sur le téléphone')+' · '+(r.verdict||'à reprendre')+' · photo non conservée');st.version++;put(s,uid,st);return snapshotFor(s,uid,st);});}
 function refine(s,uid,messageId,text){const st=get(s,uid);if(!st)return null;const m=st.messages.find(x=>x.id===messageId&&x.role==='assistant');if(!m)return snapshotFor(s,uid,st);m.text=text;put(s,uid,st);return snapshotFor(s,uid,st);}
-module.exports={PLANS,applyNextPlan,nextMonth,prorata,upgradeQuote,monthPrice,upgradeCosts,intent,optical,migrate,seed,get,put,snapshot,snapshotFor,active,sharedFault,TRIP,reportByCode,STEPS,LABELS,refine,boxPhoto,requestOtp,verifyOtp,act,reportReal,realReports,respondReal};
+module.exports={notify,openIncident,PLANS,applyNextPlan,nextMonth,prorata,upgradeQuote,monthPrice,upgradeCosts,intent,optical,migrate,seed,get,put,snapshot,snapshotFor,active,sharedFault,TRIP,localPhone,reportByCode,reportByBox,settleBox,STEPS,LABELS,refine,boxPhoto,requestOtp,verifyOtp,act,reportReal,realReports,respondReal};

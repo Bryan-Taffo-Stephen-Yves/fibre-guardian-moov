@@ -313,12 +313,14 @@ function devicesView(p, now = Date.now()) {
     events: p.events.slice(-6).reverse().map(e => ({type: e.type, ago: now - e.at, label: p.devices.get(e.id)?.label || 'Un appareil'})),
     scan: {...p.scan, age: now - p.scan.at, counting: p.count || null}};
 }
-// Écran Appareils de l'application : les appareils vus en ce moment par le PC branché sur ce compte, avec leurs données.
+// Écran Appareils de l'application : les appareils vus en ce moment par le PC branché sur ce compte, avec leurs données,
+// le nom du Wi-Fi et la force du signal lus par Windows (l'écran montre alors ces vrais appareils à la place de la liste de démo).
 function pcDevices(s, uid, now = Date.now()) {
   for (const r of s.all('SELECT token_hash FROM speed_links WHERE user_id=? AND expires>? ORDER BY created DESC', uid, now)) {
     const p = PC.get(r.token_hash); if (!p || !(now - p.at < LIVE_MS) || !p.scan) continue;
     const v = devicesView(p, now);
-    return {medium: p.scan.medium, counting: p.count || null, devices: v.devices.filter(d => !['box', 'partage', 'pc'].includes(d.kind)).map(({id, kind, label, down, up, mbps, since}) => ({id, kind, label, down, up, mbps, since}))};
+    const w = p.w && !p.w.error ? p.w : null;
+    return {medium: p.scan.medium, counting: p.count || null, ssid: w?.ssid || null, signal: w?.signal ?? null, devices: v.devices.filter(d => !['box', 'partage', 'pc'].includes(d.kind)).map(({id, kind, label, down, up, mbps, since}) => ({id, kind, label, down, up, mbps, since}))};
   }
   return null;
 }
@@ -330,6 +332,39 @@ function pcWifi(s, uid, now = Date.now()) {
   }
   return null;
 }
+// Centre d'opérations : les vraies box suivies en direct par un PC branché (« Brancher ce PC »), tous clients confondus.
+// Le PC envoie un relevé toutes les 2 secondes en passant par la connexion de la box : s'il se tait plus de 20 secondes,
+// c'est que la box ne joint plus Internet (débranchée, coupée) ou que le PC est éteint. L'équipe voit alors la box au rouge,
+// avec les derniers appareils connus. On garde une box 15 minutes après son dernier relevé, puis on l'oublie.
+// Ni nom d'appareil ni adresse MAC : les mêmes noms anonymes que sur la page du client (« Téléphone ou tablette 2 »).
+const TEAM_SILENT_MS = 20000, TEAM_KEEP_MS = 15 * 60000;
+function teamLive(s, now = Date.now()) {
+  const byUser = new Map();
+  for (const [hash, p] of PC) {
+    if (!p.at || now - p.at > TEAM_KEEP_MS || (!p.scan && !p.w)) continue;
+    const r = s.get('SELECT l.user_id,u.name FROM speed_links l JOIN users u ON u.id=l.user_id WHERE l.token_hash=?', hash);
+    if (!r) continue;
+    const had = byUser.get(r.user_id);
+    if (had && had.p.at >= p.at) continue;
+    byUser.set(r.user_id, {p, hash, name: r.name});
+  }
+  return [...byUser.values()].map(({p, hash, name}) => {
+    const silent = now - p.at, down = silent > TEAM_SILENT_MS, net = p.net && now - p.net.at < 90000 ? p.net : null;
+    const slow = !down && net && (net.lost > 0 || (net.ms != null && net.ms > 300));
+    const parts = String(name || '').trim().split(/\s+/), who = parts[0] ? parts[0] + (parts[1] ? ' ' + parts[1][0].toUpperCase() + '.' : '') : 'Client';
+    const all = [...p.devices.values()].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.first - b.first);
+    const here = all.filter(d => !d.gone && !['box', 'partage', 'pc'].includes(d.kind));
+    const w = p.w && !p.w.error ? p.w : null;
+    return {id: crypto.createHash('sha256').update('box|' + hash).digest('hex').slice(0, 10), client: who,
+      state: down ? 'down' : slow ? 'slow' : 'ok', since: p.started || p.at, lastSeen: p.at, silentFor: down ? silent : 0,
+      medium: p.scan?.medium || (w ? 'wifi' : null), signal: w?.signal ?? null, rxMbps: w?.rxMbps ?? null,
+      internet: net ? {ms: net.ms, lost: net.lost, n: net.n} : null,
+      box: !!all.find(d => d.kind === 'box' || d.kind === 'partage'), boxKind: all.find(d => d.kind === 'partage') ? 'partage' : 'box',
+      count: here.length, devices: here.slice(0, 12).map(d => ({id: d.id, kind: d.kind, label: d.label, mbps: d.meter ? d.mbps ?? 0 : null})),
+      events: p.events.slice(-5).reverse().map(e => ({type: e.type, ago: now - e.at, label: p.devices.get(e.id)?.label || 'Un appareil'}))};
+  }).sort((a, b) => (a.state === 'down' ? 0 : 1) - (b.state === 'down' ? 0 : 1) || b.lastSeen - a.lastSeen).slice(0, 6);
+}
+
 // Ce que Guardian dit d'une opération, en mots simples, à partir de ce que le PC a mesuré.
 function opText(op, r, before = []) {
   const ms = r.ms == null ? '' : ' en ' + fmt(r.ms) + ' ms', got = r.lost == null ? '' : ', ' + (4 - r.lost) + ' réponse' + (4 - r.lost > 1 ? 's' : '') + ' sur 4';
@@ -370,7 +405,9 @@ function wifiSave(row, d) {
   }
   const error = ['location', 'no-wifi', 'netsh'].includes(d?.error) ? d.error : null;
   p.w = error ? {error} : {ssid: text(unmangle(d?.ssid), 64), signal: int(d?.signal, 0, 100), channel: int(d?.channel, 0, 200), band: text(d?.band, 20), radio: text(unmangle(d?.radio), 30), rxMbps: int(d?.rxMbps, 0, 100000), txMbps: int(d?.txMbps, 0, 100000), auth: text(unmangle(d?.auth), 40), computer: text(d?.computer, 40)};
+  if (!p.started || now - p.at > TEAM_SILENT_MS) p.started = now;
   p.at = now;
+  if (d?.net && typeof d.net === 'object') p.net = {ms: int(d.net.ms, 0, 60000), lost: int(d.net.lost, 0, 10), n: int(d.net.n, 1, 10) || 3, at: now};
   if (d?.scan) scanSave(row, p, d.scan, now);
   usageSave(p, d?.usage, d?.count, now);
   // Surveillance du Wi-Fi (veille-wifi.cjs) : le PC est vivant ; avec le tour du réseau, sa mesure d'Internet.
@@ -558,5 +595,5 @@ function info(s, row) {
     scenarios: Object.entries(SCENARIOS).map(([id, f]) => ({id, label: f.label, hint: f.hint, down: f.down ?? 0, add: f.add ?? 0, jitter: f.jitter ?? 0, loss: f.loss ?? 100, cut: !!f.cut, signal: f.signal ?? 1}))};
 }
 
-module.exports = {unmangle, place, pcLive, pcDevices, pcWifi, usageSave, setOnScan: f => { onScan = f || null; }, setOnBeat: f => { onBeat = f || null; }, migrate, link, open, clean, verdict, record, info, wifiSave, wifiRead, queueOp, opText, OPS, agent, vendorName, VENDORS, MAX_KEPT,
+module.exports = {unmangle, place, pcLive, pcDevices, pcWifi, teamLive, TEAM_SILENT_MS, TEAM_KEEP_MS, _pc: PC, usageSave, setOnScan: f => { onScan = f || null; }, setOnBeat: f => { onBeat = f || null; }, migrate, link, open, clean, verdict, record, info, wifiSave, wifiRead, queueOp, opText, OPS, agent, vendorName, VENDORS, MAX_KEPT,
   setVendorFetch: f => { vendorFetch = f || ((...a) => fetch(...a)); VENDOR_QUEUE.length = 0; vendorLast = 0; }, simulate, preview, network, SCENARIOS, NETWORK, POOL, SAMPLE, MAX_UPLOAD, LINK_MS, MAX_TESTS};

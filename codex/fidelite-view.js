@@ -42,8 +42,9 @@
       d.boost && h('section', {className: 'fl-card fl-boost'}, h('span', {className: 'fl-ico'}, h(Svg, {d: BOLT})), h('div', null, h('strong', null, 'Débit boosté : ' + d.boost.mbps + ' Mb/s'), h('small', null, d.boost.why + ' · jusqu’au ' + day(d.boost.until)))),
       h('section', {className: 'fl-card fl-bill'},
         h('div', {className: 'fl-bill-top'}, h('div', null, h('small', null, 'Facture de ' + d.bill.label), h('strong', null, money(d.bill.amount))),
-          d.bill.paid ? h('span', {className: 'fl-chip is-ok'}, 'Payée') : h('span', {className: 'fl-chip' + (d.bill.late ? ' is-late' : '')}, d.bill.late ? 'En retard' : 'Avant le ' + day(d.bill.due))),
-        d.bill.paid ? h('p', {className: 'fl-small'}, 'Payée le ' + day(d.bill.paidAt) + (d.bill.channel === 'moov_money' ? ' avec Moov Money.' : '.'))
+          d.bill.paid ? h('span', {className: 'fl-chip is-ok'}, 'Payée') : d.bill.split ? h('span', {className: 'fl-chip'}, d.bill.split.paid + ' part' + (d.bill.split.paid > 1 ? 's' : '') + ' sur ' + d.bill.split.count) : h('span', {className: 'fl-chip' + (d.bill.late ? ' is-late' : '')}, d.bill.late ? 'En retard' : 'Avant le ' + day(d.bill.due))),
+        d.bill.paid ? h('p', {className: 'fl-small'}, 'Payée le ' + day(d.bill.paidAt) + (d.bill.channel === 'moov_money' ? ' avec Moov Money.' : d.bill.channel === 'plusieurs_fois' ? ', en plusieurs fois.' : '.'))
+          : d.bill.split ? h('p', {className: 'fl-small'}, 'Vous payez ce mois en ' + d.bill.split.count + ' fois. La part suivante se règle dans Mes offres, onglet Solidaire.')
           : h('button', {type: 'button', className: 'fl-pay', disabled: busy, onClick: () => P(true)}, 'Payer avec Moov Money', h('small', null, '+' + (d.rules.online + (d.bill.late ? 0 : d.rules.onTime)) + ' points'))),
       h('section', {className: 'fl-card'},
         h('h2', null, 'Factures payées à temps'),
@@ -56,16 +57,17 @@
           h('div', null, h('b', null, r.name), h('small', null, r.detail)),
           ask === r.id ? h('div', {className: 'fl-confirm'}, h('button', {type: 'button', className: 'fl-btn is-main', disabled: busy, onClick: () => redeem(r.id)}, 'Échanger ' + pts(r.points) + ' points'), h('button', {type: 'button', className: 'fl-link', onClick: () => A('')}, 'Annuler'))
             : h('button', {type: 'button', className: 'fl-btn', disabled: !r.canAfford || busy, onClick: () => { W(null); A(r.id); }}, r.canAfford ? pts(r.points) + ' pts' : 'Encore ' + pts(r.points - d.points)))))),
-      h('section', {className: 'fl-card'},
-        h('h2', null, 'Comment gagner des points'),
-        h('ul', {className: 'fl-rules'},
+      // Les règles et l'historique se déplient sur demande (repli.css).
+      h('details', {className: 'fg-pli fl-pli'},
+        h('summary', null, h('span', {className: 'fg-pli-t'}, h('b', null, 'Comment gagner des points'), h('small', null, 'Payer en ligne, à temps, parrainer'))),
+        h('ul', {className: 'fg-pli-corps fl-rules'},
           h('li', null, h('b', null, '+' + d.rules.online), h('span', null, 'chaque facture payée avec Moov Money')),
           h('li', null, h('b', null, '+' + d.rules.onTime), h('span', null, 'chaque facture payée avant la fin du mois')),
           h('li', null, h('b', null, '+' + d.rules.quarter), h('span', null, 'tous les 3 mois sans impayé')),
           h('li', null, h('b', null, '+' + d.rules.filleul), h('span', null, 'chaque proche parrainé', onNavigate && h('button', {type: 'button', className: 'fl-link', onClick: () => onNavigate('compte')}, 'Mon code'))))),
-      d.history.length > 0 && h('section', {className: 'fl-card'},
-        h('h2', null, 'Mes dernières factures'),
-        h('ul', {className: 'fl-history'}, d.history.map(b => h('li', {key: b.month},
+      d.history.length > 0 && h('details', {className: 'fg-pli fl-pli'},
+        h('summary', null, h('span', {className: 'fg-pli-t'}, h('b', null, 'Mes dernières factures'), h('small', null, d.history.length + ' facture' + (d.history.length > 1 ? 's' : '') + ' et les points gagnés'))),
+        h('ul', {className: 'fg-pli-corps fl-history'}, d.history.map(b => h('li', {key: b.month},
           h('span', null, b.label), h('small', {className: b.late ? 'is-late' : ''}, b.late ? 'En retard' : b.channel === 'moov_money' ? 'Moov Money' : 'En agence'), h('b', null, b.points ? '+' + b.points : '0'))))),
       pay && root.FGPay && h(root.FGPay.Checkout, {quote: {amount: d.bill.amount, label: 'Facture fibre de ' + d.bill.label, period: d.bill.label}, customer: {name: user?.name, phone: user?.phone || ''}, account, backLabel: 'Retour à ma fidélité',
         onPay: async () => { const r = await api('/fidelite', 'POST', {action: 'pay', month: d.bill.month, confirm: true}); D(r); W({text: (r.promoted ? 'Bravo, vous passez au niveau ' + r.promoted.name + ' ! ' : 'Facture payée. ') + '+' + r.won + ' points.'}); },
@@ -79,7 +81,7 @@
     if (!d) return null;
     return h('button', {type: 'button', className: 'fl-entry is-' + d.tier.id, onClick: onOpen},
       h('span', {className: 'fl-medal'}, h(Svg, {d: MEDAL, size: 26})),
-      h('span', {className: 'fl-entry-main'}, h('strong', null, 'Fidélité ' + d.tier.name + ' · ' + pts(d.points) + ' points'), h('small', null, d.bill.paid ? nextText(d) : 'Facture de ' + d.bill.label.split(' ')[0] + ' à payer : +' + (d.rules.online + d.rules.onTime) + ' points'),
+      h('span', {className: 'fl-entry-main'}, h('strong', null, 'Fidélité ' + d.tier.name + ' · ' + pts(d.points) + ' points'), h('small', null, d.bill.paid ? nextText(d) : d.bill.split ? 'Facture de ' + d.bill.label.split(' ')[0] + ' en ' + d.bill.split.count + ' fois : ' + d.bill.split.paid + ' part' + (d.bill.split.paid > 1 ? 's' : '') + ' payée' + (d.bill.split.paid > 1 ? 's' : '') : 'Facture de ' + d.bill.label.split(' ')[0] + ' à payer : +' + (d.rules.online + d.rules.onTime) + ' points'),
         h('i', {className: 'fl-track', 'aria-hidden': true}, h('b', {style: {width: Math.max(4, d.progress) + '%'}}))));
   }
 

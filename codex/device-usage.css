@@ -35,6 +35,9 @@
 .du-advice-bars strong{text-align:right;font-variant-numeric:tabular-nums;color:var(--moov-neutral-800)}
 .du-advice .du-advice-cta{justify-self:start;min-height:44px!important}
 @media(max-width:600px){.du-advice{padding:16px 14px}.du-advice-bars li{grid-template-columns:minmax(0,7rem) minmax(0,1fr) 2.8rem}.du-advice .du-advice-cta{justify-self:stretch}}
+.du-watch-actions{display:flex;gap:6px;flex:none}
+@media(max-width:400px){.du-watch-list li{flex-wrap:wrap}.du-watch-actions{width:100%}.du-watch-actions .j-button{flex:1}}
+.du-real-now{display:grid;gap:16px}.du-real-now>.du-real-list,.du-real-now>.du-empty{padding-left:18px;padding-right:18px}.du-real-now .du-list-footer{padding:14px 18px 8px}
 /* « Placer ma box » (placement-view.js) : le plan de la maison sert de sélecteur, puis la comparaison des endroits. */
 .pb-card{display:grid;gap:16px}
 .pb-card .du-watch-head h2{font-size:17px;margin:0 0 4px;letter-spacing:-.4px}.pb-card .du-watch-head p{margin:0;font-size:14px;line-height:1.5;color:var(--moov-neutral-600)}

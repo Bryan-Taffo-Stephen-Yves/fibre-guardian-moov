@@ -134,6 +134,8 @@ test('Données de chaque appareil : le PC qui partage sa connexion envoie ses co
     const awa = await t.login(DEMO.client.email, DEMO.client.fallback);
     const v = await later(25000, async () => (await t.call(awa, '/veille')).data);
     assert.equal(v.pcDevices.devices.length, 2);
+    // Le nom du Wi-Fi et le signal lus par Windows arrivent aussi : l'écran Appareils montre ces vrais appareils à la place de la démo.
+    assert.equal(v.pcDevices.ssid, WIFI.ssid); assert.equal(v.pcDevices.signal, 70);
   } finally { t.close(); VT.setVendorFetch(null); }
 });
 
@@ -195,11 +197,49 @@ test('Surveillance du Wi-Fi : depuis l’écran Appareils (session), et « gross
     assert.equal((await t.call(awa, '/regie', {type: 'heavy'})).status, 403, 'un client ne joue pas la Régie');
     assert.equal((await t.call(chef, '/regie', {type: 'heavy'})).status, 409, 'salle fermée');
     assert.equal((await t.call(chef, '/regie', {type: 'open', ssid: 'MOOV-FIBRE-DEMO'})).status, 200);
+    // Une autre cliente a activé la surveillance il y a longtemps, mais son PC est éteint : elle ne reçoit rien.
+    const other = t.store.get("SELECT id FROM users WHERE email<>? AND email<>? AND email LIKE '%@demo.fibre-guardian.ci' LIMIT 1", DEMO.client.email, DEMO.admin.email).id;
+    VW.toggle(t.store, other, true, {now: Date.now() - 30 * 86400000});
+    // Un vrai client surveille son Wi-Fi chez lui au même moment (autre réseau) : il ne reçoit rien.
+    const home = t.store.get("SELECT id FROM users WHERE email<>? AND email<>? AND id<>? AND email LIKE '%@demo.fibre-guardian.ci' LIMIT 1", DEMO.client.email, DEMO.admin.email, other).id;
+    VW.toggle(t.store, home, true);
+    const lh = VT.link(t.store, home); await t.page('wifi', lh.token, {...WIFI, ssid: 'Wi-Fi-Maison-Yao'});
+    // Le PC d'Awa est sur le réseau de démo de la salle : c'est elle, la propriétaire de la scène.
+    const l = VT.link(t.store, t.awa); await t.page('wifi', l.token, {...WIFI, ssid: 'MOOV-FIBRE-DEMO'});
     const r = await t.call(chef, '/regie', {type: 'heavy'});
     assert.equal(r.status, 200); assert.equal(r.data.heavy.whatsapp, 0);
+    assert.equal(VW.view(t.store, other).log.length, 0, 'un client dont le PC est éteint ne reçoit pas l’alerte de la scène');
+    assert.equal(VW.view(t.store, home).log.length, 0, 'un client chez lui, sur un autre Wi-Fi, ne reçoit pas l’alerte de la scène');
     assert.match(r.data.heavy.text, /utilise beaucoup de données : 18 Go depuis \d+ h, 6 fois plus que d’habitude/);
     const v = (await t.call(chef, '/veille')).data;
     assert.equal(v.log[0].kind, 'conso', 'l’alerte arrive aussi dans l’application de l’administrateur');
+    // Le client qui surveille son Wi-Fi est le propriétaire : l'alerte arrive dans SON application (Mes messages, Appareils).
+    assert.equal(r.data.heavy.owners, 1);
+    const mine = (await t.call(awa, '/veille')).data;
+    assert.equal(mine.log[0].kind, 'conso', 'le propriétaire du Wi-Fi surveillé reçoit l’alerte');
+    const st = require('./journey-store.cjs').get(t.store, t.awa);
+    assert.equal(st.notifications[0].title, 'Un appareil consomme beaucoup');
+    assert.equal(st.notifications[0].page, 'devices');
+    assert.match(r.data.heavy.text, /« LG TV du salon »/, 'le même nom que dans l’écran Appareils du client, où se trouve « Gérer »');
+  } finally { t.close(); }
+});
+
+test('Grosse consommation (Régie) : le client propriétaire d’abord, et un numéro relié à deux comptes ne reçoit qu’un WhatsApp', async () => {
+  const t = await setup();
+  try {
+    VW.toggle(t.store, t.awa, true);
+    t.store.run('INSERT INTO jury_rooms VALUES(?,?,?,?,?,0)', 'salle-1', 'ABCD', t.chef, Date.now(), Date.now() + 3600000);
+    t.store.run('INSERT INTO jury_networks VALUES(?,?,?)', 'salle-1', WIFI.ssid, Date.now());
+    const l = VT.link(t.store, t.awa); await t.page('wifi', l.token, {...WIFI});
+    const phone = '2250701020304', sent = [];
+    t.store.run('INSERT INTO wa_accounts VALUES(?,?,?)', t.awa, phone, Date.now());
+    t.store.run('INSERT INTO wa_accounts VALUES(?,?,?)', t.chef, phone, Date.now());
+    const cfg = {provider: 'greenapi', id: '1', token: 't', url: 'https://wa.test', clients: [], list: []};
+    const fetchImpl = async (url, o) => { sent.push(JSON.parse(o.body).chatId); return {ok: true, status: 200, json: async () => ({})}; };
+    const r = await VW.regieHeavy(t.store, cfg, t.chef, null, {fetchImpl});
+    assert.equal(r.whatsapp, 1); assert.deepEqual(sent, [phone + '@c.us']);
+    assert.equal(VW.view(t.store, t.awa).log[0].whatsapp, true, 'le WhatsApp est compté chez le client, pas chez l’administrateur');
+    assert.equal(VW.view(t.store, t.chef).log[0].whatsapp, false);
   } finally { t.close(); }
 });
 
@@ -260,4 +300,53 @@ test('Wi-Fi : un nom accentué mal lu par Windows (« RÃ‰SEAU ») est remis d
   assert.equal(VT.unmangle('Moov Box 5G'), 'Moov Box 5G');
   assert.equal(VT.unmangle('Été'), 'Été');
   assert.equal(VT.unmangle(null), null);
+});
+
+test('« Pas à moi » : l’appareil n’est plus proposé, et un conseiller Moov a la demande dans « À rappeler » avec la consigne', async () => {
+  const t = await setup();
+  try {
+    const awa = await t.login(DEMO.client.email, DEMO.client.fallback), chef = await t.login(DEMO.admin.email, 'direction-test-2026');
+    VW.toggle(t.store, t.awa, true, {now: Date.now() - VW.LEARN_MS - 1000});
+    const [alert] = VW.scan(t.store, t.awa, [{mac: 'AA:BB:CC:00:11:22', label: 'android-7f3a'}]);
+    assert.match(alert.text, /touchez « Pas à moi » : un conseiller Moov vous appelle pour changer avec vous le mot de passe du Wi-Fi/);
+    assert.equal((await t.call(awa, '/veille', {notMine: 'zz'})).status, 400);
+    const r = await t.call(awa, '/veille', {notMine: alert.id});
+    assert.equal(r.status, 200);
+    assert.equal(r.data.pending.length, 0, 'l’appareil n’est plus proposé');
+    assert.match(r.data.message, /^C’est noté\. Un conseiller Moov vous appelle avant .+ pour changer avec vous le mot de passe du Wi-Fi\.$/);
+    assert.equal(r.data.usual, 0, 'un appareil refusé ne devient pas habituel');
+    assert.equal((await t.call(awa, '/veille', {notMine: alert.id})).status, 404, 'déjà traité');
+    // Le même appareil revu par le PC : pas de nouvelle alerte, même après 10 autres nouveaux appareils.
+    assert.equal(VW.scan(t.store, t.awa, [{mac: 'AA:BB:CC:00:11:22', label: 'android-7f3a'}]).length, 0);
+    VW.scan(t.store, t.awa, Array.from({length: 10}, (_, k) => ({mac: 'AA:BB:CC:00:22:' + String(10 + k), label: 'x' + k})));
+    assert.equal(VW.scan(t.store, t.awa, [{mac: 'AA:BB:CC:00:11:22', label: 'android-7f3a'}]).length, 0, 'jamais resignalé');
+    // Le message reste affiché tant que la demande est ouverte (l'écran se rafraîchit).
+    assert.match((await t.call(awa, '/veille')).data.message, /Un conseiller Moov vous appelle avant/);
+    // Un compte de l'équipe Moov ne remplit pas la file « À rappeler » avec ce bouton.
+    VW.toggle(t.store, t.chef, true, {now: Date.now() - VW.LEARN_MS - 1000});
+    const [own] = VW.scan(t.store, t.chef, [{mac: 'AA:BB:CC:00:33:44', label: 'pc'}]);
+    assert.equal((await t.call(chef, '/veille', {notMine: own.id})).status, 403);
+    // Côté Moov : la demande est dans la file « À rappeler », avec ce qu'il faut faire.
+    const q = (await t.call(chef, '/noc/service-client')).data;
+    const d = JSON.stringify(q);
+    assert.match(d, /Appareil inconnu sur le Wi-Fi/);
+    assert.match(d, /changez avec lui le mot de passe du Wi-Fi/);
+    // Côté client : le message dit l'heure de l'appel.
+    const st = require('./journey-store.cjs').get(t.store, t.awa);
+    assert.equal(st.notifications[0].title, 'Appareil inconnu : Moov vous rappelle');
+  } finally { t.close(); }
+});
+
+test('Le PC reste branché tant qu’il envoie ses relevés, même sans « Me prévenir » (plus de fausse « Box injoignable » à 30 min)', async () => {
+  const t = await setup();
+  try {
+    const l = VT.link(t.store, t.awa);
+    assert.equal(VW.isOn(t.store, t.awa), false);
+    // 25 minutes plus tard, le PC envoie encore : le lien est repoussé de 30 minutes après ce relevé.
+    await later(25 * 60000, async () => assert.equal((await t.page('wifi', l.token, {...WIFI, scan: scanOf([])})).status, 200));
+    // 50 minutes après le début (au-delà des 30 minutes d'origine), le PC est toujours accepté.
+    await later(50 * 60000, async () => assert.equal((await t.page('wifi', l.token, {...WIFI, scan: scanOf([])})).status, 200));
+    // Le PC se tait : 30 minutes après son dernier relevé, le lien expire comme avant.
+    await later(81 * 60000, async () => assert.equal((await t.page('wifi', l.token, {...WIFI})).status, 404));
+  } finally { t.close(); }
 });

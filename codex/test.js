@@ -181,10 +181,12 @@
    :watch.learning?'Guardian apprend vos appareils habituels… encore '+watch.learnLeft+' s.'
    :'Surveillance active · '+plural(watch.usual,'appareil')+' habituel'+(watch.usual>1?'s':'')+'. Guardian ne lit jamais ce que font vos appareils.';
   const pend=(watch.pending||[]).slice(0,3).map(p=>{const b=el('button',{type:'button',class:'vt-btn vt-mine'},'C’est à moi');b.onclick=()=>setWatch({mine:p.id});
-   return el('li',{class:'vt-watch-new'},el('div',{class:'vt-dev-text'},el('b',{text:p.label}),el('small',{text:'Arrivé à '+hour(p.at)+(p.night?', en pleine nuit':'')})),b);});
+   const n=el('button',{type:'button',class:'vt-btn vt-mine'},'Pas à moi');n.onclick=()=>setWatch({notMine:p.id});
+   return el('li',{class:'vt-watch-new'},el('div',{class:'vt-dev-text'},el('b',{text:p.label}),el('small',{text:'Arrivé à '+hour(p.at)+(p.night?', en pleine nuit':'')})),el('span',{class:'vt-mine-actions'},b,n));});
   const last=(watch.log||[])[0];
   box.replaceChildren(...[el('div',{class:'vt-watch-head'},el('div',{},el('h3',{id:'vt-watch-title',text:'Me prévenir sur WhatsApp'}),el('p',{class:'vt-watch-state',text:state})),sw),
    pend.length?el('ul',{class:'vt-watch-list','aria-label':'Nouveaux appareils'},...pend):null,
+   watch.message?el('p',{class:'vt-watch-last new',role:'status',text:watch.message}):null,
    last?el('p',{class:'vt-watch-last'+(last.kind==='nouveau'||last.kind==='retour'?' new':last.kind==='coupure'||last.kind==='instable'?' warn':''),role:'status',text:(last.whatsapp?'Envoyé sur WhatsApp à ':'Alerte de ')+hour(last.at)+' : '+last.text.split('\n')[0]}):null,
    watch.error?el('p',{class:'vt-pc-status warn',role:'alert',text:watch.error}):null].filter(Boolean));
   if(focus)document.getElementById('vt-watch-switch')?.focus();
