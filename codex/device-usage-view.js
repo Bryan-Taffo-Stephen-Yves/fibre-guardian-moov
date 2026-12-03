@@ -152,6 +152,7 @@
    // Après la liste (l'action de l'écran) : le conseil de Guardian et les alertes WhatsApp.
    (!real||real.counting==='on')&&h(Advice,{api,onNavigate}),
    h(Watch,{api}),
+   !real&&window.FGPlacementBox&&h(FGPlacementBox.Card,{api,version:state?.version}),
    !real&&h('details',{className:'du-history'},h('summary',null,'Voir l’historique et les conseils'),
    h('div',{className:'du-toolbar'},h('div',{className:'du-tabs',role:'group','aria-label':'Période de consommation'},[['1h','1 heure'],['24h','24 heures'],['7d','7 jours']].map(([value,label])=>button(label,()=>P(value),{key:value,'aria-pressed':period===value,className:period===value?'active':''}))),h('span',{className:'du-source'},loading?'Chargement…':'Historique de votre box')),
    h('div',{className:'du-metrics du-metrics--period'},[[h(Icon,{name:'download'}),'Données sur la période',volume(summary.bytes),'',summary.observedMs?'Sur '+n(summary.observedMs/60000)+' min observées':'Les premiers relevés arrivent']].map(([icon,label,value,unit,note],i)=>h('section',{className:'du-metric '+'',key:label},h('div',null,h('span',null,label),icon),h('strong',null,value,h('small',null,unit)),h('p',null,note)))),

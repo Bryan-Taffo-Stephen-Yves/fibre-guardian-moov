@@ -324,6 +324,14 @@ function pcDevices(s, uid, now = Date.now()) {
   }
   return null;
 }
+// Le signal Wi-Fi que le PC branché lit en ce moment (Windows, netsh), pour « Placer ma box ». null sans PC en direct.
+function pcWifi(s, uid, now = Date.now()) {
+  for (const r of s.all('SELECT token_hash FROM speed_links WHERE user_id=? AND expires>? ORDER BY created DESC', uid, now)) {
+    const p = PC.get(r.token_hash); if (!p || !(now - p.at < LIVE_MS) || !p.w || p.w.error || p.w.signal == null) continue;
+    return {signal: p.w.signal, computer: p.w.computer || null, ssid: p.w.ssid || null};
+  }
+  return null;
+}
 // Centre d'opérations : les vraies box suivies en direct par un PC branché (« Brancher ce PC »), tous clients confondus.
 // Le PC envoie un relevé toutes les 2 secondes en passant par la connexion de la box : s'il se tait plus de 20 secondes,
 // c'est que la box ne joint plus Internet (débranchée, coupée) ou que le PC est éteint. L'équipe voit alors la box au rouge,
@@ -587,5 +595,5 @@ function info(s, row) {
     scenarios: Object.entries(SCENARIOS).map(([id, f]) => ({id, label: f.label, hint: f.hint, down: f.down ?? 0, add: f.add ?? 0, jitter: f.jitter ?? 0, loss: f.loss ?? 100, cut: !!f.cut, signal: f.signal ?? 1}))};
 }
 
-module.exports = {unmangle, place, pcLive, pcDevices, teamLive, TEAM_SILENT_MS, TEAM_KEEP_MS, _pc: PC, usageSave, setOnScan: f => { onScan = f || null; }, setOnBeat: f => { onBeat = f || null; }, migrate, link, open, clean, verdict, record, info, wifiSave, wifiRead, queueOp, opText, OPS, agent, vendorName, VENDORS, MAX_KEPT,
+module.exports = {unmangle, place, pcLive, pcDevices, pcWifi, teamLive, TEAM_SILENT_MS, TEAM_KEEP_MS, _pc: PC, usageSave, setOnScan: f => { onScan = f || null; }, setOnBeat: f => { onBeat = f || null; }, migrate, link, open, clean, verdict, record, info, wifiSave, wifiRead, queueOp, opText, OPS, agent, vendorName, VENDORS, MAX_KEPT,
   setVendorFetch: f => { vendorFetch = f || ((...a) => fetch(...a)); VENDOR_QUEUE.length = 0; vendorLast = 0; }, simulate, preview, network, SCENARIOS, NETWORK, POOL, SAMPLE, MAX_UPLOAD, LINK_MS, MAX_TESTS};
