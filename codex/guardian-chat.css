@@ -169,3 +169,11 @@
   .journey .j-chat-avatar i:nth-child(2){left:19px}
   .journey .j-guardian-page .j-chat.j-chat-page{min-height:470px}
 }
+/* Paiement Mobile Money (jeko.cjs) : choix de l'opérateur, en pastilles de la même hauteur. */
+.mm-ops{margin:0;padding:0;border:0;display:grid;gap:8px;min-width:0}
+.mm-ops legend{padding:0;margin-bottom:8px;font-size:14px;font-weight:600;color:var(--moov-ink)}
+.mm-ops-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mm-ops .mm-op{margin:0;position:relative;display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 10px;border-radius:14px;border:1px solid var(--moov-neutral-150);background:var(--moov-surface);font-size:15px;font-weight:600;color:var(--moov-ink);cursor:pointer;text-align:center;transition:border-color .15s,background-color .15s}
+.mm-op input{position:absolute;opacity:0;pointer-events:none}
+.mm-op.is-on{border-color:var(--moov-accent-500);background:var(--moov-accent-50);color:var(--moov-accent-700);box-shadow:inset 0 0 0 1px var(--moov-accent-500)}
+.mm-op:has(input:focus-visible){outline:2px solid var(--moov-accent-500);outline-offset:2px}

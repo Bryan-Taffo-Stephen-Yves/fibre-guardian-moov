@@ -22,6 +22,25 @@
     const [d, D] = S(null), [pay, P] = S(false), [busy, B] = S(false), [error, X] = S(''), [won, W] = S(null), [ask, A] = S('');
     const load = () => api('/fidelite').then(D).catch(e => X(e.message));
     E(() => { load(); }, []);
+    // Retour de Wave ou d'Orange Money : on relit le paiement jusqu'à la réponse de l'opérateur (1 minute au plus).
+    E(() => {
+      const url = new URL(location.href), ref = url.searchParams.get('jeko');
+      if (!ref) return;
+      url.searchParams.delete('jeko'); url.searchParams.delete('issue'); history.replaceState(null, '', url);
+      let alive = true;
+      W({text: 'Nous vérifions votre paiement…'});
+      (async () => {
+        for (let k = 0; k < 15 && alive; k++) {
+          let r = null; try { r = await api('/jeko/status?ref=' + encodeURIComponent(ref)); } catch (e) { if (alive) { W(null); X(e.message); } return; }
+          if (!alive) return;
+          if (r.status === 'success') { if (r.fidelite) D(r.fidelite); else load(); W({text: 'Facture payée avec ' + r.method + '. Merci !'}); return; }
+          if (r.status === 'error') { W(null); X('Le paiement n’a pas abouti. Vous pouvez réessayer.'); return; }
+          await new Promise(ok => setTimeout(ok, 4000));
+        }
+        if (alive) W({text: 'Votre paiement est en cours de confirmation. La facture passera en « Payée » toute seule.'});
+      })();
+      return () => { alive = false; };
+    }, []);
     if (!d) return h('div', {className: 'fl-page'}, error ? h('p', {className: 'fv-error', role: 'alert'}, error) : h('p', {className: 'fl-wait'}, 'Un instant…'));
     async function redeem(id) {
       B(true); X('');
@@ -43,9 +62,9 @@
       h('section', {className: 'fl-card fl-bill'},
         h('div', {className: 'fl-bill-top'}, h('div', null, h('small', null, 'Facture de ' + d.bill.label), h('strong', null, money(d.bill.amount))),
           d.bill.paid ? h('span', {className: 'fl-chip is-ok'}, 'Payée') : d.bill.split ? h('span', {className: 'fl-chip'}, d.bill.split.paid + ' part' + (d.bill.split.paid > 1 ? 's' : '') + ' sur ' + d.bill.split.count) : h('span', {className: 'fl-chip' + (d.bill.late ? ' is-late' : '')}, d.bill.late ? 'En retard' : 'Avant le ' + day(d.bill.due))),
-        d.bill.paid ? h('p', {className: 'fl-small'}, 'Payée le ' + day(d.bill.paidAt) + (d.bill.channel === 'moov_money' ? ' avec Moov Money.' : d.bill.channel === 'plusieurs_fois' ? ', en plusieurs fois.' : '.'))
+        d.bill.paid ? h('p', {className: 'fl-small'}, 'Payée le ' + day(d.bill.paidAt) + (d.bill.channel === 'moov_money' ? ' avec Moov Money.' : d.bill.channel === 'jeko' ? ' par Mobile Money.' : d.bill.channel === 'plusieurs_fois' ? ', en plusieurs fois.' : '.'))
           : d.bill.split ? h('p', {className: 'fl-small'}, 'Vous payez ce mois en ' + d.bill.split.count + ' fois. La part suivante se règle dans Mes offres, onglet Solidaire.')
-          : h('button', {type: 'button', className: 'fl-pay', disabled: busy, onClick: () => P(true)}, 'Payer avec Moov Money', h('small', null, '+' + (d.rules.online + (d.bill.late ? 0 : d.rules.onTime)) + ' points'))),
+          : h('button', {type: 'button', className: 'fl-pay', disabled: busy, onClick: () => P(true)}, d.online ? 'Payer ma facture' : 'Payer avec Moov Money', h('small', null, '+' + (d.rules.online + (d.bill.late ? 0 : d.rules.onTime)) + ' points'))),
       h('section', {className: 'fl-card'},
         h('h2', null, 'Factures payées à temps'),
         h('ol', {className: 'fl-dots', 'aria-label': d.streak + ' sur ' + d.streakGoal}, dots.map((on, k) => h('li', {key: k, className: on ? 'is-on' : ''}))),
@@ -61,17 +80,19 @@
       h('details', {className: 'fg-pli fl-pli'},
         h('summary', null, h('span', {className: 'fg-pli-t'}, h('b', null, 'Comment gagner des points'), h('small', null, 'Payer en ligne, à temps, parrainer'))),
         h('ul', {className: 'fg-pli-corps fl-rules'},
-          h('li', null, h('b', null, '+' + d.rules.online), h('span', null, 'chaque facture payée avec Moov Money')),
+          h('li', null, h('b', null, '+' + d.rules.online), h('span', null, d.online ? 'chaque facture payée depuis l’application' : 'chaque facture payée avec Moov Money')),
           h('li', null, h('b', null, '+' + d.rules.onTime), h('span', null, 'chaque facture payée avant la fin du mois')),
           h('li', null, h('b', null, '+' + d.rules.quarter), h('span', null, 'tous les 3 mois sans impayé')),
           h('li', null, h('b', null, '+' + d.rules.filleul), h('span', null, 'chaque proche parrainé', onNavigate && h('button', {type: 'button', className: 'fl-link', onClick: () => onNavigate('compte')}, 'Mon code'))))),
       d.history.length > 0 && h('details', {className: 'fg-pli fl-pli'},
         h('summary', null, h('span', {className: 'fg-pli-t'}, h('b', null, 'Mes dernières factures'), h('small', null, d.history.length + ' facture' + (d.history.length > 1 ? 's' : '') + ' et les points gagnés'))),
         h('ul', {className: 'fg-pli-corps fl-history'}, d.history.map(b => h('li', {key: b.month},
-          h('span', null, b.label), h('small', {className: b.late ? 'is-late' : ''}, b.late ? 'En retard' : b.channel === 'moov_money' ? 'Moov Money' : 'En agence'), h('b', null, b.points ? '+' + b.points : '0'))))),
-      pay && root.FGPay && h(root.FGPay.Checkout, {quote: {amount: d.bill.amount, label: 'Facture fibre de ' + d.bill.label, period: d.bill.label}, customer: {name: user?.name, phone: user?.phone || ''}, account, backLabel: 'Retour à ma fidélité',
+          h('span', null, b.label), h('small', {className: b.late ? 'is-late' : ''}, b.late ? 'En retard' : b.channel === 'moov_money' ? 'Moov Money' : b.channel === 'jeko' ? 'Mobile Money' : 'En agence'), h('b', null, b.points ? '+' + b.points : '0'))))),
+      pay && root.FGPay && h(root.FGPay.Checkout, {quote: {amount: d.online ? d.online.amount : d.bill.amount, label: 'Facture fibre de ' + d.bill.label, period: d.bill.label}, customer: {name: user?.name, phone: user?.phone || ''}, account, backLabel: 'Retour à ma fidélité',
+        // Clés Jèko présentes : vrai paiement Wave, Orange Money, MTN ou Moov Money (jeko.cjs).
+        online: d.online && {methods: d.online.methods, start: (method, phone) => api('/jeko/pay', 'POST', {method, phone, month: d.bill.month}), check: ref => api('/jeko/status?ref=' + encodeURIComponent(ref))},
         onPay: async () => { const r = await api('/fidelite', 'POST', {action: 'pay', month: d.bill.month, confirm: true}); D(r); W({text: (r.promoted ? 'Bravo, vous passez au niveau ' + r.promoted.name + ' ! ' : 'Facture payée. ') + '+' + r.won + ' points.'}); },
-        onDone: () => P(false), onClose: () => P(false)}));
+        onDone: r => { P(false); if (r && r.status === 'success') { if (r.fidelite) D(r.fidelite); else load(); W({text: 'Facture payée avec ' + r.method + '. Merci !'}); } }, onClose: () => P(false)}));
   }
 
   // Dans « Mon compte » : son niveau et ce qui lui manque, en un coup d'œil.
