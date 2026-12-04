@@ -69,6 +69,8 @@ function createGuardianServer(options={}){
  const FP=require('./fibreplus.cjs');FP.migrate(store);
  // Fibre Loyalty+ (thème 2) : points, niveaux Bronze, Argent, Or et avantages (fidelite.cjs).
  const FL=require('./fidelite.cjs');FL.migrate(store);
+ // Vrai paiement de la facture par Wave, Orange, MTN ou Moov (jeko.cjs) : actif seulement avec les clés Jèko.
+ const JK=require('./jeko.cjs');JK.migrate(store);const jekoCfg=JK.config(options.env||process.env);
  // Fibre Voice, centre des avis (thème 8) : notes après intervention ou installation, rappel sous 24 h si la note est basse (avis.cjs).
  const AV=require('./avis.cjs');AV.migrate(store);
  // Échange de box : demande du client, suivi par l'équipe Moov (echange-box.cjs).
@@ -145,6 +147,8 @@ function createGuardianServer(options={}){
     // Chaque message reçu laisse une ligne dans le journal du serveur (numéro masqué) : un silence de Guardian s'y explique.
     if(route==='/api/whatsapp/entrant'&&method==='POST'){if(!WB.allowed(bot,req.headers.authorization))waRefused(WB.refused(bot,req.headers.authorization));insist(WB.allowed(bot,req.headers.authorization),'Accès refusé.',401);const d=await body(req,65536);json(res,{ok:true});
      WB.handle(store,bot,d,{chat:journeyAction,photo:waPhoto,origin}).then(r=>{const line=WB.journal(bot,d,r);if(line)info(line);}).catch(e=>{if(e.code===466)WA.markFull(store,bot);options.onError?options.onError(e):console.warn(e.message);});return;}
+    // Webhook Jèko : sans session, la signature du corps brut prouve que l'appel vient de Jèko.
+    if(route==='/api/jeko/webhook'&&method==='POST'){store.rate('jeko-hook',300,60000);let size=0;const parts=[];for await(const chunk of req){size+=chunk.length;insist(size<=65536,'Requête trop volumineuse.',413);parts.push(chunk);}return json(res,JK.webhook(store,jekoCfg,Buffer.concat(parts),req.headers['jeko-signature']));}
     // Vrai test de connexion (vrai-test.cjs) : lien personnel sans session, valable 30 minutes, mesuré sur l'appareil du client.
     if(route.startsWith('/api/test/')&&route!=='/api/test/link'){
      const row=VT.open(store,req.headers['x-test-token']),key=row.token_hash.slice(0,24);
@@ -315,8 +319,10 @@ function createGuardianServer(options={}){
     if(route==='/api/techniciens'&&method==='GET')return json(res,noc.publicTeam(store));
     // « Mes paiements » (Mon compte) : factures, parts et forfaits payés, avec leur reçu (paiements.cjs).
     if(route==='/api/paiements'&&method==='GET')return json(res,require('./paiements.cjs').list(store,user.id));
-    if(route==='/api/fidelite'&&method==='GET')return json(res,FL.state(store,user.id));
-    if(route==='/api/fidelite'&&method==='POST'){store.rate('fidelite:'+user.id,30,600000);const d=await body(req,1024);insist(['pay','redeem'].includes(d.action),'Action inconnue.');const r=d.action==='pay'?FL.pay(store,user.id,d):FL.redeem(store,user.id,d);if(d.action==='pay')r.ligne=LG.state(store,user.id);return json(res,r);}
+    if(route==='/api/fidelite'&&method==='GET'){const st=FL.state(store,user.id);return json(res,{...st,online:JK.info(jekoCfg,st.bill)});}
+    if(route==='/api/jeko/pay'&&method==='POST'){store.rate('jeko-pay:'+user.id,10,600000);return json(res,await JK.start(store,jekoCfg,user.id,await body(req,1024),{origin}));}
+    if(route==='/api/jeko/status'&&method==='GET'){store.rate('jeko-status:'+user.id,120,600000);return json(res,await JK.status(store,jekoCfg,user.id,url.searchParams.get('ref')));}
+    if(route==='/api/fidelite'&&method==='POST'){store.rate('fidelite:'+user.id,30,600000);const d=await body(req,1024);insist(['pay','redeem'].includes(d.action),'Action inconnue.');const r=d.action==='pay'?FL.pay(store,user.id,d):FL.redeem(store,user.id,d);if(d.action==='pay')r.ligne=LG.state(store,user.id);r.online=JK.info(jekoCfg,r.bill);return json(res,r);}
     // La ligne : active ou suspendue ; « J'ai payé, internet ne revient pas » relit les paiements tout de suite.
     if(route==='/api/ligne'&&method==='GET')return json(res,LG.state(store,user.id));
     if(route==='/api/ligne'&&method==='POST'){store.rate('ligne:'+user.id,10,600000);const d=await body(req,512);insist(['payer','paye'].includes(d.action),'Action inconnue.');return json(res,d.action==='payer'?LG.pay(store,user.id):LG.paid(store,user.id));}

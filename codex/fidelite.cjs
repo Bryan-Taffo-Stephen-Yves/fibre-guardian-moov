@@ -11,6 +11,8 @@ const DAY=86400000;
 const POINTS={online:40,onTime:10,quarter:100,filleul:300};
 const TIERS=[{id:'bronze',name:'Bronze',min:0},{id:'argent',name:'Argent',min:1000},{id:'or',name:'Or',min:2000}];
 const STREAK=12,BOOST_DAYS=30;
+// Paiements en ligne qui rapportent des points : Moov Money dans l'application, ou Wave, Orange, MTN, Moov via Jèko.
+const ONLINE=['moov_money','jeko'];
 const REWARDS=[
  {id:'boost',name:'Débit boosté 7 jours',detail:'Le forfait au-dessus du vôtre, sans rien payer.',points:300,days:7},
  {id:'wifi',name:'Visite Wi-Fi à domicile',detail:'Un technicien place votre box et vos répéteurs au bon endroit.',points:600},
@@ -56,7 +58,7 @@ function ledger(s,uid,now){
  let earned=0,run=0,streak=0;const lines=[];
  for(const r of rows){
   const onTime=!!r.paid_at&&r.paid_at<=r.due;let p=0;
-  if(r.paid_at&&r.channel==='moov_money')p+=POINTS.online;
+  if(r.paid_at&&ONLINE.includes(r.channel))p+=POINTS.online;
   if(onTime){p+=POINTS.onTime;run++;streak++;}else{run=0;streak=0;}
   if(onTime&&run%3===0)p+=POINTS.quarter;
   earned+=p;lines.push({month:r.month,label:monthName(r.month),amount:r.amount,paidAt:r.paid_at,channel:r.channel,onTime,late:!onTime,points:p});
@@ -111,17 +113,22 @@ function pay(s,uid,d,now=Date.now()){
   const before=state(s,uid,now);insist(!before.bill.paid,'Votre facture de '+before.bill.label+' est déjà payée.',409);
   insist(!before.bill.split,'Votre facture de '+before.bill.label+' se paie déjà en plusieurs fois : réglez la part suivante dans « Payer en plusieurs fois ».',409);
   insist(d.month===before.bill.month,'Cette facture n’est plus à payer. Rechargez la page.',409);
-  // « paid_at IS NULL » : même deux demandes coup sur coup ne paient la facture qu'une fois.
-  const done=s.run("UPDATE fidelite_factures SET paid_at=?,channel='moov_money' WHERE user_id=? AND month=? AND paid_at IS NULL",now,uid,before.bill.month);
-  insist(done.changes>0,'Votre facture de '+before.bill.label+' est déjà payée.',409);
-  const after=state(s,uid,now),won=after.earned-before.earned;
-  // Premier passage au niveau Argent par 12 mois payés à temps : un mois de débit boosté offert.
-  if(after.tier.id!=='bronze'&&before.tier.id==='bronze'){
-   s.run('INSERT INTO fidelite_echanges VALUES(?,?,?,?,?,?)',crypto.randomUUID(),uid,'argent',0,now,now+BOOST_DAYS*DAY);
-   notify(s,uid,'Vous passez au niveau Argent','Merci pour votre fidélité : '+(after.streak>=STREAK?STREAK+' factures payées à temps. ':'')+'Votre débit est boosté gratuitement pendant un mois.',now);
-  }else notify(s,uid,'Facture payée : +'+won+' points','Merci ! Votre facture de '+after.bill.label+' est réglée avec Moov Money.',now);
-  return {...state(s,uid,now),won,promoted:after.tier.id!==before.tier.id?after.tier:null};
+  return settle(s,uid,before.bill.month,'moov_money','Moov Money',now,before);
  });
+}
+
+// Marque la facture d'un mois payée (Moov Money de la démo, ou vrai paiement Jèko : jeko.cjs) et donne les points.
+// « paid_at IS NULL » : même deux demandes coup sur coup ne paient la facture qu'une fois.
+function settle(s,uid,month,channel,how,now=Date.now(),before=state(s,uid,now)){
+ const done=s.run('UPDATE fidelite_factures SET paid_at=?,channel=? WHERE user_id=? AND month=? AND paid_at IS NULL',now,channel,uid,month);
+ insist(done.changes>0,'Votre facture de '+monthName(month)+' est déjà payée.',409);
+ const after=state(s,uid,now),won=after.earned-before.earned;
+ // Premier passage au niveau Argent par 12 mois payés à temps : un mois de débit boosté offert.
+ if(after.tier.id!=='bronze'&&before.tier.id==='bronze'){
+  s.run('INSERT INTO fidelite_echanges VALUES(?,?,?,?,?,?)',crypto.randomUUID(),uid,'argent',0,now,now+BOOST_DAYS*DAY);
+  notify(s,uid,'Vous passez au niveau Argent','Merci pour votre fidélité : '+(after.streak>=STREAK?STREAK+' factures payées à temps. ':'')+'Votre débit est boosté gratuitement pendant un mois.',now);
+ }else notify(s,uid,'Facture payée : +'+won+' points','Merci ! Votre facture de '+monthName(month)+' est réglée avec '+how+'.',now);
+ return {...state(s,uid,now),won,promoted:after.tier.id!==before.tier.id?after.tier:null};
 }
 
 // Échanger des points contre un avantage.
@@ -144,7 +151,7 @@ function summary(s,uid,now=Date.now()){
  for(const u of users){const l=ledger(s,u.user_id,now);tiers[tierOf(l).id]++;points+=l.points;}
  const month=s.all('SELECT paid_at,channel FROM fidelite_factures WHERE month=?',monthOf(now)).filter(r=>r.paid_at);
  return {clients:users.length,tiers:TIERS.map(t=>({id:t.id,name:t.name,count:tiers[t.id]})),points,
-  paidThisMonth:month.length,onlineThisMonth:month.filter(r=>r.channel==='moov_money').length,
+  paidThisMonth:month.length,onlineThisMonth:month.filter(r=>ONLINE.includes(r.channel)).length,
   exchanges:s.all('SELECT e.reward,e.points,e.at,u.name FROM fidelite_echanges e JOIN users u ON u.id=e.user_id ORDER BY e.at DESC LIMIT 4').map(e=>({name:shortName(e.name),what:e.reward==='argent'?'Passage au niveau Argent':REWARDS.find(r=>r.id===e.reward)?.name||e.reward,points:e.points,at:e.at}))};
 }
-module.exports={migrate,history,state,pay,redeem,summary,POINTS,TIERS,REWARDS,STREAK,monthOf};
+module.exports={migrate,history,state,pay,settle,redeem,summary,POINTS,TIERS,REWARDS,STREAK,monthOf};

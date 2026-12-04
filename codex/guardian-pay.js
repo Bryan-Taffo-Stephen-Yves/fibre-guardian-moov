@@ -21,6 +21,8 @@
   if(!q||!q.daysLeft||!q.daysInMonth)return '';
   return F(q.diff)+' × '+q.daysLeft+(q.daysLeft>1?' jours restants':' jour restant')+' ÷ '+q.daysInMonth+' = '+F(q.amount)+' aujourd’hui'+(price?', puis '+F(price)+' par mois à partir du '+firstOf(q.nextBilling):'');
  }
+ // Opérateur le plus probable d'après le début du numéro : 01 Moov, 05 MTN, 07 Orange.
+ const guess=p=>{const d=String(p||'').replace(/\D/g,'').replace(/^225(?=\d{10}$)/,'');return d.startsWith('01')?'moov':d.startsWith('05')?'mtn':d.startsWith('07')?'orange':null;};
  function Icon({d,size=20,width=1.9}){return h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:width,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true,focusable:false},h('path',{d}));}
  const I={close:'m6 6 12 12M18 6 6 18',lock:'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z',check:'m5 12 5 5 9-10',wifi:'M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01',back:'m15 6-6 6 6 6',share:'M12 3v12M8 7l4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6',download:'M12 3v12M8 11l4 4 4-4M5 21h14'};
 
@@ -69,12 +71,34 @@
    h('button',{type:'button',className:'mm-receipt-btn',onClick:download},h(Icon,{d:I.download,size:18}),'Télécharger'),
    note&&h('p',{className:'mm-receipt-note',role:'status'},note));
  }
- function Checkout({quote,customer,account,onPay,onDone,onClose,backLabel='Retour à Guardian'}){
-  const [step,ST]=S('review'),[pin,P]=S(''),[phone,PH]=S(customer?.phone||''),[error,X]=S(''),first=R(null);
-  useDialog(()=>{if(step!=='processing')onClose();},first);
+ function Checkout({quote,customer,account,onPay,onDone,onClose,online,backLabel='Retour à Guardian'}){
+  // online : vrai paiement Mobile Money (jeko.cjs), avec le choix de l'opérateur. Sans lui, paiement Moov Money de l'application.
+  const [step,ST]=S('review'),[pin,P]=S(''),[phone,PH]=S(customer?.phone||''),[error,X]=S(''),first=R(null),alive=R(true);
+  const [method,MT]=S(()=>online?(guess(customer?.phone)||'moov'):'moov'),op=online?online.methods.find(m=>m.id===method)||online.methods[0]:null;
+  E(()=>()=>{alive.current=false;},[]);
+  useDialog(()=>{if(step!=='processing'&&step!=='waiting')onClose();},first);
   const plan=quote.to||{},amount=quote.amount||0;
+  // MTN et Moov : le client tape son code dans la fenêtre qui s'ouvre sur son téléphone ; on attend la confirmation (3 minutes au plus).
+  async function waitFor(ref){
+   for(let k=0;k<45&&alive.current;k++){await wait(4000);if(!alive.current)return;
+    let r;try{r=await online.check(ref);}catch{continue;}
+    if(r.status==='success'){onDone(r);return;}
+    if(r.status==='error'){ST('review');X('Le paiement n’a pas abouti. Vérifiez votre solde et réessayez.');return;}}
+   if(alive.current){ST('review');X('Pas de réponse de votre téléphone. Si vous avez validé, votre facture sera marquée payée dans un instant.');}
+  }
+  async function submitOnline(){
+   const digits=phone.replace(/\D/g,'').replace(/^225(?=\d{10}$)/,'');
+   if(!/^(01|05|07)\d{8}$/.test(digits)){X('Entrez votre numéro à 10 chiffres (01, 05 ou 07…).');return;}
+   if(op.prefix&&!digits.startsWith(op.prefix)){X('Un numéro '+op.label+' commence par '+op.prefix+'.');return;}
+   ST('processing');
+   try{const r=await online.start(method,digits);
+    if(r.mode==='redirect'&&r.redirectUrl){location.assign(r.redirectUrl);return;}
+    ST('waiting');waitFor(r.ref);
+   }catch(err){ST('review');X(err?.message||'Le paiement n’a pas pu être lancé. Réessayez.');}
+  }
   async function submit(e){
    e.preventDefault();X('');
+   if(online)return submitOnline();
    if(phone.replace(/\D/g,'').length<8){X('Entrez votre numéro Moov Money.');return;}
    if(!/^\d{4}$/.test(pin)){X('Entrez votre code secret à 4 chiffres.');return;}
    ST('processing');P('');
@@ -83,9 +107,10 @@
   return h('div',{className:'mm-overlay',role:'dialog','aria-modal':'true','aria-labelledby':'mm-title'},
    h('section',{className:'mm-sheet'},
     h('header',{className:'mm-head'},
-     h('span',{className:'mm-logo','aria-hidden':true},h('b',null,'M'),'oov ',h('i',null,'Money')),
+     online&&method!=='moov'?h('span',{className:'mm-logo'},op.label):h('span',{className:'mm-logo','aria-hidden':true},h('b',null,'M'),'oov ',h('i',null,'Money')),
      h('span',{className:'mm-secure'},h(Icon,{d:I.lock,size:14}),'Paiement sécurisé'),
-     h('button',{type:'button',className:'mm-close',ref:first,onClick:onClose,disabled:step==='processing','aria-label':'Fermer le paiement'},h(Icon,{d:I.close,size:18}))),
+     h('button',{type:'button',className:'mm-close',ref:first,onClick:onClose,disabled:step==='processing'||step==='waiting','aria-label':'Fermer le paiement'},h(Icon,{d:I.close,size:18}))),
+    step==='waiting'?h('div',{className:'mm-processing',role:'status','aria-live':'polite'},h('span',{className:'mm-spinner','aria-hidden':true}),h('strong',null,'Validez sur votre téléphone'),h('p',null,'Une fenêtre '+op.label+' s’ouvre sur votre téléphone. Tapez votre code secret pour payer '+fcfa(amount)+'.'),h('p',null,'Cette page se met à jour toute seule.')):
     step==='processing'?h('div',{className:'mm-processing',role:'status','aria-live':'polite'},h('span',{className:'mm-spinner','aria-hidden':true}),h('strong',null,'Validation de votre paiement…'),h('p',null,'Ne fermez pas cette page.')):
     h('form',{className:'mm-body',onSubmit:submit},
      h('div',{className:'mm-merchant'},h('span',{className:'mm-merchant-ico','aria-hidden':true},h(Icon,{d:I.wifi,size:22})),h('div',null,h('small',null,'Payer à'),h('strong',null,'Moov Africa · Fibre'))),
@@ -97,10 +122,16 @@
       h('div',null,h('dt',null,'Titulaire'),h('dd',null,customer?.name||'')),
       quote.period?h('div',null,h('dt',null,'Facture'),h('dd',null,quote.period)):h('div',null,h('dt',null,'Nouveau forfait'),h('dd',null,plan.mbps+' Mb/s · '+fcfa(plan.price)+'/mois',quote.nextBilling&&h('small',null,'à partir du '+firstOf(quote.nextBilling)))),
       h('div',null,h('dt',null,'Frais'),h('dd',null,'0 FCFA'))),
+     online&&h('fieldset',{className:'mm-ops'},h('legend',null,'Payer avec'),
+      h('div',{className:'mm-ops-row'},online.methods.map(m=>h('label',{key:m.id,className:'mm-op'+(m.id===method?' is-on':'')},
+       h('input',{type:'radio',name:'mm-op',value:m.id,checked:m.id===method,onChange:()=>{MT(m.id);X('');}}),h('span',null,m.label))))),
+     online?h('label',{className:'mm-field'},h('span',null,'Votre numéro '+op.label),h('input',{type:'tel',inputMode:'tel',autoComplete:'tel',value:phone,onChange:e=>{PH(e.target.value);const g=guess(e.target.value);if(g&&op.prefix&&g!==method)MT(g);},placeholder:op.prefix?op.prefix+' 00 00 00 00':'07 00 00 00 00',required:true}),
+      h('small',null,op.ussd?'Vous validez avec votre code secret, sur votre téléphone. Ne le tapez jamais ici.':'Vous validez dans l’application '+op.label+', puis vous revenez ici.')):
+     h(React.Fragment,null,
      h('label',{className:'mm-field'},h('span',null,'Numéro Moov Money'),h('input',{type:'tel',inputMode:'tel',autoComplete:'tel',value:phone,onChange:e=>PH(e.target.value),placeholder:'07 00 00 00 00',required:true})),
-     h('label',{className:'mm-field'},h('span',null,'Code secret'),h('input',{className:'mm-pin',type:'password',inputMode:'numeric',autoComplete:'off',maxLength:4,pattern:'[0-9]{4}',value:pin,onChange:e=>P(e.target.value.replace(/\D/g,'').slice(0,4)),placeholder:'••••','aria-describedby':'mm-pin-help'}),h('small',{id:'mm-pin-help'},'4 chiffres. Votre code reste sur ce téléphone. Moov ne vous le demandera jamais, ni par appel, ni par SMS, ni sur WhatsApp.')),
+     h('label',{className:'mm-field'},h('span',null,'Code secret'),h('input',{className:'mm-pin',type:'password',inputMode:'numeric',autoComplete:'off',maxLength:4,pattern:'[0-9]{4}',value:pin,onChange:e=>P(e.target.value.replace(/\D/g,'').slice(0,4)),placeholder:'••••','aria-describedby':'mm-pin-help'}),h('small',{id:'mm-pin-help'},'4 chiffres. Votre code reste sur ce téléphone. Moov ne vous le demandera jamais, ni par appel, ni par SMS, ni sur WhatsApp.'))),
      error&&h('p',{className:'mm-error',role:'alert'},error),
-     h('button',{className:'mm-pay',type:'submit'},'Payer '+fcfa(amount)),
+     h('button',{className:'mm-pay',type:'submit'},'Payer '+fcfa(amount)+(online?' avec '+op.label:'')),
      h('button',{type:'button',className:'mm-cancel',onClick:onClose},h(Icon,{d:I.back,size:16}),backLabel))));
  }
 
