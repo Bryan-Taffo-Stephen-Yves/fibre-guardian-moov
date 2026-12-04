@@ -103,7 +103,9 @@
     return h('button', {type: 'button', className: 'fl-entry is-' + d.tier.id, onClick: onOpen},
       h('span', {className: 'fl-medal'}, h(Svg, {d: MEDAL, size: 26})),
       h('span', {className: 'fl-entry-main'}, h('strong', null, 'Fidélité ' + d.tier.name + ' · ' + pts(d.points) + ' points'), h('small', null, d.bill.paid ? nextText(d) : d.bill.split ? 'Facture de ' + d.bill.label.split(' ')[0] + ' en ' + d.bill.split.count + ' fois : ' + d.bill.split.paid + ' part' + (d.bill.split.paid > 1 ? 's' : '') + ' payée' + (d.bill.split.paid > 1 ? 's' : '') : 'Facture de ' + d.bill.label.split(' ')[0] + ' à payer : +' + (d.rules.online + d.rules.onTime) + ' points'),
-        h('i', {className: 'fl-track', 'aria-hidden': true}, h('b', {style: {width: Math.max(4, d.progress) + '%'}}))));
+        h('i', {className: 'fl-track', 'aria-hidden': true}, h('b', {style: {width: Math.max(4, d.progress) + '%'}}))),
+      // Le bouton se voit comme un bouton : « Payer » quand la facture attend, sinon « Voir ».
+      h('span', {className: 'fl-entry-go' + (!d.bill.paid && !d.bill.split ? ' is-pay' : '')}, !d.bill.paid && !d.bill.split ? 'Payer' : 'Voir', h(Svg, {d: 'm9 6 6 6-6 6', size: 16})));
   }
 
   // Superviseur : clients par niveau, paiements en ligne du mois, derniers échanges.
