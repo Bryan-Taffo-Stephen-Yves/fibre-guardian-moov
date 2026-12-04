@@ -2,6 +2,7 @@
 // Surveillance du Wi-Fi : Guardian prévient le propriétaire de la box sur WhatsApp
 //   1. quand un appareil qu'il ne connaît pas se connecte à son Wi-Fi (vrai : vu par le PC Windows branché, « Guardian-Wi-Fi.cmd ») ;
 //   2. quand la connexion tombe, revient, ou devient instable (vrai : le PC branché se tait, puis réécrit ; il mesure Internet) ;
+//      quand beaucoup d'appareils sont là en même temps, ou quand le signal Wi-Fi du PC reste faible (vrai : lus par le PC) ;
 //      quand elle tombe, Guardian ouvre aussi lui-même le dossier de panne dans le Centre d'opérations : le client n'appelle pas ;
 //   3. quand un appareil consomme beaucoup plus que d'habitude (joué dans la Régie : seule la box connaît la consommation de
 //      chaque appareil, et seul Moov peut la lire à distance, par son système de gestion des box).
@@ -166,7 +167,7 @@ async function deliver(s, cfg, uid, alert, {fetchImpl = fetch, now = Date.now(),
 // La même alerte arrive aussi dans l'application : cloche, « Mes messages » et liste « Récents » de l'accueil.
 // L'application la montre en bandeau, et en notification du téléphone si le client l'a autorisé (écran Appareils).
 // La version du parcours ne change pas : une action en cours du client n'est jamais refusée à cause d'une alerte.
-const TITLES = {nouveau: 'Nouvel appareil sur votre Wi-Fi', coupure: 'Votre connexion semble coupée', retour: 'Votre connexion est revenue', instable: 'Votre connexion est instable', conso: 'Un appareil consomme beaucoup'};
+const TITLES = {nouveau: 'Nouvel appareil sur votre Wi-Fi', coupure: 'Votre connexion semble coupée', retour: 'Votre connexion est revenue', instable: 'Votre connexion est instable', charge: 'Votre Wi-Fi est très chargé', signal: 'Signal Wi-Fi faible', conso: 'Un appareil consomme beaucoup'};
 function inApp(s, uid, alert, now = Date.now()) {
   try {
     const J = require('./journey-store.cjs'), st = J.get(s, uid);
@@ -196,6 +197,9 @@ function hook(s, getCfg, {onError} = {}) {
 // très longs trois fois de suite (une minute), il prévient que la connexion est instable (une fois par demi-heure au plus).
 // Un PC éteint ou fermé se tait aussi : le message le dit honnêtement. Tout reste en mémoire (rien en base).
 const SILENT_MS = 60000, FORGET_MS = 30 * 60000, BAD_ROUNDS = 3, BAD_MS = 300, UNSTABLE_GAP = 30 * 60000;
+// Wi-Fi chargé : au moins CROWD appareils là en même temps (hors box et PC), vus par le PC. Signal faible : le signal Wi-Fi
+// lu par Windows reste sous WEAK % pendant une minute. Chacune au plus une fois toutes les 10 minutes (une démo se rejoue).
+const CROWD = 6, WEAK = 40, WEAK_MS = 60000, SOFT_GAP = 10 * 60000;
 const BEATS = new Map();
 const minutes = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m + ' minute' + (m > 1 ? 's' : ''); };
 function textDown(from, dossier = null) {
@@ -227,6 +231,14 @@ function noteBack(s, dossier, from, at) {
 function textBack(from, at) {
   return 'Votre connexion est revenue à ' + hhmm(at) + '. Elle a été coupée ' + minutes(at - from) + ', depuis ' + hhmm(from) + '.';
 }
+function textCrowd(n) {
+  return 'Votre Wi-Fi est très chargé : ' + n + ' appareils connectés en même temps. Ils se partagent le débit de la box, la connexion peut ralentir.\n\n'
+    + 'Si vous ne les connaissez pas tous, ouvrez l’écran Appareils de l’application Fibre Guardian.';
+}
+function textWeak(signal) {
+  return 'Le signal Wi-Fi est faible là où se trouve votre ordinateur : ' + signal + ' % depuis une minute. Les pages et les vidéos peuvent ralentir ou couper.\n\n'
+    + 'Rapprochez-vous de la box. Si cette pièce est toujours mal couverte, demandez un répéteur Wi-Fi Moov dans l’application.';
+}
 function textUnstable(net) {
   const lost = net.n ? Math.round(100 * net.lost / net.n) : 0;
   return 'Votre connexion est instable depuis une minute : ' + (lost > 0 ? lost + ' % des signaux se perdent' : 'Internet met ' + net.ms + ' ms à répondre') + '. Les appels vidéo et les jeux peuvent couper.\n\n'
@@ -235,7 +247,7 @@ function textUnstable(net) {
 // Chaque envoi du PC : renvoie les alertes à envoyer tout de suite (retour de la connexion, connexion instable).
 function beat(s, uid, d = {}, now = Date.now()) {
   if (!isOn(s, uid)) { BEATS.delete(uid); return []; }
-  const b = BEATS.get(uid) || {at: now, down: null, bad: 0, unstable: 0}, out = [];
+  const b = BEATS.get(uid) || {at: now, down: null, bad: 0, unstable: 0, crowd: 0, weakFrom: null, weak: 0}, out = [];
   if (b.down?.alerted) out.push({kind: 'retour', text: textBack(b.down.from, now), at: now});
   if (b.down?.dossier) noteBack(s, b.down.dossier, b.down.from, now);
   b.down = null; b.at = now;
@@ -244,6 +256,14 @@ function beat(s, uid, d = {}, now = Date.now()) {
     const n = Math.min(10, Math.max(1, Number(net.n) || 3)), lost = Math.min(n, Math.max(0, Number(net.lost) || 0)), ms = Number.isFinite(Number(net.ms)) && net.ms !== null ? Math.round(Number(net.ms)) : null;
     b.bad = lost > 0 || (ms != null && ms > BAD_MS) ? b.bad + 1 : 0;
     if (b.bad >= BAD_ROUNDS && now - b.unstable > UNSTABLE_GAP) { b.unstable = now; b.bad = 0; out.push({kind: 'instable', text: textUnstable({n, lost, ms}), at: now}); }
+  }
+  const count = Number.isInteger(d?.count) ? d.count : null;
+  if (count != null && count >= CROWD && now - (b.crowd || 0) > SOFT_GAP) { b.crowd = now; out.push({kind: 'charge', text: textCrowd(count), at: now}); }
+  const signal = Number.isFinite(Number(d?.signal)) && d.signal !== null ? Math.round(Number(d.signal)) : null;
+  if (signal == null || signal >= WEAK) b.weakFrom = null;
+  else {
+    b.weakFrom = b.weakFrom || now;
+    if (now - b.weakFrom >= WEAK_MS && now - (b.weak || 0) > SOFT_GAP) { b.weak = now; out.push({kind: 'signal', text: textWeak(signal), at: now}); }
   }
   BEATS.set(uid, b);
   return out;
@@ -326,7 +346,13 @@ function sceneOwner(s, adminUid, now = Date.now()) {
   const live = watchers.filter(onScene);
   return live.includes(adminUid) ? adminUid : live[0] || null;
 }
-async function regieHeavy(s, cfg, adminUid, copy, {fetchImpl = fetch, now = Date.now()} = {}) {
+// Les appareils que voit EN CE MOMENT le PC du Wi-Fi de la scène : la Régie en choisit un pour « grosse consommation ».
+function sceneDevices(s, adminUid, now = Date.now()) {
+  const owner = sceneOwner(s, adminUid, now); if (!owner) return [];
+  const pc = require('./vrai-test.cjs').pcDevices(s, owner, now);
+  return (pc?.devices || []).slice(0, 12).map(d => ({id: d.id, label: d.label, hot: !!d.hot}));
+}
+async function regieHeavy(s, cfg, adminUid, copy, {fetchImpl = fetch, now = Date.now(), device: chosen = null} = {}) {
   let users = [];
   try { users = s.all('SELECT m.user_id FROM jury_members m JOIN jury_rooms r ON r.id=m.room AND r.closed=0 AND r.expires>? ORDER BY m.number LIMIT 60', now).map(r => r.user_id); } catch {}
   const owner = sceneOwner(s, adminUid, now);
@@ -334,11 +360,14 @@ async function regieHeavy(s, cfg, adminUid, copy, {fetchImpl = fetch, now = Date
   // pour que « Gérer » la retrouve sous le même nom. Sinon, l'appareil de la copie du Wi-Fi de la Régie, comme avant.
   let tv = null;
   if (owner && owner !== adminUid) try { tv = (require('./journey-store.cjs').get(s, owner)?.devices || []).find(d => !d.guest && /\btv\b|télé/i.test(d.name || ''))?.name || null; } catch {}
-  const found = heavyDevice(owner && owner !== adminUid ? null : copy, now), device = tv ? {...found, label: tv} : found;
+  // Un vrai appareil choisi dans la Régie (vu par le PC de la scène) : c'est lui qui « consomme », sous son nom de l'écran Appareils.
+  const real = chosen && owner ? require('./vrai-test.cjs').heat(s, owner, String(chosen), now) : null;
+  const found = heavyDevice(owner && owner !== adminUid ? null : copy, now);
+  const device = real ? {label: real.label, usage: 'de la vidéo en continu', gb: 2, times: 6, since: real.since ? hhmm(real.since) : hhmm(now - 30 * 60000)} : tv ? {...found, label: tv} : found;
   const alert = heavy(device, now), sent = new Set();
   let whatsapp = 0;
   for (const uid of [...new Set([owner, adminUid, ...users].filter(Boolean))]) if ((await deliver(s, cfg, uid, alert, {fetchImpl, now, sent})).channel === 'whatsapp') whatsapp++;
-  return {device: device.label, text: alert.text, phones: users.length, owners: owner && owner !== adminUid ? 1 : 0, whatsapp};
+  return {device: device.label, real: !!real, text: alert.text, phones: users.length, owners: owner && owner !== adminUid ? 1 : 0, whatsapp};
 }
 
-module.exports = {notMine, sceneOwner, followUp, openDossier, noteBack, inApp, TITLES, beat, check, beatHook, textDown, textBack, textUnstable, SILENT_MS, BEATS, regieHeavy, migrate, view, toggle, mine, scan, heavy, heavyDevice, deliver, hook, keepLink, isOn, phoneOf, textNew, textHeavy, wid, LEARN_MS, HOUR_MAX};
+module.exports = {notMine, sceneOwner, followUp, openDossier, noteBack, inApp, TITLES, beat, check, beatHook, textDown, textBack, textUnstable, textCrowd, textWeak, CROWD, WEAK, SILENT_MS, BEATS, regieHeavy, sceneDevices, migrate, view, toggle, mine, scan, heavy, heavyDevice, deliver, hook, keepLink, isOn, phoneOf, textNew, textHeavy, wid, LEARN_MS, HOUR_MAX};
