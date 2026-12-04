@@ -55,7 +55,7 @@
     h('button',{type:'button',role:'switch','aria-checked':!!w.on,'aria-labelledby':'du-watch-title',className:'du-switch',disabled:busy,onClick:()=>send({on:!w.on})},h('i'))),
    w.pending?.length>0&&h('ul',{className:'du-watch-list','aria-label':'Nouveaux appareils'},w.pending.slice(0,3).map(p=>h('li',{key:p.id},h('span',null,h('strong',null,p.label),h('small',null,'Arrivé à '+clock(p.at)+(p.night?', en pleine nuit':''))),h('span',{className:'du-watch-actions'},button('C’est à moi',()=>send({mine:p.id}),{disabled:busy}),button('Pas à moi',()=>send({notMine:p.id}),{disabled:busy,'aria-label':'Pas à moi : '+p.label+'. Un conseiller Moov vous appelle.'}))))),
    w.message&&h('p',{className:'du-watch-last',role:'status'},w.message),
-   last&&h('p',{className:'du-watch-last'+(['conso','coupure','instable'].includes(last.kind)?' heavy':''),role:'status'},h('strong',null,(last.whatsapp?'Envoyé sur WhatsApp à ':'Alerte de ')+clock(last.at)),' ',last.text.split('\n')[0]),
+   last&&h('p',{className:'du-watch-last'+(['conso','coupure','instable','charge','signal'].includes(last.kind)?' heavy':''),role:'status'},h('strong',null,(last.whatsapp?'Envoyé sur WhatsApp à ':'Alerte de ')+clock(last.at)),' ',last.text.split('\n')[0]),
    w.on&&h(PhoneAlerts),
    error?h('p',{role:'alert',className:'j-error'},error):null,
    h('small',{className:'du-watch-note'},'Guardian ne lit jamais ce que font vos appareils : seulement leur arrivée et la quantité de données.')),
@@ -126,8 +126,8 @@
    h('section',{className:'du-card du-device-section du-real-now','aria-labelledby':'du-real-now-title'},
     h('div',{className:'du-section-heading'},h('div',null,h('h2',{id:'du-real-now-title'},'Vos appareils'),h('p',null,'Vus en direct par votre PC, toutes les 5 secondes.'))),
     list.length?h('ul',{className:'du-real-list'},list.map(d=>h('li',{key:d.id},h('span',{className:'du-device-icon'},h(Icon,{name:deviceIcon({name:d.kind==='mobile'?'téléphone':d.label})})),
-     h('span',{className:'du-real-name'},h('strong',null,d.label),h('small',null,d.since==null?'Déjà là quand le PC a été branché':ago(d.since))),
-     counting&&h('span',{className:'du-real-rate'+((d.mbps||0)>=1?' busy':'')},h('strong',null,n(d.mbps||0)),h('small',null,'Mb/s'))))):h('p',{className:'du-empty'},'Aucun autre appareil sur ce Wi-Fi pour le moment.'),
+     h('span',{className:'du-real-name'},h('strong',null,d.label),h('small',null,d.hot?'Consomme beaucoup en ce moment':d.since==null?'Déjà là quand le PC a été branché':ago(d.since))),
+     (counting||d.hot)&&h('span',{className:'du-real-rate'+((d.mbps||0)>=1?' busy':'')},h('strong',null,n(d.mbps||0)),h('small',null,'Mb/s'))))):h('p',{className:'du-empty'},'Aucun autre appareil sur ce Wi-Fi pour le moment.'),
     h('footer',{className:'du-list-footer'},h('small',null,'Votre PC voit qui se connecte, sans lire leur nom ni ce qu’ils font.'))));
  }
  function View({api,state,busy,onAction,onAsk,onConfirm,onNavigate}){

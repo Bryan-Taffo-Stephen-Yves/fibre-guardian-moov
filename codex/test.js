@@ -187,7 +187,7 @@
   box.replaceChildren(...[el('div',{class:'vt-watch-head'},el('div',{},el('h3',{id:'vt-watch-title',text:'Me prévenir sur WhatsApp'}),el('p',{class:'vt-watch-state',text:state})),sw),
    pend.length?el('ul',{class:'vt-watch-list','aria-label':'Nouveaux appareils'},...pend):null,
    watch.message?el('p',{class:'vt-watch-last new',role:'status',text:watch.message}):null,
-   last?el('p',{class:'vt-watch-last'+(last.kind==='nouveau'||last.kind==='retour'?' new':last.kind==='coupure'||last.kind==='instable'?' warn':''),role:'status',text:(last.whatsapp?'Envoyé sur WhatsApp à ':'Alerte de ')+hour(last.at)+' : '+last.text.split('\n')[0]}):null,
+   last?el('p',{class:'vt-watch-last'+(last.kind==='nouveau'||last.kind==='retour'?' new':['coupure','instable','charge','signal'].includes(last.kind)?' warn':''),role:'status',text:(last.whatsapp?'Envoyé sur WhatsApp à ':'Alerte de ')+hour(last.at)+' : '+last.text.split('\n')[0]}):null,
    watch.error?el('p',{class:'vt-pc-status warn',role:'alert',text:watch.error}):null].filter(Boolean));
   if(focus)document.getElementById('vt-watch-switch')?.focus();
  }

@@ -241,11 +241,11 @@ function createGuardianServer(options={}){
     if(route==='/api/jury/me'&&method==='GET')return json(res,jury.me(store,user.id));
     if(route==='/api/jury/seen'&&method==='POST')return json(res,jury.seen(store,user.id,await body(req,512)));
     // Régie : réservée à l'administrateur (vérifié dans jury-store), elle enchaîne les actions NOC habituelles.
-    if(route==='/api/regie'&&method==='GET')return json(res,{...jury.status(store,user.id,origin),whatsapp:waState()});
+    if(route==='/api/regie'&&method==='GET'){const st=jury.status(store,user.id,origin);return json(res,{...st,whatsapp:waState(),wifiDevices:st.room?VW.sceneDevices(store,user.id):[]});}
     if(route==='/api/regie'&&method==='POST'){const d=await body(req,1024);
      // « Un appareil consomme beaucoup » : alerte de surveillance du Wi-Fi jouée sur le réseau de démo (administrateur seulement).
      if(d.type==='heavy'){insist(operator.role(store,user.id)==='admin','Régie réservée à l’administrateur.',403);store.rate('regie-heavy',6,60000);const st=jury.status(store,user.id,origin);insist(st.room,'Ouvrez d’abord la salle du jury.',409);
-      const heavy=await VW.regieHeavy(store,whatsapp.cfg,user.id,st.network?.copy||null);return json(res,{...st,whatsapp:waState(),heavy});}
+      const heavy=await VW.regieHeavy(store,whatsapp.cfg,user.id,st.network?.copy||null,{device:typeof d.device==='string'&&/^[0-9a-f]{12}$/.test(d.device)?d.device:null});return json(res,{...st,whatsapp:waState(),heavy,wifiDevices:VW.sceneDevices(store,user.id)});}
      if(d.type!=='reset')return json(res,{...jury.step(store,user.id,d,origin),whatsapp:waState()});
      insist(d.confirm===true,'Confirmez la remise à zéro.');const r=await jury.reset(store,user.id,{log:m=>console.log(m),credentialsFile:demoCredentials()}),s=store.session(r.user);cookie(res,s.secret,8*3600);
      return json(res,{...jury.status(store,r.user.id,origin),whatsapp:waState(),user:{...r.user,csrf:s.csrf,role:workspace.sessionRole(store,r.user.id)}});}

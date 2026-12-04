@@ -277,3 +277,4 @@ body:has(.jy){padding:0;margin:0;background:var(--moov-page)}
 @media(prefers-reduced-motion:reduce){.jy-dev.is-down i{animation:none}.jy-member,.jy-dev{transition:none}}
 .jy-watch{display:grid;gap:10px}.jy-watch p{margin:0;line-height:1.5}.jy-watch .jy-secondary{justify-self:start}
 .jy-watch-sent{padding:10px 13px;border-radius:12px;background:var(--moov-warning-100);font-size:14px}
+.jy-heavy-pick .jy-choice-btn{background:var(--moov-neutral-50);border:1px solid var(--moov-neutral-150);font-size:14px}.jy-heavy-pick .jy-choice-btn:last-child:nth-child(odd){grid-column:auto}
