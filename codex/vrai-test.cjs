@@ -307,7 +307,7 @@ function pcLive(s, uid, now = Date.now()) {
 function devicesView(p, now = Date.now()) {
   if (!p?.scan) return {devices: [], gone: [], events: [], scan: null};
   const show = d => ({id: d.id, kind: d.kind, label: d.label, vendor: d.vendor, ip: d.ip, mac: d.mac, random: d.random, since: d.initial ? null : now - d.first,
-    down: d.meter ? d.down : null, up: d.meter ? d.up : null, mbps: d.meter ? d.mbps ?? 0 : null});
+    down: d.meter ? d.down : null, up: d.meter ? d.up : null, mbps: d.hotUntil > now ? HOT_MBPS : d.meter ? d.mbps ?? 0 : null, ...(d.hotUntil > now ? {hot: true} : {})});
   const all = [...p.devices.values()].sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.first - b.first);
   return {devices: all.filter(d => !d.gone).map(show), gone: all.filter(d => d.gone).slice(-5).map(d => ({...show(d), ago: now - d.left})),
     events: p.events.slice(-6).reverse().map(e => ({type: e.type, ago: now - e.at, label: p.devices.get(e.id)?.label || 'Un appareil'})),
@@ -320,7 +320,7 @@ function pcDevices(s, uid, now = Date.now()) {
     const p = PC.get(r.token_hash); if (!p || !(now - p.at < LIVE_MS) || !p.scan) continue;
     const v = devicesView(p, now);
     const w = p.w && !p.w.error ? p.w : null;
-    return {medium: p.scan.medium, counting: p.count || null, ssid: w?.ssid || null, signal: w?.signal ?? null, devices: v.devices.filter(d => !['box', 'partage', 'pc'].includes(d.kind)).map(({id, kind, label, down, up, mbps, since}) => ({id, kind, label, down, up, mbps, since}))};
+    return {medium: p.scan.medium, counting: p.count || null, ssid: w?.ssid || null, signal: w?.signal ?? null, devices: v.devices.filter(d => !['box', 'partage', 'pc'].includes(d.kind)).map(({id, kind, label, down, up, mbps, since, hot}) => ({id, kind, label, down, up, mbps, since, ...(hot ? {hot} : {})}))};
   }
   return null;
 }
@@ -329,6 +329,17 @@ function pcWifi(s, uid, now = Date.now()) {
   for (const r of s.all('SELECT token_hash FROM speed_links WHERE user_id=? AND expires>? ORDER BY created DESC', uid, now)) {
     const p = PC.get(r.token_hash); if (!p || !(now - p.at < LIVE_MS) || !p.w || p.w.error || p.w.signal == null) continue;
     return {signal: p.w.signal, computer: p.w.computer || null, ssid: p.w.ssid || null};
+  }
+  return null;
+}
+// Régie (« Un appareil consomme beaucoup ») : l'appareil choisi parmi ceux que voit le PC branché « consomme » 5 minutes.
+// C'est joué : son débit affiché monte à HOT_MBPS dans l'écran Appareils, rien n'est mesuré ni changé sur le réseau.
+const HOT_MBPS = 38, HOT_MS = 5 * 60000;
+function heat(s, uid, id, now = Date.now()) {
+  for (const r of s.all('SELECT token_hash FROM speed_links WHERE user_id=? AND expires>? ORDER BY created DESC', uid, now)) {
+    const p = PC.get(r.token_hash); if (!p || !(now - p.at < LIVE_MS)) continue;
+    const d = [...p.devices.values()].find(x => x.id === id && !x.gone && !['box', 'partage', 'pc'].includes(x.kind));
+    if (d) { d.hotUntil = now + HOT_MS; return {id: d.id, label: d.label, since: d.initial ? null : d.first}; }
   }
   return null;
 }
@@ -411,7 +422,9 @@ function wifiSave(row, d) {
   if (d?.scan) scanSave(row, p, d.scan, now);
   usageSave(p, d?.usage, d?.count, now);
   // Surveillance du Wi-Fi (veille-wifi.cjs) : le PC est vivant ; avec le tour du réseau, sa mesure d'Internet.
-  if (onBeat) try { onBeat(row, {net: d?.net && typeof d.net === 'object' ? {ms: int(d.net.ms, 0, 60000), lost: int(d.net.lost, 0, 10), n: int(d.net.n, 1, 10)} : null}); } catch {}
+  // Avec la force du signal lue par Windows et le nombre d'appareils là en ce moment (alertes « signal faible » et « Wi-Fi chargé »).
+  const here = p.scan ? [...p.devices.values()].filter(x => !x.gone && !['box', 'partage', 'pc'].includes(x.kind)).length : null;
+  if (onBeat) try { onBeat(row, {net: d?.net && typeof d.net === 'object' ? {ms: int(d.net.ms, 0, 60000), lost: int(d.net.lost, 0, 10), n: int(d.net.n, 1, 10)} : null, signal: p.w && !p.w.error ? p.w.signal : null, count: here}); } catch {}
   // Une opération en attente part avec la réponse ; le PC ne sait faire que celles de la liste.
   const next = p.ops.find(x => x.state === 'attente');
   if (next) { next.state = 'en cours'; next.sent = now; }
@@ -595,5 +608,5 @@ function info(s, row) {
     scenarios: Object.entries(SCENARIOS).map(([id, f]) => ({id, label: f.label, hint: f.hint, down: f.down ?? 0, add: f.add ?? 0, jitter: f.jitter ?? 0, loss: f.loss ?? 100, cut: !!f.cut, signal: f.signal ?? 1}))};
 }
 
-module.exports = {unmangle, place, pcLive, pcDevices, pcWifi, teamLive, TEAM_SILENT_MS, TEAM_KEEP_MS, _pc: PC, usageSave, setOnScan: f => { onScan = f || null; }, setOnBeat: f => { onBeat = f || null; }, migrate, link, open, clean, verdict, record, info, wifiSave, wifiRead, queueOp, opText, OPS, agent, vendorName, VENDORS, MAX_KEPT,
+module.exports = {heat, HOT_MBPS, HOT_MS, unmangle, place, pcLive, pcDevices, pcWifi, teamLive, TEAM_SILENT_MS, TEAM_KEEP_MS, _pc: PC, usageSave, setOnScan: f => { onScan = f || null; }, setOnBeat: f => { onBeat = f || null; }, migrate, link, open, clean, verdict, record, info, wifiSave, wifiRead, queueOp, opText, OPS, agent, vendorName, VENDORS, MAX_KEPT,
   setVendorFetch: f => { vendorFetch = f || ((...a) => fetch(...a)); VENDOR_QUEUE.length = 0; vendorLast = 0; }, simulate, preview, network, SCENARIOS, NETWORK, POOL, SAMPLE, MAX_UPLOAD, LINK_MS, MAX_TESTS};

@@ -350,3 +350,67 @@ test('Le PC reste branché tant qu’il envoie ses relevés, même sans « Me pr
     await later(81 * 60000, async () => assert.equal((await t.page('wifi', l.token, {...WIFI})).status, 404));
   } finally { t.close(); }
 });
+
+test('Wi-Fi chargé et signal faible : vus par le PC, une alerte chacune, pas plus d’une fois toutes les 10 minutes', async () => {
+  VT.setVendorFetch(async () => ({ok: false, status: 404, text: async () => ''}));
+  const t = await setup();
+  try {
+    const l = VT.link(t.store, t.awa);
+    await t.page('veille', l.token, {on: true});
+    const t0 = Date.now() + 120000;
+    // Le PC transmet le signal lu par Windows et le nombre d'appareils là (hors box et PC).
+    let seen = null; VT.setOnBeat((row, d) => { seen = d; });
+    const six = scanOf([4, 5, 6, 7].map(k => ({ip: '192.168.1.4' + k, mac: 'DA-11-22-33-44-6' + k})));
+    await later(30000, () => t.page('wifi', l.token, {...WIFI, scan: six}));
+    assert.equal(seen.signal, 70); assert.equal(seen.count, 6);
+    VT.setOnBeat(VW.beatHook(t.store, () => null));
+    // 5 appareils : rien ; 6 : « Wi-Fi très chargé », une seule fois en 10 minutes.
+    assert.equal(VW.beat(t.store, t.awa, {count: 5}, t0).length, 0);
+    let got = VW.beat(t.store, t.awa, {count: 6}, t0 + 5000);
+    assert.equal(got.length, 1); assert.equal(got[0].kind, 'charge'); assert.match(got[0].text, /6 appareils connectés en même temps/);
+    assert.equal(VW.beat(t.store, t.awa, {count: 9}, t0 + 60000).length, 0, 'pas deux fois en 10 minutes');
+    assert.equal(VW.beat(t.store, t.awa, {count: 9}, t0 + 11 * 60000)[0]?.kind, 'charge', 'de nouveau après 10 minutes');
+    // Signal sous 40 % : il faut une minute entière ; un bon relevé remet le compte à zéro.
+    const s0 = t0 + 20 * 60000;
+    assert.equal(VW.beat(t.store, t.awa, {signal: 30}, s0).length, 0);
+    assert.equal(VW.beat(t.store, t.awa, {signal: 80}, s0 + 30000).length, 0);
+    assert.equal(VW.beat(t.store, t.awa, {signal: 30}, s0 + 40000).length, 0);
+    assert.equal(VW.beat(t.store, t.awa, {signal: 32}, s0 + 90000).length, 0, 'moins d’une minute depuis le bon relevé');
+    got = VW.beat(t.store, t.awa, {signal: 32}, s0 + 101000);
+    assert.equal(got.length, 1); assert.equal(got[0].kind, 'signal'); assert.match(got[0].text, /32 % depuis une minute/);
+    assert.equal(VW.beat(t.store, t.awa, {signal: 20}, s0 + 200000).length, 0, 'pas deux fois en 10 minutes');
+    // L'alerte arrive aussi dans l'application, avec son titre.
+    await VW.deliver(t.store, null, t.awa, got[0]);
+    const st = require('./journey-store.cjs').get(t.store, t.awa);
+    assert.equal(st.notifications[0].title, 'Signal Wi-Fi faible');
+  } finally { t.close(); VT.setVendorFetch(null); VT.setOnBeat(null); }
+});
+
+test('Régie : on choisit un vrai appareil vu par le PC, il « consomme » 5 minutes et l’alerte porte son nom', async () => {
+  VT.setVendorFetch(async () => ({ok: false, status: 404, text: async () => ''}));
+  const t = await setup();
+  try {
+    const l = VT.link(t.store, t.chef);
+    await t.page('veille', l.token, {on: true});
+    await t.page('wifi', l.token, {...WIFI, scan: scanOf([])});
+    const list = VW.sceneDevices(t.store, t.chef);
+    assert.equal(list.length, 2, 'les deux téléphones vus par le PC (ni box ni PC)');
+    const pick = list[1];
+    const r = await VW.regieHeavy(t.store, null, t.chef, null, {device: pick.id});
+    assert.equal(r.real, true); assert.equal(r.device, pick.label);
+    assert.match(r.text, new RegExp('« ' + pick.label + ' » utilise beaucoup de données'));
+    let pc = VT.pcDevices(t.store, t.chef);
+    assert.equal(pc.devices.find(d => d.id === pick.id).mbps, VT.HOT_MBPS);
+    assert.equal(pc.devices.find(d => d.id === pick.id).hot, true);
+    assert.ok(!pc.devices.find(d => d.id !== pick.id).hot, 'seul l’appareil choisi consomme');
+    assert.equal(VW.sceneDevices(t.store, t.chef).find(d => d.id === pick.id).hot, true);
+    // Un identifiant inconnu : l'alerte part quand même, avec l'appareil habituel de la démo.
+    assert.equal((await VW.regieHeavy(t.store, null, t.chef, null, {device: 'ffffffffffff'})).real, false);
+    // Après 5 minutes, l'appareil redevient calme (le PC est toujours là).
+    await later(VT.HOT_MS + 1000, async () => {
+      await t.page('wifi', l.token, {...WIFI, scan: scanOf([])});
+      pc = VT.pcDevices(t.store, t.chef);
+      assert.ok(!pc.devices.find(d => d.id === pick.id).hot);
+    });
+  } finally { t.close(); VT.setVendorFetch(null); }
+});

@@ -50,6 +50,8 @@ function createGuardianServer(options={}){
  // Surveillance du Wi-Fi : nouvel appareil vu par le PC branché, grosse consommation jouée dans la Régie → WhatsApp du propriétaire (veille-wifi.cjs).
  const SIM=require('./simulations.cjs'),VW=require('./veille-wifi.cjs');VW.migrate(store);VT.setOnScan(VW.hook(store,()=>whatsapp.cfg,{onError:e=>options.onError?.(e)}));VT.setOnBeat(VW.beatHook(store,()=>whatsapp.cfg,{onError:e=>options.onError?.(e)}));
  // Coupure : un PC surveillé qui se tait depuis une minute (toutes les 15 secondes, rien à faire sans PC surveillé).
+ // Rappel de fin de mois (rappel-facture.cjs) : 3 jours avant l'échéance, application + WhatsApp déjà relié, une fois par mois.
+ const RF=require('./rappel-facture.cjs');RF.migrate(store);const rfTimer=setInterval(()=>{RF.tick(store,()=>whatsapp.cfg).catch(e=>options.onError?.(e));},10*60000);rfTimer.unref();
  const simTimer=setInterval(()=>{try{SIM.sweep(store);}catch(e){options.onError?.(e);}},3000);simTimer.unref(); // suites des simulations, même application fermée
  const vwTimer=setInterval(()=>{if(VW.BEATS.size)VW.check(store,()=>whatsapp.cfg).catch(e=>options.onError?.(e));},15000);vwTimer.unref();
  // Fibre Welcome (thème 1) : commande, dossier, rendez-vous et installation d'un nouvel abonné (welcome.cjs).
@@ -243,11 +245,11 @@ function createGuardianServer(options={}){
     if(route==='/api/jury/me'&&method==='GET')return json(res,jury.me(store,user.id));
     if(route==='/api/jury/seen'&&method==='POST')return json(res,jury.seen(store,user.id,await body(req,512)));
     // Régie : réservée à l'administrateur (vérifié dans jury-store), elle enchaîne les actions NOC habituelles.
-    if(route==='/api/regie'&&method==='GET')return json(res,{...jury.status(store,user.id,origin),whatsapp:waState()});
+    if(route==='/api/regie'&&method==='GET'){const st=jury.status(store,user.id,origin);return json(res,{...st,whatsapp:waState(),wifiDevices:st.room?VW.sceneDevices(store,user.id):[]});}
     if(route==='/api/regie'&&method==='POST'){const d=await body(req,1024);
      // « Un appareil consomme beaucoup » : alerte de surveillance du Wi-Fi jouée sur le réseau de démo (administrateur seulement).
      if(d.type==='heavy'){insist(operator.role(store,user.id)==='admin','Régie réservée à l’administrateur.',403);store.rate('regie-heavy',6,60000);const st=jury.status(store,user.id,origin);insist(st.room,'Ouvrez d’abord la salle du jury.',409);
-      const heavy=await VW.regieHeavy(store,whatsapp.cfg,user.id,st.network?.copy||null);return json(res,{...st,whatsapp:waState(),heavy});}
+      const heavy=await VW.regieHeavy(store,whatsapp.cfg,user.id,st.network?.copy||null,{device:typeof d.device==='string'&&/^[0-9a-f]{12}$/.test(d.device)?d.device:null});return json(res,{...st,whatsapp:waState(),heavy,wifiDevices:VW.sceneDevices(store,user.id)});}
      if(d.type!=='reset')return json(res,{...jury.step(store,user.id,d,origin),whatsapp:waState()});
      insist(d.confirm===true,'Confirmez la remise à zéro.');const r=await jury.reset(store,user.id,{log:m=>console.log(m),credentialsFile:demoCredentials()}),s=store.session(r.user);cookie(res,s.secret,8*3600);
      return json(res,{...jury.status(store,r.user.id,origin),whatsapp:waState(),user:{...r.user,csrf:s.csrf,role:workspace.sessionRole(store,r.user.id)}});}
@@ -356,8 +358,9 @@ function createGuardianServer(options={}){
     if(route==='/api/parrainage'&&method==='POST'){store.rate('parrain-use:'+user.id,10);return json(res,PR.use(store,user.id,await body(req,512)));}
     if(route==='/api/journey/start'&&method==='POST'){if(!journey.get(store,user.id))journey.put(store,user.id,journey.seed());return json(res,{state:journey.snapshotFor(store,user.id,journey.get(store,user.id))});}
     // Régie, carte « Simulations » : l'administrateur fait vivre une situation au compte d'un client (simulations.cjs).
+    // La scène « facture » part aussi sur le WhatsApp déjà relié au compte du client (rappel-facture.cjs).
     if(route==='/api/regie/simulation'&&method==='GET'){insist(operator.role(store,user.id)==='admin','Régie réservée à l’administrateur.',403);return json(res,SIM.regie(store,url.searchParams.get('client')||''));}
-    if(route==='/api/regie/simulation'&&method==='POST'){insist(operator.role(store,user.id)==='admin','Régie réservée à l’administrateur.',403);store.rate('simulation:'+user.id,60,600000);const d=await body(req,1024);SIM.launch(store,String(d.client||''),d);return json(res,SIM.regie(store,String(d.client||'')));}
+    if(route==='/api/regie/simulation'&&method==='POST'){insist(operator.role(store,user.id)==='admin','Régie réservée à l’administrateur.',403);store.rate('simulation:'+user.id,60,600000);const d=await body(req,1024);SIM.launch(store,String(d.client||''),d);if(d.scene==='facture'){const b=require('./fidelite.cjs').state(store,String(d.client),Date.now()).bill;if(!b.paid&&!b.split)await RF.whatsapp(store,whatsapp.cfg,String(d.client),RF.texts(b).whatsapp).catch(()=>false);}return json(res,SIM.regie(store,String(d.client||'')));}
     if(route==='/api/journey/action'&&method==='POST')return json(res,{state:await journeyAction(user,await body(req,600000))});
     // « La photo qui parle » : lecture des voyants par Claude, sinon lecture faite sur le téléphone. La photo n'est pas conservée.
     if(route==='/api/journey/photo'&&method==='POST'){const d=await body(req,900000);store.rate('photo:'+user.id,12,600000);insist(Number.isInteger(d.version),'Version du parcours requise.');
