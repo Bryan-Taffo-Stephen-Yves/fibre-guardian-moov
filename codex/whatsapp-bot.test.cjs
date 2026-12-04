@@ -15,10 +15,12 @@ async function setup(env = ENV, {refuseButtons = false} = {}) {
   const chef = (await s.register({email: 'chef@example.test', password: 'chef-password-1234', name: 'Chef'})).user; O.grant(s, 'chef@example.test', 'admin');
   const awa = (await s.register({email: 'awa@example.test', password: 'awa-password-1234', name: 'Awa Koné'})).user; N.join(s, awa.id, {segment: 'YOP-07', consent: true});
   const later = (await s.register({email: 'voisin@example.test', password: 'voisin-password-1234', name: 'Voisin'})).user; N.join(s, later.id, {segment: 'YOP-07', consent: true});
-  const sent = [], heard = [], transcript = {value: ''}, real = globalThis.fetch;
+  const sent = [], heard = [], spoken = [], voices = [], transcript = {value: ''}, real = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     if (String(url).startsWith(base)) return real(url, init);
     if (String(url).startsWith('https://media.example.test/')) return {ok: true, status: 200, arrayBuffer: async () => new Uint8Array([79, 103, 103, 83]).buffer};
+    if (String(url).startsWith('https://translate.google.com/translate_tts')) { spoken.push(new URL(url).searchParams.get('q')); return {ok: true, status: 200, arrayBuffer: async () => new Uint8Array([255, 251, 144, 0]).buffer}; }
+    if (String(url).includes('/sendFileByUpload/')) { voices.push({url: String(url), chatId: init.body.get('chatId'), file: init.body.get('file')}); return {ok: true, status: 200, json: async () => ({idMessage: 'VOIX'})}; }
     if (String(url).startsWith('https://api.groq.com/')) { heard.push({auth: init.headers.Authorization, model: init.body.get('model'), language: init.body.get('language'), file: init.body.get('file')}); return {ok: true, status: 200, json: async () => ({text: transcript.value})}; }
     const d = JSON.parse(init.body), method = String(url).split('/')[4];
     if (method === 'sendInteractiveButtonsReply' && refuseButtons) return {ok: false, status: 400, json: async () => ({})};
@@ -28,7 +30,7 @@ async function setup(env = ENV, {refuseButtons = false} = {}) {
   const until = async n => { for (let i = 0; i < 100 && sent.length < n; i++) await new Promise(r => setTimeout(r, 30)); };
   const close = () => { globalThis.fetch = real; server.close(); };
   const untilLog = async n => { for (let i = 0; i < 100 && logs.length < n; i++) await new Promise(r => setTimeout(r, 30)); };
-  return {server, s, chef, awa, later, sent, heard, transcript, post, until, close, logs, untilLog};
+  return {server, s, chef, awa, later, sent, heard, spoken, voices, transcript, post, until, close, logs, untilLog};
 }
 
 test('Réglages : Green API seulement avec l’instance et son jeton ; la porte exige le secret', () => {
@@ -194,12 +196,29 @@ test('Note vocale : Guardian la transcrit (Groq), répète ce qu’il a compris 
     assert.equal(t.heard[0].file.type, 'audio/ogg');
     assert.match(t.sent[0].message, /Vous avez dit : « Bonsoir, depuis ce matin je n’ai plus internet à la maison »\n\nNous savons déjà/);
     assert.match(t.sent[0].message, /Niangon/);
+    // Le client a parlé : Guardian répond aussi par une note vocale, sans répéter « Vous avez dit » ni d'adresse web.
+    for (let i = 0; i < 100 && !t.voices.length; i++) await new Promise(r => setTimeout(r, 30));
+    assert.equal(t.voices.length, 1, 'une note vocale suit la réponse écrite');
+    assert.equal(t.voices[0].url, 'https://media.green-api.com/waInstance7103000001/sendFileByUpload/jeton-instance-de-test');
+    assert.equal(t.voices[0].chatId, AWA + '@c.us'); assert.equal(t.voices[0].file.type, 'audio/mpeg');
+    assert.ok(t.spoken.length >= 1 && t.spoken.every(q => q.length <= 180 && !/Vous avez dit|https?:/.test(q)));
+    assert.match(t.spoken.join(' '), /Niangon/);
     t.transcript.value = '';
     await t.post(voice(AWA)); await t.until(2);
     assert.match(t.sent[1].message, /pas bien compris votre note vocale/);
     await t.post(voice(AWA, 'http://media.example.test/note.ogg')); await new Promise(r => setTimeout(r, 300));
     assert.equal(t.sent.length, 2, 'une adresse de fichier non chiffrée est ignorée');
+    assert.equal(t.voices.length, 1, 'un message écrit ou incompris ne reçoit pas de note vocale');
   } finally { t.close(); }
+});
+
+test('Note vocale : si la voix ne répond pas, la réponse écrite part quand même et le journal le dit', async () => {
+  const WBm = require('./whatsapp-bot.cjs'), cfg = WBm.config(ENV);
+  const out = await WBm.speakBack(cfg, AWA, 'Bonjour Awa, votre ligne va bien.', {status: 'answered'}, async () => ({ok: false, status: 429}));
+  assert.equal(out.voice, false); assert.match(out.voiceError, /Voix indisponible \(429\)/);
+  assert.match(WBm.journal(cfg, {typeWebhook: 'incomingMessageReceived', senderData: {chatId: AWA + '@c.us'}}, out), /répondu par écrit \(note vocale non envoyée/);
+  assert.equal(WBm.mediaUrl({url: 'https://7103.api.greenapi.com', media: ''}), 'https://7103.media.greenapi.com');
+  assert.equal(WBm.mediaUrl({url: 'https://api.green-api.com', media: ''}), 'https://media.green-api.com');
 });
 
 test('Numéro inconnu : aucune réponse, aucun compte lu ; même message reçu deux fois ou trop vieux : pas de seconde réponse', async () => {

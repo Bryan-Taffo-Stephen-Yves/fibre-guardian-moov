@@ -6,6 +6,8 @@
 //   GREENAPI_WEBHOOK_TOKEN : secret que Green API renvoie avec chaque message (champ « webhookUrlToken ») ;
 //   GREENAPI_URL : adresse de l'API si Green API en donne une autre que https://api.green-api.com.
 //   GROQ_API_KEY (facultatif) : Guardian comprend aussi les notes vocales (transcription Whisper chez Groq, gratuite, sans carte).
+//   Quand le client envoie une note vocale, Guardian répond par écrit puis en vocal (voix-guardian.cjs ; GUARDIAN_VOIX=0 la coupe).
+//   GREENAPI_MEDIA_URL (facultatif) : adresse « media » de l'instance, déduite de GREENAPI_URL si vide.
 // Qui écrit ? Le numéro est cherché dans WHATSAPP_CLIENTS (« 2250701020304=awa.kone@demo.fibre-guardian.ci »),
 // sinon dans WHATSAPP_NUMEROS (« Yopougon=2250701020304 ») : c'est alors le premier client inscrit dans ce quartier.
 // Un client qui relie son WhatsApp dans « Mon compte » envoie à Guardian le message tout prêt, avec son code, puis confirme
@@ -16,6 +18,7 @@
 // de Guardian ne reçoit jamais de message du robot, et les 3 discussions gratuites du mois de Green API restent aux numéros
 // de la démonstration (une réponse à un inconnu en prenait une).
 const C = require('./whatsapp-compte.cjs');
+const V = require('./voix-guardian.cjs');
 const crypto = require('node:crypto'), W = require('./whatsapp.cjs'), journey = require('./journey-store.cjs'), VT = require('./vrai-test.cjs'), N = require('./noc-store.cjs'), O = require('./operator-store.cjs');
 
 const FRESH = 10 * 60000; // Green API renvoie un message tant que le site dort : au-delà de 10 minutes, on ne répond plus.
@@ -24,6 +27,11 @@ const HEAD = 'Guardian · Moov Africa Fibre';
 
 const links = W.links;
 
+// Clé Groq (transcription des notes vocales) : sert à WhatsApp et au micro de l'application.
+function groqConfig(env = process.env) {
+  return /^\S{20,}$/.test(env.GROQ_API_KEY || '') ? {key: env.GROQ_API_KEY.trim(), model: env.GROQ_STT_MODEL || 'whisper-large-v3-turbo'} : null;
+}
+
 function config(env = process.env) {
   if (!env.GREENAPI_ID_INSTANCE || !env.GREENAPI_API_TOKEN) return null;
   return {
@@ -31,7 +39,8 @@ function config(env = process.env) {
     url: String(env.GREENAPI_URL || 'https://api.green-api.com').replace(/\/$/, ''),
     secret: String(env.GREENAPI_WEBHOOK_TOKEN || '').trim().replace(/^(Bearer|Basic)\s+/i, ''),
     clients: links(env.WHATSAPP_CLIENTS), numbers: W.numbers(env.WHATSAPP_NUMEROS),
-    groq: /^\S{20,}$/.test(env.GROQ_API_KEY || '') ? {key: env.GROQ_API_KEY.trim(), model: env.GROQ_STT_MODEL || 'whisper-large-v3-turbo'} : null,
+    groq: groqConfig(env),
+    media: String(env.GREENAPI_MEDIA_URL || '').replace(/\/$/, ''),
     origin: String(env.GUARDIAN_ORIGIN || '').replace(/\/$/, '')
   };
 }
@@ -184,6 +193,24 @@ async function send(cfg, phone, text, fetchImpl = fetch, buttons = null) {
   await post(cfg, 'sendMessage', {chatId, message: HEAD + '\n\n' + text}, fetchImpl);
 }
 
+// Note vocale de Guardian : le fichier son part par l'adresse « media » de Green API (même instance).
+const mediaUrl = cfg => cfg.media || cfg.url.replace(/\/\/(\d+\.)?api\./, '//$1media.');
+async function sendVoice(cfg, phone, sound, fetchImpl = fetch) {
+  const form = new FormData();
+  form.append('chatId', phone + '@c.us');
+  form.append('file', new Blob([sound], {type: 'audio/mpeg'}), 'guardian.mp3');
+  const r = await fetchImpl(mediaUrl(cfg) + '/waInstance' + cfg.id + '/sendFileByUpload/' + encodeURIComponent(cfg.token), {method: 'POST', body: form, signal: AbortSignal.timeout(15000)});
+  if (!r.ok) throw Object.assign(new Error(r.status === 466 ? W.QUOTA : 'Green API a refusé la note vocale (' + r.status + ').'), {code: r.status});
+}
+// Le client a parlé : Guardian répond aussi en vocal, après sa réponse écrite. Si la voix échoue, l'écrit suffit.
+async function speakBack(cfg, phone, text, out, fetchImpl) {
+  try {
+    const sound = await V.parler(text, {fetchImpl});
+    if (sound) { await sendVoice(cfg, phone, sound, fetchImpl); out.voice = true; }
+  } catch (e) { out.voice = false; out.voiceError = e.message; }
+  return out;
+}
+
 // Le choix du client : un bouton touché, ou « 1 », « 2 », « 3 » d'après le dernier menu envoyé à ce numéro.
 function choice(s, m) {
   if (m.button && CHOICES[m.button]) return m.button;
@@ -255,12 +282,16 @@ const MAX_AUDIO = 5 * 1024 * 1024; // environ 5 minutes de note vocale
 async function transcribe(cfg, audio, fetchImpl) {
   const file = await fetchImpl(audio.url, {signal: AbortSignal.timeout(15000)});
   if (!file.ok) throw new Error('Note vocale introuvable (' + file.status + ').');
-  const bytes = Buffer.from(await file.arrayBuffer());
+  return transcribeBytes(cfg.groq, Buffer.from(await file.arrayBuffer()), audio.mime, fetchImpl);
+}
+// Le son lui-même (note WhatsApp, ou enregistrement du micro de l'application) → texte.
+async function transcribeBytes(groq, bytes, mime, fetchImpl = fetch) {
   if (!bytes.length || bytes.length > MAX_AUDIO) throw new Error('Note vocale vide ou trop longue.');
+  mime = String(mime || 'audio/ogg').split(';')[0];
   const form = new FormData();
-  form.append('file', new Blob([bytes], {type: audio.mime}), 'note.' + (audio.mime.split('/')[1] || 'ogg'));
-  form.append('model', cfg.groq.model); form.append('language', 'fr'); form.append('response_format', 'json');
-  const r = await fetchImpl('https://api.groq.com/openai/v1/audio/transcriptions', {method: 'POST', headers: {Authorization: 'Bearer ' + cfg.groq.key}, body: form, signal: AbortSignal.timeout(20000)});
+  form.append('file', new Blob([bytes], {type: mime}), 'note.' + ((mime.split('/')[1] || 'ogg').replace(/^x-|^mpeg$/, m => m === 'mpeg' ? 'mp3' : '')));
+  form.append('model', groq.model); form.append('language', 'fr'); form.append('response_format', 'json');
+  const r = await fetchImpl('https://api.groq.com/openai/v1/audio/transcriptions', {method: 'POST', headers: {Authorization: 'Bearer ' + groq.key}, body: form, signal: AbortSignal.timeout(20000)});
   if (!r.ok) throw new Error('Transcription refusée (' + r.status + ').');
   return String((await r.json()).text || '').trim().slice(0, 1000);
 }
@@ -355,7 +386,10 @@ async function handle(s, cfg, payload, {chat, photo = null, origin = '', fetchIm
   const picked = !heard && choice(s, m), text = picked ? CHOICES[picked][1] : m.text;
   const echo = heard ? 'Vous avez dit : « ' + heard + ' »\n\n' : '';
   // « Bonjour » seul, ou « Autre question » : Guardian salue et propose les choix, sans tout déballer d'un coup.
-  if (picked === 'menu' || (!picked && journey.intent(text) === 'salut' && text.length <= 40)) return answer(s, cfg, m, echo + greeting(user.name, picked ? '' : text), MENUS.accueil, fetchImpl);
+  if (picked === 'menu' || (!picked && journey.intent(text) === 'salut' && text.length <= 40)) {
+    const hello = greeting(user.name, picked ? '' : text), out = await answer(s, cfg, m, echo + hello, MENUS.accueil, fetchImpl);
+    return heard ? speakBack(cfg, m.phone, hello, out, fetchImpl) : out;
+  }
   if (picked === 'photo') return answer(s, cfg, m, PHOTO_ASK, MENUS.photo, fetchImpl);
   if (picked === 'test' || (!picked && wantsTest(text))) return answer(s, cfg, m, echo + testLink(s, cfg, m, user, origin), MENUS.test, fetchImpl);
   if (!journey.get(s, user.id)) journey.put(s, user.id, journey.seed());
@@ -365,7 +399,8 @@ async function handle(s, cfg, payload, {chat, photo = null, origin = '', fetchIm
   const human = said?.action === 'tracking' && journey.intent(text) === 'humain' ? HUMAN : '';
   // Pendant l'intervention, le lien de suivi suit la réponse (sauf après « merci », qui clôt la conversation).
   const track = said?.action === 'tracking' && journey.intent(text) !== 'merci' ? trackLine(s, user, cfg.origin) : '';
-  return answer(s, cfg, m, echo + human + forWhatsApp(said, cfg.origin) + track, journey.intent(text) === 'merci' ? null : menuFor(said, text), fetchImpl);
+  const out = await answer(s, cfg, m, echo + human + forWhatsApp(said, cfg.origin) + track, journey.intent(text) === 'merci' ? null : menuFor(said, text), fetchImpl);
+  return heard ? speakBack(cfg, m.phone, forWhatsApp(said, ''), out, fetchImpl) : out;
 }
 
 // Journal du serveur (Render, onglet « Logs ») : ce que Guardian a fait d'un message reçu, pour comprendre un silence.
@@ -380,7 +415,7 @@ function journal(cfg, payload, result, now = Date.now()) {
   const from = phone ? 'du numéro ' + masked(phone) : /@g\.us$/.test(chat) ? 'd’un groupe' : 'd’une adresse inconnue';
   const at = Number(payload.timestamp) * 1000 || 0, type = String(payload.messageData?.typeMessage || '?').replace(/\W/g, '').slice(0, 40);
   switch (result?.status) {
-    case 'answered': return 'WhatsApp : message reçu ' + from + ', Guardian a répondu.';
+    case 'answered': return 'WhatsApp : message reçu ' + from + ', Guardian a répondu' + (result.voice ? ', aussi en vocal.' : result.voiceError ? ' par écrit (note vocale non envoyée : ' + result.voiceError + ').' : '.');
     case 'unknown': {
       const known = [...new Set((cfg?.clients || []).map(c => c.phone))].map(masked);
       return 'WhatsApp : message reçu ' + from + ', mais ce numéro n’est relié à aucun compte : Guardian ne répond pas. '
@@ -405,4 +440,4 @@ function refused(cfg, header) {
   return 'WhatsApp : message refusé, le mot secret envoyé par Green API (« Webhook authorization header ») n’est pas celui de GREENAPI_WEBHOOK_TOKEN (' + got.length + ' caractères reçus, ' + cfg.secret.length + ' attendus).';
 }
 
-module.exports = {config, migrate, allowed, journal, refused, incoming, who, manager, wantsValidate, wantsStop, wantsYes, validatePlan, NOTHING, STOPPED, PENDING, forWhatsApp, greeting, send, handle, transcribe, menuFor, testResult, wantsTest, trackLine, de, PHOTO_ASK, PHOTO_LATER, DEAF, UNHEARD, links, CHOICES, MENUS, FRESH, HEAD};
+module.exports = {groqConfig, transcribeBytes, sendVoice, speakBack, mediaUrl, config, migrate, allowed, journal, refused, incoming, who, manager, wantsValidate, wantsStop, wantsYes, validatePlan, NOTHING, STOPPED, PENDING, forWhatsApp, greeting, send, handle, transcribe, menuFor, testResult, wantsTest, trackLine, de, PHOTO_ASK, PHOTO_LATER, DEAF, UNHEARD, links, CHOICES, MENUS, FRESH, HEAD};

@@ -30,6 +30,8 @@
   }
   if(!tts(message.text,speakingId)){speakingId=null;notify();}
  }
+ // iPhone : la voix ne parle qu'après un geste. Le toucher du micro « réveille » la voix pour la réponse qui suivra.
+ function unlock(){try{if(window.speechSynthesis&&window.SpeechSynthesisUtterance){const u=new SpeechSynthesisUtterance(' ');u.volume=0;window.speechSynthesis.speak(u);}}catch(_){}}
  function useVoice(){const [,tick]=S(0);E(()=>{const fn=()=>tick(n=>n+1);listeners.add(fn);return()=>listeners.delete(fn);},[]);return {enabled,speakingId};}
  const supported=()=>!!(window.speechSynthesis||window.Audio);
 
@@ -72,5 +74,5 @@
    h('button',{type:'button',className:className||'j-button gv-photo',disabled,onClick:()=>input.current?.click(),'aria-label':label||'Envoyer une photo de ma box',title:'Photo de ma box'},h(Camera),label&&h('span',null,label)));
  }
 
- window.FGVoice={speak,stop,useVoice,setEnabled,isEnabled:()=>enabled,Toggle,Listen,Meaning,PhotoButton,Camera,prepare};
+ window.FGVoice={speak,stop,unlock,useVoice,setEnabled,isEnabled:()=>enabled,Toggle,Listen,Meaning,PhotoButton,Camera,prepare};
 })();
