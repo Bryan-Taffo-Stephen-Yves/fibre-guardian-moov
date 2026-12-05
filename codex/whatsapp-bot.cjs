@@ -161,19 +161,21 @@ function menuFor(answer, question) {
 
 // Dans l'application, Guardian parle de boutons de l'écran ; sur WhatsApp, on renvoie vers l'application ou le 111.
 function forWhatsApp(answer, origin) {
-  const app = origin ? 'l’application Fibre Guardian (' + origin + '/codex/)' : 'l’application Fibre Guardian';
+  // L'adresse de l'application n'est écrite qu'une fois par message : la répéter rendait la réponse longue.
+  let once = !!origin;
+  const app = () => { const full = once ? 'l’application Fibre Guardian (' + origin + '/codex/)' : 'l’application Fibre Guardian'; once = false; return full; };
   return String(answer?.text || '')
-    .replace(/Appuyez sur le bouton ci-dessous pour/g, 'Ouvrez ' + app + ' pour')
-    .replace(/avec le bouton ci-dessous/g, 'depuis ' + app)
-    .replace(/le bouton ci-dessous/g, app)
+    .replace(/Appuyez sur le bouton ci-dessous pour/g, () => 'Ouvrez ' + app() + ' pour')
+    .replace(/avec le bouton ci-dessous/g, () => 'depuis ' + app())
+    .replace(/le bouton ci-dessous/g, () => app())
     .replace(/avec le bouton « Photo de ma box »/g, 'ici, dans cette conversation')
     .replace(/avec le bouton « Appeler Moov »/g, 'au 111')
-    .replace(/le bouton « ([^»]+) »/g, '« $1 » dans ' + app);
+    .replace(/le bouton « ([^»]+) »/g, (_, name) => '« ' + name + ' » dans ' + app());
 }
 
 function greeting(name, said = '') {
   const first = String(name || '').split(' ')[0];
-  return (/bonsoir/i.test(said) ? 'Bonsoir' : 'Bonjour') + (first ? ' ' + first : '') + ' ! Je suis Guardian, l’assistant de Moov Africa Fibre. Que se passe-t-il ?';
+  return (/bonsoir/i.test(said) ? 'Bonsoir' : 'Bonjour') + (first ? ' ' + first : '') + ' ! Je suis Guardian, de Moov Fibre 👋 Que se passe-t-il ?';
 }
 
 const endpoint = (cfg, method) => cfg.url + '/waInstance' + cfg.id + '/' + method + '/' + encodeURIComponent(cfg.token);
