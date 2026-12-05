@@ -362,6 +362,13 @@ function createGuardianServer(options={}){
     if(route==='/api/regie/simulation'&&method==='GET'){insist(operator.role(store,user.id)==='admin','Régie réservée à l’administrateur.',403);return json(res,SIM.regie(store,url.searchParams.get('client')||''));}
     if(route==='/api/regie/simulation'&&method==='POST'){insist(operator.role(store,user.id)==='admin','Régie réservée à l’administrateur.',403);store.rate('simulation:'+user.id,60,600000);const d=await body(req,1024);SIM.launch(store,String(d.client||''),d);if(d.scene==='facture'){const b=require('./fidelite.cjs').state(store,String(d.client),Date.now()).bill;if(!b.paid&&!b.split)await RF.whatsapp(store,whatsapp.cfg,String(d.client),RF.texts(b).whatsapp).catch(()=>false);}return json(res,SIM.regie(store,String(d.client||'')));}
     if(route==='/api/journey/action'&&method==='POST')return json(res,{state:await journeyAction(user,await body(req,600000))});
+    // Micro de l'application quand le navigateur ne sait pas écouter lui-même (Firefox, certains iPhone) : le son enregistré
+    // est transcrit par Groq, comme une note vocale WhatsApp, puis le texte revient au téléphone. Le son n'est pas conservé.
+    if(route==='/api/journey/ecoute'&&method==='POST'){const d=await body(req,1500000);store.rate('ecoute:'+user.id,20,600000);const groq=WB.groqConfig(options.env||process.env);
+     insist(groq&&require('./donnees.cjs').iaAllowed(store,user.id),'Je ne peux pas écouter sur ce téléphone pour l’instant. Écrivez-moi en quelques mots.',503);
+     const m=/^data:(audio\/[\w.+-]+)(?:;[^,;]*)*;base64,([A-Za-z0-9+/=]+)$/.exec(String(d.audio||''));insist(m,'Enregistrement illisible. Réessayez.',400);
+     let text='';try{text=await WB.transcribeBytes(groq,Buffer.from(m[2],'base64'),m[1],options.fetch||fetch);}catch(e){(options.onError?options.onError(e):console.warn('Guardian : écoute impossible ('+e.message+').'));}
+     insist(text.length>=2,WB.UNHEARD,422);return json(res,{text});}
     // « La photo qui parle » : lecture des voyants par Claude, sinon lecture faite sur le téléphone. La photo n'est pas conservée.
     if(route==='/api/journey/photo'&&method==='POST'){const d=await body(req,900000);store.rate('photo:'+user.id,12,600000);insist(Number.isInteger(d.version),'Version du parcours requise.');
      const image=typeof d.image==='string'&&d.image.length<=850000?d.image:null,log=message=>options.onError?options.onError(new Error(message)):console.warn(message);
