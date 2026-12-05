@@ -595,3 +595,5 @@ body:has(.noc),.noc{background:var(--ds-canvas)}
 :root[data-mode=dark] .journey[data-espace=client] .j-main .du-device-name small{color:color-mix(in srgb,var(--ds-white) 66%,transparent)}
 :root[data-mode=dark] .journey[data-espace=client] .j-main .du-device.is-protected .du-device-name small{color:var(--moov-success-300)}
 @media (prefers-reduced-motion:reduce){.du-live-dot{animation:none}.dv-share-bar i,.journey[data-espace=client] .j-main .du-device .du-rate-track i{transition:none}}
+/* « Débit boosté » de Ma fidélité : il garde son fond bleu nuit (la règle des cartes claires ci-dessus le rendait illisible). */
+.journey[data-espace=client] .j-main .fl-card.fl-boost,:root:not([data-mode=dark]) .journey[data-espace=client] .j-main .fl-card.fl-boost{background:var(--moov-primary-900);color:var(--moov-white)}

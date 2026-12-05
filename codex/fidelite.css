@@ -94,3 +94,10 @@
 .journey .j-offers-tabs button.is-on{background:var(--moov-surface,var(--moov-white));color:var(--moov-primary);box-shadow:0 2px 8px color-mix(in srgb,var(--moov-primary-900) 10%,transparent)}
 .journey .j-offers-tabs button:focus-visible{outline:2px solid var(--moov-focus);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){.journey .j-offers-tabs button{transition:none}}
+/* Carte « Fidélité » de Mon compte : bordure, ombre, flèche et pression, pour qu'on voie qu'elle s'ouvre. */
+.fl-entry{border:1px solid var(--moov-accent-200);box-shadow:0 6px 18px -10px var(--moov-accent-500);transition:transform .15s ease,box-shadow .15s ease}
+.fl-entry:hover{box-shadow:0 10px 24px -10px var(--moov-accent-500)}
+.fl-entry:active{transform:scale(.98)}
+.fl-entry-go{display:inline-flex;align-items:center;gap:2px;flex:none;min-height:36px;padding:0 10px 0 14px;border-radius:999px;background:var(--moov-surface);color:var(--fl-ink);font-size:14px;font-weight:650;border:1px solid var(--moov-accent-200)}
+.fl-entry-go.is-pay{background:var(--moov-accent-500);border-color:var(--moov-accent-500);color:var(--moov-white)}
+@media (prefers-reduced-motion:reduce){.fl-entry{transition:none}.fl-entry:active{transform:none}}
