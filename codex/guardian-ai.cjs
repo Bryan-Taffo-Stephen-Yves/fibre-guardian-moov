@@ -22,10 +22,11 @@ function available(){return process.env.GUARDIAN_AI!=='0'&&/^\S{20,}$/.test(proc
 const plain=text=>String(text??'').replace(/(\d)[\s  ](?=\d{3}\b)/g,'$1');
 const numbers=text=>(plain(text).match(/\d+(?:[.,]\d+)?/g)||[]).map(n=>n.replace(',','.'));
 // Chaque nombre de la réponse doit déjà figurer dans la réponse du moteur, les faits ou les mesures.
-function guard(text,sources){
+// Par défaut, les réponses aux abonnés : courtes (3 phrases, 360 caractères au plus). Le superviseur garde 5 phrases et 700 caractères.
+function guard(text,sources,{chars=360,sentences:most=3}={}){
  if(typeof text!=='string')return {ok:false,why:'réponse vide'};
  const reply=text.trim();
- if(reply.length<12||reply.length>700)return {ok:false,why:'longueur'};
+ if(reply.length<12||reply.length>chars)return {ok:false,why:'longueur'};
  if(/[*#`_>|]|\n\s*[-•]/.test(reply))return {ok:false,why:'mise en forme'};
  if(FORBIDDEN.test(reply))return {ok:false,why:'vocabulaire interdit'};
  if(/\btu\b|\bton\b|\btes\b|\bta\b/i.test(reply))return {ok:false,why:'tutoiement'};
@@ -34,7 +35,7 @@ function guard(text,sources){
  const bad=numbers(reply).filter(n=>!allowed.has(n)&&!allowed.has(String(+n)));
  if(bad.length)return {ok:false,why:'chiffre absent des mesures : '+bad.join(', ')};
  const sentences=reply.split(/[.!?…](?:\s|$)/).filter(s=>s.trim().length>2).length;
- if(sentences>5)return {ok:false,why:'réponse trop longue'};
+ if(sentences>most)return {ok:false,why:'réponse trop longue'};
  return {ok:true,text:reply};
 }
 
@@ -49,9 +50,9 @@ function context({name,question,draft,facts,proof,action,snapshot,history,meanin
 }
 
 const SYSTEM='Tu es Guardian, l’assistant de Moov Africa Côte d’Ivoire pour les abonnés à la fibre. Tu parles à un abonné qui n’est pas technicien.\n'+
- 'Ta tâche : reformuler la « réponse validée » pour qu’elle réponde directement au message de l’abonné, de façon chaleureuse et claire. Le fond de la réponse validée est décidé par Fibre Guardian : tu ne le changes pas.\n'+
+ 'Ta tâche : reformuler la « réponse validée » pour qu’elle réponde directement au message de l’abonné, de façon vivante, chaleureuse et claire, comme un voisin qui s’y connaît et qui parle poliment. Le fond de la réponse validée est décidé par Fibre Guardian : tu ne le changes pas.\n'+
  'Règles strictes :\n'+
- '1. Français simple, vouvoiement, 2 à 4 phrases courtes, sans liste, sans titre, sans emoji, sans mise en forme.\n'+
+ '1. Court : 1 à 3 phrases très courtes, moins de 300 caractères. Commence par l’essentiel, sans formule d’introduction (« Je comprends », « Merci pour votre message »…). Termine par une seule question courte ou la prochaine action. Français simple, vouvoiement, sans liste, sans titre, sans emoji, sans mise en forme. Les détails restent dans les preuves affichées sous la réponse : ne les recopie pas.\n'+
  '2. Garde le même conseil et la même action que la réponse validée. N’ajoute aucune autre action, offre, promesse, délai ou remboursement.\n'+
  '3. N’utilise aucun chiffre qui ne figure pas dans les mesures, les points vérifiés ou la réponse validée. Écris les unités en entier si besoin (Mb/s, FCFA, minutes).\n'+
  '4. Explique un mot technique en quelques mots s’il est indispensable.\n'+
@@ -129,7 +130,7 @@ async function supervise({question,draft,etat},{store,uid,log=()=>{},timeoutMs=T
  if(!budget(store,uid))return null;
  const msg=await send({max_tokens:2000,output_config:{effort:'low'},system:SUPERVISE,messages:[{role:'user',content:'État du réseau :\n'+etat.join('\n')+'\n\nRéponse préparée :\n« '+draft+' »\n\nQuestion de l’équipe :\n« '+question+' »'}]},{timeoutMs,log,what:'la réponse du superviseur'});
  if(!msg)return null;
- const g=guard(text(msg),[draft,...etat]);
+ const g=guard(text(msg),[draft,...etat],{chars:700,sentences:5});
  if(!g.ok){log('Guardian Superviseur : garde-fou ('+g.why+'), réponse préparée gardée.');return null;}
  return g.text;
 }
