@@ -1,0 +1,252 @@
+/* « Éclat » : la nouvelle peau de l'espace client (décembre 2026).
+   L'idée : la maison d'Awa, le soir, fenêtres allumées. Un ciel bleu Moov profond qui se réchauffe vers l'horizon,
+   la lumière orange de la fibre, des cartes posées sur un papier chaud, une vraie profondeur (ombres longues et douces).
+   Une police d'affichage à caractère (Bricolage Grotesque, SIL OFL, voir fonts/LICENSE-Bricolage.txt) pour les titres et les chiffres.
+   Chargé en tout dernier. Couleurs = variables --moov-* uniquement (mélangées avec color-mix). Habit seulement : aucune logique. */
+
+@font-face{font-family:'Bricolage FG';font-style:normal;font-display:swap;font-weight:200 800;src:url(fonts/bricolage-grotesque-latin-opsz-normal.woff2) format('woff2-variations');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Bricolage FG';font-style:normal;font-display:swap;font-weight:200 800;src:url(fonts/bricolage-grotesque-latin-ext-opsz-normal.woff2) format('woff2-variations');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+20AD-20C0,U+2C60-2C7F,U+A720-A7FF}
+
+/* ---------- Jetons de l'espace client ---------- */
+.journey[data-espace=client]{
+ --ec-display:'Bricolage FG',var(--ds-font);
+ --fg-font-display:var(--ec-display);--ds-font-display:var(--ec-display);
+ --ec-paper:color-mix(in oklab,var(--moov-accent-50) 38%,var(--moov-neutral-25));
+ --ec-ink:var(--moov-neutral-900);
+ --ec-muted:var(--moov-neutral-600);
+ --ec-r:26px;
+ /* Ombres : une ombre de contact nette + une ombre portée longue et douce, teintées du bleu de la nuit */
+ --ec-lift-1:0 1px 1px color-mix(in srgb,var(--moov-primary-900) 6%,transparent),0 10px 24px -14px color-mix(in srgb,var(--moov-primary-900) 26%,transparent);
+ --ec-lift-2:0 1px 2px color-mix(in srgb,var(--moov-primary-900) 7%,transparent),0 22px 44px -22px color-mix(in srgb,var(--moov-primary-900) 38%,transparent);
+ --ec-lift-3:0 2px 4px color-mix(in srgb,var(--moov-primary-900) 8%,transparent),0 34px 60px -28px color-mix(in srgb,var(--moov-primary-900) 50%,transparent);
+ --ec-rim:inset 0 1px 0 color-mix(in srgb,var(--moov-white) 90%,transparent);
+ --ec-ease:cubic-bezier(.16,1,.3,1);
+ --ds-canvas:var(--ec-paper);
+}
+body:has(.journey[data-espace=client]),.journey[data-espace=client]{background:var(--ec-paper)}
+.journey[data-espace=client] ::selection{background:var(--moov-accent-200);color:var(--moov-neutral-900)}
+.journey[data-espace=client] :is(h1,h2,h3){font-family:var(--ec-display);letter-spacing:-.02em}
+
+/* ---------- L'en-tête : un soir à Abidjan ---------- */
+.journey[data-espace=client] .ae-hero{
+ z-index:2;overflow:visible;gap:14px;padding-bottom:20px;border-radius:0 0 34px 34px;
+ background:
+  radial-gradient(70% 30% at 66% 62%,color-mix(in oklab,var(--moov-accent-500) 55%,transparent) 0,transparent 75%),
+  radial-gradient(60% 40% at 10% 0%,color-mix(in oklab,var(--moov-primary-400) 45%,transparent) 0,transparent 80%),
+  linear-gradient(180deg,var(--moov-primary-900) 0%,var(--moov-primary-800) 38%,var(--moov-primary-600) 78%,color-mix(in oklab,var(--moov-primary-500) 70%,var(--moov-accent-500)) 100%);
+ box-shadow:0 24px 40px -30px color-mix(in srgb,var(--moov-primary-900) 70%,transparent);
+}
+.journey[data-espace=client] .ae-hero::before,.journey[data-espace=client] .ae-hero::after{display:none}
+.journey[data-espace=client] .ae-hero.ae-down{
+ background:
+  radial-gradient(90% 55% at 72% 100%,color-mix(in oklab,var(--moov-danger-500) 45%,transparent) 0,transparent 70%),
+  linear-gradient(180deg,var(--moov-neutral-900) 0%,var(--moov-neutral-800) 50%,var(--moov-primary-800) 100%)}
+
+/* Le jour (6 h - 18 h) : ciel bleu Moov clair, sans lune ni étoiles ; les fenêtres restent allumées, c'est la box qui vit */
+.journey[data-espace=client] .ae-hero.ae-jour:not(.ae-down){background:
+  radial-gradient(70% 30% at 66% 62%,color-mix(in oklab,var(--moov-accent-200) 50%,transparent) 0,transparent 75%),
+  radial-gradient(60% 40% at 10% 0%,color-mix(in oklab,var(--moov-primary-300) 45%,transparent) 0,transparent 80%),
+  linear-gradient(180deg,var(--moov-primary-700) 0%,var(--moov-primary-500) 60%,var(--moov-primary-400) 100%)}
+.ae-jour .fs-moon,.ae-jour .fs-stars{display:none}
+.ae-jour .fs-hill-back{fill:var(--moov-primary-600)}
+.ae-jour .fs-hill{fill:var(--moov-primary-700)}
+/* Le décor dessiné : collé en bas à droite, coupé par les coins arrondis */
+.fs-wrap{position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}
+.fs-scene{position:absolute;right:-1%;bottom:-40px;width:max(106%,410px);height:auto}
+.fs-moon{fill:var(--moov-accent-100);filter:drop-shadow(0 0 12px color-mix(in srgb,var(--moov-accent-100) 70%,transparent))}
+.fs-stars circle{fill:var(--moov-white);opacity:.55;animation:fs-twinkle 3.6s ease-in-out infinite}
+@keyframes fs-twinkle{50%{opacity:.15}}
+.fs-hill-back{fill:color-mix(in oklab,var(--moov-primary-700) 80%,var(--moov-primary-900))}
+.fs-hill{fill:color-mix(in oklab,var(--moov-primary-800) 70%,var(--moov-primary-900))}
+.fs-spill-in{stop-color:var(--moov-accent-200);stop-opacity:.55}
+.fs-spill-out{stop-color:var(--moov-accent-200);stop-opacity:0}
+.fs-pole-shaft,.fs-pole-bar{fill:color-mix(in oklab,var(--moov-neutral-300) 70%,var(--moov-primary-300))}
+.fs-pole-box{fill:var(--moov-neutral-100)}
+.fs-pole-led{fill:var(--moov-accent-500)}
+.fs-cable{fill:none;stroke:var(--moov-neutral-800);stroke-width:2.2;stroke-linecap:round}
+.fs-pulse{fill:none;stroke:var(--moov-accent-500);stroke-width:3;stroke-linecap:round;stroke-dasharray:14 86;
+ filter:drop-shadow(0 0 4px var(--moov-accent-500));animation:fs-run 2.4s linear infinite}
+@keyframes fs-run{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+.fs-palm-trunk{fill:none;stroke:color-mix(in oklab,var(--moov-accent-800) 60%,var(--moov-primary-900));stroke-width:5;stroke-linecap:round}
+.fs-leaf{fill:color-mix(in oklab,var(--moov-success-700) 70%,var(--moov-primary-900))}
+.fs-leaf-dark{fill:color-mix(in oklab,var(--moov-success-700) 45%,var(--moov-primary-900))}
+.fs-palm{transform-origin:150px 214px;animation:fs-sway 7s ease-in-out infinite}
+@keyframes fs-sway{50%{transform:rotate(1.6deg)}}
+.fs-front{fill:color-mix(in oklab,var(--moov-white) 88%,var(--moov-primary-200))}
+.fs-side{fill:color-mix(in oklab,var(--moov-primary-200) 70%,var(--moov-primary-400))}
+.fs-roof{fill:var(--moov-white)}
+.fs-roof-edge{fill:color-mix(in oklab,var(--moov-neutral-200) 80%,var(--moov-primary-300))}
+.fs-roof-edge-side{fill:color-mix(in oklab,var(--moov-primary-300) 80%,var(--moov-primary-500))}
+.fs-glass-top{stop-color:var(--moov-accent-100)}
+.fs-glass-bottom{stop-color:var(--moov-accent-500)}
+.fs-window{filter:drop-shadow(0 0 10px color-mix(in srgb,var(--moov-accent-500) 80%,transparent))}
+.fs-frame{fill:none;stroke:color-mix(in oklab,var(--moov-white) 70%,var(--moov-primary-200));stroke-width:2}
+.fs-mullion{stroke:color-mix(in oklab,var(--moov-white) 60%,var(--moov-accent-200));stroke-width:1.6}
+.fs-shelf{fill:var(--moov-accent-800)}
+.fs-box{fill:var(--moov-white)}
+.fs-led{fill:var(--moov-success-500);animation:fs-blink 1.8s ease-in-out infinite}
+@keyframes fs-blink{50%{opacity:.35}}
+.fs-door{fill:color-mix(in oklab,var(--moov-primary-600) 70%,var(--moov-primary-900))}
+.fs-arc{fill:none;stroke:var(--moov-white);stroke-width:2.6;stroke-linecap:round;opacity:0;animation:fs-wave 2.4s var(--ec-ease) infinite}
+.fs-arc-2{animation-delay:.25s}.fs-arc-3{animation-delay:.5s}
+@keyframes fs-wave{0%{opacity:0}30%{opacity:.95}80%,100%{opacity:0}}
+/* Ligne lente : la lumière court moins vite, le voyant passe à l'orange */
+.ae-slow .fs-pulse{animation-duration:5s}
+.ae-slow .fs-led{fill:var(--moov-accent-500)}
+.ae-slow .fs-arc-3{display:none}
+/* En attente : le décor se repose */
+.ae-wait .fs-pulse,.ae-wait .fs-arc{animation-play-state:paused;opacity:.3}
+/* Panne : fenêtres éteintes, fibre grise, plus de Wi-Fi, voyant rouge */
+.ae-down .fs-pulse,.ae-down .fs-wifi,.ae-down .fs-spill{display:none}
+.ae-down .fs-glass-top{stop-color:var(--moov-neutral-600)}
+.ae-down .fs-glass-bottom{stop-color:var(--moov-neutral-800)}
+.ae-down .fs-window{filter:none}
+.ae-down .fs-led{fill:var(--moov-danger-500)}
+.ae-down .fs-pole-led{fill:var(--moov-danger-500)}
+
+/* Bonjour */
+.journey[data-espace=client] .ae-hi strong{font:700 24px/1.1 var(--ec-display);letter-spacing:-.025em}
+.journey[data-espace=client] .ae-face{box-shadow:0 0 0 3px color-mix(in srgb,var(--moov-accent-500) 85%,transparent),0 10px 20px -8px color-mix(in srgb,var(--moov-primary-900) 80%,transparent)}
+.journey[data-espace=client] .ae-bell,.journey[data-espace=client] .ae-top-actions .fg-demo-badge{
+ background:color-mix(in srgb,var(--moov-white) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--moov-white) 22%,transparent);
+ -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+
+/* Le débit : à gauche, en très gros, au-dessus de la maison */
+.journey[data-espace=client] .ae-speed{justify-items:start;text-align:left;gap:4px;padding:10px 0 120px 2px}
+.journey[data-espace=client] .ae-label{font-size:14px;letter-spacing:.01em}
+.journey[data-espace=client] .ae-dot{animation:ec-beat 2.2s ease-in-out infinite}
+@keyframes ec-beat{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--tone) 0%,transparent)}}
+.journey[data-espace=client] .ae-num{gap:6px;margin:-2px 0 0 -3px}
+.journey[data-espace=client] .ae-num strong{font:750 84px/.92 var(--ec-display);font-variation-settings:'opsz' 96;letter-spacing:-.045em;
+ text-shadow:0 10px 30px color-mix(in srgb,var(--moov-primary-900) 55%,transparent)}
+.journey[data-espace=client] .ae-num small{font:600 22px var(--ec-display);color:var(--moov-accent-200)}
+.journey[data-espace=client] .ae-state{font:600 17px/1.25 var(--ec-display);letter-spacing:-.01em;max-width:15ch;text-wrap:balance}
+.journey[data-espace=client] .ae-pill{margin-top:8px;min-height:40px;font-size:13.5px;
+ background:color-mix(in srgb,var(--moov-primary-900) 38%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--moov-white) 20%,transparent);
+ -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+
+/* Les quatre actions : un dock clair posé à cheval sur l'en-tête */
+.journey[data-espace=client] .ae-acts{position:relative;z-index:3;margin:0 -2px -64px;padding:14px 6px 12px;gap:2px;border-radius:28px;
+ background:var(--moov-surface);box-shadow:var(--ec-lift-3),var(--ec-rim)}
+.journey[data-espace=client] .ae-act{color:var(--ec-ink);font:600 13.5px/1.2 var(--ds-font);gap:8px;padding:2px 0}
+.journey[data-espace=client] .ae-act-ico{--t:var(--moov-primary-500);width:58px;height:58px;border-radius:20px;color:var(--t);
+ background:linear-gradient(160deg,color-mix(in oklab,var(--t) 9%,var(--moov-white)),color-mix(in oklab,var(--t) 20%,var(--moov-white)));
+ box-shadow:inset 0 1px 0 var(--moov-white),inset 0 -2px 0 color-mix(in srgb,var(--t) 16%,transparent),0 8px 14px -10px color-mix(in srgb,var(--t) 80%,transparent);
+ transition:transform .35s var(--ec-ease),box-shadow .35s var(--ec-ease)}
+.journey[data-espace=client] .ae-act:nth-child(2) .ae-act-ico{--t:var(--moov-accent-600)}
+.journey[data-espace=client] .ae-act:nth-child(3) .ae-act-ico{--t:var(--moov-success-500)}
+.journey[data-espace=client] .ae-act:nth-child(4) .ae-act-ico{--t:var(--moov-danger-500)}
+@media(hover:hover){.journey[data-espace=client] .ae-act:hover .ae-act-ico{transform:translateY(-3px);box-shadow:inset 0 1px 0 var(--moov-white),inset 0 -2px 0 color-mix(in srgb,var(--t) 16%,transparent),0 14px 20px -12px color-mix(in srgb,var(--t) 90%,transparent)}}
+.journey[data-espace=client] .ae-act:active .ae-act-ico{transform:scale(.9)}
+.journey[data-espace=client] .ae-act:focus-visible .ae-act-ico{outline:3px solid var(--moov-primary-500);outline-offset:3px}
+.journey[data-espace=client] .ae-act .ae-count{top:-6px;right:-8px;box-shadow:0 0 0 3px var(--moov-surface)}
+
+/* ---------- La suite de l'accueil, sur papier chaud ---------- */
+.journey[data-espace=client] .ae-sheet{z-index:1;margin-top:0;padding-top:66px;border-radius:0;background:transparent;gap:20px}
+.journey[data-espace=client] .ae-sheet>.ae-side>.ac-cards:first-child{margin-top:-8px}
+
+/* Cartes : blanches, très arrondies, posées avec une vraie ombre */
+.journey[data-espace=client] .ac--epure :is(.ac-alert,.j-card,.ac-recent,.fp-prompt,.ae-news,.ac-where){border:0;border-radius:var(--ec-r);background:var(--moov-surface);box-shadow:var(--ec-lift-2),var(--ec-rim)}
+
+/* La nouvelle du quartier : une carte qui raconte, avec sa pastille de lieu */
+.journey[data-espace=client] .ac--epure .j-zone-news{position:relative;overflow:hidden;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;padding:20px 18px 18px}
+.journey[data-espace=client] .ac--epure .j-zone-news::before{content:'';position:absolute;inset:0 0 auto;height:96px;pointer-events:none;
+ background:linear-gradient(180deg,color-mix(in oklab,var(--moov-success-100) 80%,transparent),transparent)}
+.journey[data-espace=client] .ac--epure .j-zone-news>*{position:relative}
+.journey[data-espace=client] .ac--epure .j-zone-news-icon{align-self:start;display:grid;place-items:center;width:52px;height:52px;border-radius:18px;
+ background:linear-gradient(160deg,var(--moov-success-500),var(--moov-success-700));color:var(--moov-white);
+ box-shadow:inset 0 1px 0 color-mix(in srgb,var(--moov-white) 35%,transparent),0 10px 18px -10px var(--moov-success-700)}
+.journey[data-espace=client] .ac--epure .j-zone-news-icon svg{color:var(--moov-white)}
+.journey[data-espace=client] .ac--epure .j-zone-news small{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;margin-bottom:8px;padding:4px 10px;border-radius:999px;
+ background:var(--moov-surface);color:var(--moov-success-700);font-size:12.5px;font-weight:650;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--moov-success-500) 22%,transparent)}
+.journey[data-espace=client] .ac--epure .j-zone-news h2{margin:0 0 6px;font:700 21px/1.15 var(--ec-display);color:var(--ec-ink);text-wrap:balance}
+.journey[data-espace=client] .ac--epure .j-zone-news p{margin:0;font-size:15px;line-height:1.5;color:var(--ec-muted)}
+.journey[data-espace=client] .ac--epure .j-zone-news .j-button{grid-column:1/-1;justify-self:stretch}
+
+/* Boutons : pleins, bombés, avec une lueur ; le secondaire est teinté, jamais un simple contour */
+.journey[data-espace=client] .ac--epure :is(.j-button,.ac-go){min-height:48px;padding:0 20px;border:0;border-radius:16px;font:650 15.5px var(--ds-font);cursor:pointer;
+ background:linear-gradient(180deg,var(--moov-primary-400) -40%,var(--moov-primary-500) 45%,var(--moov-primary-600));color:var(--moov-white);
+ box-shadow:inset 0 1px 0 color-mix(in srgb,var(--moov-white) 30%,transparent),0 12px 22px -12px var(--moov-primary-600);
+ transition:transform .3s var(--ec-ease),box-shadow .3s var(--ec-ease)}
+.journey[data-espace=client] .ac--epure :is(.j-button,.ac-go):active{transform:scale(.97)}
+.journey[data-espace=client] .ac--epure .ac-go.ghost{background:var(--moov-primary-50);color:var(--moov-primary-700);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--moov-primary-500) 14%,transparent)}
+.journey[data-espace=client] .ac--epure .j-zone-news .j-button{background:var(--moov-success-100);color:var(--moov-success-700);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--moov-success-500) 22%,transparent)}
+
+/* Titres de section */
+.journey[data-espace=client] .ac--epure :is(.ac-services-head h2,.ac-recent-head h2,.tq-head h2){font:700 23px/1.1 var(--ec-display);letter-spacing:-.025em;color:var(--ec-ink)}
+.journey[data-espace=client] .ac--epure :is(.ac-services-head,.ac-recent-head,.tq-head) h2::before{display:none}
+.journey[data-espace=client] .ac--epure .ac-more{color:var(--moov-primary-600);font-weight:650}
+
+/* Services : des tuiles en relief, chacune avec sa couleur */
+.journey[data-espace=client] .ac--epure .ac-svc-grid{gap:10px}
+.journey[data-espace=client] .ac .ac-svc,.journey[data-espace=client] .ac .ac-svc-grid .ap-call-button{
+ --t:var(--moov-primary-500);border:0;border-radius:22px;background:var(--moov-surface);box-shadow:var(--ec-lift-1),var(--ec-rim);
+ transition:transform .35s var(--ec-ease),box-shadow .35s var(--ec-ease)}
+.journey[data-espace=client] .ac .ac-svc--sky{--t:var(--moov-primary-400)}
+.journey[data-espace=client] .ac .ac-svc--orange{--t:var(--moov-accent-600)}
+.journey[data-espace=client] .ac .ac-svc--green{--t:var(--moov-success-500)}
+.journey[data-espace=client] .ac .ac-svc .ac-svc-ico{border-radius:16px;color:var(--t);
+ background:linear-gradient(160deg,color-mix(in oklab,var(--t) 8%,var(--moov-white)),color-mix(in oklab,var(--t) 22%,var(--moov-white)));
+ box-shadow:inset 0 1px 0 var(--moov-white),0 6px 12px -8px color-mix(in srgb,var(--t) 80%,transparent)}
+.journey[data-espace=client] .ac .ac-svc-txt{color:var(--ec-ink);font-weight:600}
+@media(hover:hover){.journey[data-espace=client] .ac .ac-svc:hover{transform:translateY(-2px);box-shadow:var(--ec-lift-2),var(--ec-rim)}}
+.journey[data-espace=client] .ac .ac-svc:active{transform:scale(.96)}
+
+/* Changer de forfait : une carte de nuit avec une lueur orange */
+.journey[data-espace=client] .ae-row--dark{position:relative;overflow:hidden;padding:20px 18px;border-radius:var(--ec-r);
+ background:radial-gradient(80% 120% at 100% 100%,color-mix(in oklab,var(--moov-accent-500) 45%,transparent),transparent 60%),linear-gradient(150deg,var(--moov-primary-800),var(--moov-primary-900));
+ box-shadow:var(--ec-lift-3)}
+.journey[data-espace=client] .ae-row--dark .ae-row-txt strong{font:700 19px/1.2 var(--ec-display);letter-spacing:-.015em}
+.journey[data-espace=client] .ae-row--dark .ae-row-ico{border-radius:18px;box-shadow:inset 0 1px 0 color-mix(in srgb,var(--moov-white) 40%,transparent),0 10px 20px -8px var(--moov-accent-600)}
+
+/* Derniers messages */
+.journey[data-espace=client] .ac--epure .ac-recent{padding:18px 16px 10px}
+.journey[data-espace=client] .ac--epure .ac-recent-ico{border-radius:14px}
+.journey[data-espace=client] .ac--epure .ac-recent-tag.new{background:var(--moov-accent-100);color:var(--moov-accent-800);font-weight:700}
+
+/* Techniciens : des cartes-portraits */
+.journey[data-espace=client] .ac--epure .tq-card{border:0;border-radius:24px;background:var(--moov-surface);box-shadow:var(--ec-lift-2),var(--ec-rim)}
+
+/* ---------- La barre du bas du téléphone : flottante, translucide ---------- */
+@media(max-width:760px){
+ .journey[data-espace=client] .j-navigation{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));border:0;border-radius:28px;
+  background:color-mix(in srgb,var(--moov-surface) 82%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
+  box-shadow:var(--ec-lift-3),inset 0 0 0 1px color-mix(in srgb,var(--moov-white) 60%,transparent)}
+}
+
+/* ---------- Grand écran : le même soir, en bandeau. À gauche bonjour, débit et actions ; à droite la maison ---------- */
+@media(min-width:761px){
+ .journey[data-espace=client] .ae-hero,.journey[data-espace=client] .ae-hero:is(.ae-ok,.ae-slow,.ae-wait,.ae-down){
+  overflow:hidden;border-radius:32px;padding:26px 30px 28px;gap:16px 28px;align-items:start;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"top ." "speed ." "acts .";
+  background:
+   radial-gradient(45% 40% at 78% 70%,color-mix(in oklab,var(--moov-accent-500) 55%,transparent) 0,transparent 75%),
+   linear-gradient(170deg,var(--moov-primary-900) 0%,var(--moov-primary-800) 45%,var(--moov-primary-600) 100%)}
+ .journey[data-espace=client] .ae-hero.ae-down{background:
+   radial-gradient(45% 40% at 78% 70%,color-mix(in oklab,var(--moov-danger-500) 40%,transparent) 0,transparent 75%),
+   linear-gradient(170deg,var(--moov-neutral-900) 0%,var(--moov-primary-800) 100%)}
+ .journey[data-espace=client] .ae-stats{display:none}
+ .journey[data-espace=client] .fs-scene{right:2%;bottom:-130px;width:52%;min-width:0;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,var(--moov-black) 22%);mask-image:linear-gradient(90deg,transparent 0,var(--moov-black) 22%)}
+ .journey[data-espace=client] .ae-speed{padding:0;justify-items:start;text-align:left}
+ .journey[data-espace=client] .ae-num strong{font-size:88px}
+ .journey[data-espace=client] .ae-state{max-width:none}
+ .journey[data-espace=client] .ae-acts{grid-area:acts;justify-self:start;width:min(100%,440px);grid-template-columns:repeat(4,minmax(0,1fr));margin:4px 0 0;padding:12px 8px;
+  background:color-mix(in srgb,var(--moov-surface) 96%,transparent)}
+ .journey[data-espace=client] .ae-sheet{padding-top:0}
+}
+@media(max-width:370px){.journey[data-espace=client] .ae-num strong{font-size:68px}.journey[data-espace=client] .ae-act-ico{width:52px;height:52px}}
+
+@media(prefers-reduced-motion:reduce){
+ .fs-stars circle,.fs-pulse,.fs-palm,.fs-led,.fs-arc,.journey[data-espace=client] .ae-dot{animation:none}
+ .fs-arc{opacity:.8}
+}
+
+/* ---------- Mode sombre : la nuit tombe aussi sur le papier (gris du mode sombre --dk-*, voir design-system.css) ---------- */
+:root[data-mode=dark] .journey[data-espace=client]{--ec-paper:var(--dk-page);--ec-ink:var(--moov-ink);--ec-muted:var(--moov-text-muted);--ec-rim:inset 0 1px 0 color-mix(in srgb,var(--ds-white) 6%,transparent)}
+:root[data-mode=dark] .journey[data-espace=client] .fs-wrap{--moov-white:var(--ds-white)}
+:root[data-mode=dark] .journey[data-espace=client] .ae-acts,
+:root[data-mode=dark] .journey[data-espace=client] .ac--epure :is(.ac-alert,.j-card,.ac-recent,.fp-prompt,.ae-news,.ac-where,.tq-card),
+:root[data-mode=dark] .journey[data-espace=client] .ac .ac-svc{background:var(--dk-surface)}
+:root[data-mode=dark] .journey[data-espace=client] .ac--epure .j-zone-news::before{opacity:.18}
+:root[data-mode=dark] .journey[data-espace=client] .ac--epure .j-zone-news small{background:transparent}
