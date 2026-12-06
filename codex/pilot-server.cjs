@@ -112,6 +112,9 @@ function createGuardianServer(options={}){
  function cookie(res,value,expires){res.setHeader('Set-Cookie','guardian='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+expires+(secure?'; Secure':''));}
  // Passe de la barre des rôles (role-bar.cjs) : cookie séparé de la session, posé par la direction sur son appareil.
  function demoPass(req){return (req.headers.cookie||'').match(/(?:^|;\s*)guardian_demo=([^;]+)/)?.[1];}
+ // Audit du 2026-12-06 : la Direction qui vient de prouver son mot de passe ou son code PIN reçoit le passe de la barre des rôles sur cet appareil (12 h).
+ // Elle peut ensuite montrer les autres rôles et revenir en Direction sans retaper son mot de passe. Le passe reste réservé au rôle admin (role-bar.cjs open).
+ function directionPass(res,uid){try{const p=roleBar.open(store,uid);res.setHeader('Set-Cookie',[].concat(res.getHeader('Set-Cookie')||[],'guardian_demo='+p.secret+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+p.maxAge+(secure?'; Secure':'')));}catch{}}
  function passCookie(res,value,expires){res.setHeader('Set-Cookie','guardian_demo='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+expires+(secure?'; Secure':''));}
  function auth(req){return store.authenticate((req.headers.cookie||'').match(/(?:^|;\s*)guardian=([^;]+)/)?.[1]);}
  function participant(req){const secret=(req.headers.authorization||'').replace(/^Bearer /,'');insist(secret&&secret.length<100,'Accès participant requis.',401);const p=store.get('SELECT p.*,l.home,l.closed,l.expires FROM participants p JOIN labs l ON l.id=p.lab WHERE p.secret=?',hash(secret));insist(p&&!p.revoked&&!p.closed&&p.expires>Date.now(),'Session de test expirée ou révoquée.',401);return p;}
@@ -189,7 +192,7 @@ function createGuardianServer(options={}){
      if(route.endsWith('/register')){insist(store.get('SELECT count(*) AS n FROM users').n<500,'Capacité du pilote atteinte.',409);result=await store.register(d);}
      else if(route.endsWith('/recover')){const u=store.get('SELECT * FROM users WHERE email=?',String(d.email||'').toLowerCase().trim());insist(typeof d.recovery==='string'&&u&&hash(d.recovery)===u.recovery,'Code ou compte incorrect.',401);const pw=await passwordHash(d.password),recovery=token();store.transaction(()=>{insist(store.get('SELECT recovery FROM users WHERE id=?',u.id)?.recovery===hash(d.recovery),'Code déjà utilisé.',401);store.run('UPDATE users SET password=?,recovery=? WHERE id=?',pw,hash(recovery),u.id);store.run('DELETE FROM sessions WHERE user_id=?',u.id);});result={user:{id:u.id,name:u.name,email:u.email},recovery};}
      else result={user:await store.login(d.email,d.password)};
-     const s=store.session(result.user);cookie(res,s.secret,8*3600);return json(res,{...result,user:{...result.user,csrf:s.csrf,role:workspace.sessionRole(store,result.user.id)}});
+     const s=store.session(result.user);cookie(res,s.secret,8*3600);if(route.endsWith('/login'))directionPass(res,result.user.id);return json(res,{...result,user:{...result.user,csrf:s.csrf,role:workspace.sessionRole(store,result.user.id)}});
     }
     // Lien de suivi du technicien : public, en lecture seule, limité en débit.
     if(route.startsWith('/api/track/')&&route!=='/api/track/link'&&method==='GET'){store.rate('track:'+ip(req),120);return json(res,noc.tracked(store,decodeURIComponent(route.slice(11))));}
@@ -236,7 +239,7 @@ function createGuardianServer(options={}){
     if(route==='/api/demo/pin'&&method==='POST'){
      insist(secure||local,'HTTPS requis pour votre espace.',403);try{store.rate('pin:'+ip(req),5,15*60000);store.rate('pin-all',20,3600000);}catch(e){if(e.status===429)throw new Problem(429,'Trop d’essais. Réessayez dans un quart d’heure.');throw e;}const d=await body(req,512),r=roleBar.pin(store,d.pin);
      const old=(req.headers.cookie||'').match(/(?:^|;\s*)guardian=([^;]+)/)?.[1];if(old&&old.length<=100)store.run('DELETE FROM sessions WHERE token=?',hash(old));
-     const s=store.session(r.user);cookie(res,s.secret,8*3600);return json(res,{page:r.page,role:r.role,user:{...r.user,csrf:s.csrf,role:workspace.sessionRole(store,r.user.id)}});
+     const s=store.session(r.user);cookie(res,s.secret,8*3600);directionPass(res,r.user.id);return json(res,{page:r.page,role:r.role,user:{...r.user,csrf:s.csrf,role:workspace.sessionRole(store,r.user.id)}});
     }
     // Bouton Direction sans passe : on quitte le compte de démo actuel, puis la connexion demande le mot de passe.
     if(route==='/api/demo/roles/leave'&&method==='POST'){const old=(req.headers.cookie||'').match(/(?:^|;\s*)guardian=([^;]+)/)?.[1];if(old&&old.length<=100)store.run('DELETE FROM sessions WHERE token=?',hash(old));cookie(res,'',0);return json(res,{ok:true});}
@@ -341,6 +344,7 @@ function createGuardianServer(options={}){
     if(route==='/api/noc/acces'&&method==='GET'){const r=AC.list(store,user.id);DP.seen(store,user.id,'acces');return json(res,r);}
     if(route==='/api/noc/acces'&&method==='POST')return json(res,AC.decide(store,user.id,await body(req,2048)));
     if(route==='/api/noc/welcome'&&method==='GET'){const r=WEL.list(store,user.id);DP.seen(store,user.id,'welcome');return json(res,r);}
+    if(route==='/api/noc/welcome/photos'&&method==='GET')return json(res,WEL.photos(store,user.id,url.searchParams.get('id')));
     if(route==='/api/noc/welcome'&&method==='POST')return json(res,WEL.operate(store,user.id,await body(req,2048)));
     // Installations confiées au technicien connecté (compte terrain) : il part, puis déclare la fibre posée.
     if(route==='/api/tech/installations'&&method==='GET')return json(res,WEL.missions(store,user.id));
@@ -422,7 +426,10 @@ function createGuardianServer(options={}){
     if(operatorTicket&&method==='GET')return json(res,operator.detail(store,user.id,operatorTicket[1]));
     if(operatorTicket&&method==='POST'){operator.requireOperator(store,user.id);insist(!store.get('SELECT paused FROM noc_settings WHERE id=1').paused,'Supervision suspendue : le traitement des dossiers est arrêté.',409);return json(res,operator.update(store,user.id,operatorTicket[1],await body(req,8192)));}
     if(route==='/api/auth/logout'&&method==='POST'){const out=await body(req,4096).catch(()=>({}));if(out?.endpoint)PU.unsubscribe(store,user.id,out);store.run('DELETE FROM sessions WHERE user_id=? AND csrf=?',user.id,user.csrf);cookie(res,'',0);return json(res,{ok:true});}
-    if(route==='/api/auth/password'&&method==='POST'){const d=await body(req,4096),u=store.get('SELECT * FROM users WHERE id=?',user.id);insist(await passwordMatches(d.current,u.password),'Mot de passe actuel incorrect.',401);const pw=await passwordHash(d.password);store.run('UPDATE users SET password=? WHERE id=?',pw,user.id);store.run('DELETE FROM sessions WHERE user_id=?',user.id);cookie(res,'',0);return json(res,{ok:true});}
+    if(route==='/api/auth/password'&&method==='POST'){const d=await body(req,4096),u=store.get('SELECT * FROM users WHERE id=?',user.id);
+     // Audit du 2026-12-06 : un compte de démo ouvert à tous garde son mot de passe ; sinon n'importe qui pourrait le changer et déconnecter la salle.
+     insist(!/@demo\.fibre-guardian\.ci$/i.test(u.email)||u.email===require('./seed-demo.cjs').DEMO.admin.email,'Ce compte de démo est partagé : son mot de passe ne se change pas.',403);
+     insist(await passwordMatches(d.current,u.password),'Mot de passe actuel incorrect.',401);const pw=await passwordHash(d.password);store.run('UPDATE users SET password=? WHERE id=?',pw,user.id);store.run('DELETE FROM sessions WHERE user_id=?',user.id);cookie(res,'',0);return json(res,{ok:true});}
     if(route==='/api/homes'&&method==='GET')return json(res,{homes:store.all('SELECT h.id,h.name,m.role FROM homes h JOIN members m ON m.home=h.id WHERE m.user_id=?',user.id)});
     if(route==='/api/homes'&&method==='POST'){const d=await body(req,4096);insist(store.get('SELECT count(*) AS n FROM homes WHERE owner=?',user.id).n<10,'Maximum 10 foyers.');const hid=id();store.transaction(()=>{store.run('INSERT INTO homes VALUES(?,?,?,?,?)',hid,user.id,word(d.name,'Nom du foyer',80),Date.now(),JSON.stringify({usualDevices:5,extraDevices:2}));store.run('INSERT INTO members VALUES(?,?,?)',hid,user.id,'owner');store.event(hid,user.id,'home.create');});return json(res,{id:hid},201);}
     if(route==='/api/invites/accept'&&method==='POST'){const d=await body(req,4096),v=store.get('SELECT * FROM invites WHERE hash=?',hash(String(d.code||'')));insist(v&&!v.used&&v.expires>Date.now(),'Invitation invalide ou expirée.',404);store.transaction(()=>{store.run('INSERT OR IGNORE INTO members VALUES(?,?,?)',v.home,user.id,'viewer');store.run('UPDATE invites SET used=1 WHERE id=?',v.id);store.event(v.home,user.id,'member.join');});return json(res,{id:v.home});}

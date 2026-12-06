@@ -374,6 +374,7 @@ h(Header,{right:me&&h('span',{className:'jy-who',title:me.first||undefined},me.f
    h('section',{className:'jy-card'},
     h('div',{className:'jy-row'},h('div',null,h('p',{className:'jy-kicker'},'2 · LA SCÈNE'),h('h2',null,scene?(scene.status==='resolved'&&scene.cause==='UPLINK_CONGESTION'?'Débit normal rétabli et vérifié':(network&&NET_STATUS[scene.status])||STATUS[scene.status]||scene.status):'Le réseau va bien')),scene&&!['resolved','closed'].includes(scene.status)&&h('span',{className:'jy-timer'},since(scene.created,now))),
     room&&h(Auto,{auto:data?.auto,network,busy,run,now}),
+    !room&&h('p',{className:'jy-auto-need',role:'note'},'Ouvrez d’abord la salle du jury (carte 1, juste au-dessus). Le bouton « Lancer la démo automatique » apparaît ensuite ici.'),
     h('ol',{className:'jy-steps'+(data?.auto?.on?' is-auto':'')},steps.map(([k,label,detail],n)=>{const isNext=room&&next===k,done=n<doneUpTo&&!isNext;if(k==='cut'&&isNext&&scene?.status==='resolved')label=network?'Rejouer : nouvelle panne sur '+network:'Rejouer : couper la fibre';if(k==='repair'&&scene?.hold){label='Contrôle ciblé et vérification';detail='Le technicien rétablit les derniers foyers, les mesures confirment le retour.';}
      const message=k==='repair'&&REPAIR_DONE[scene?.cause]||STEP_DONE[k];
      // Réseau de démo : cinq pannes au choix, chacune jouée sur la copie du Wi-Fi.

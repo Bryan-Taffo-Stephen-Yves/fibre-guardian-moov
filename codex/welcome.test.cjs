@@ -18,9 +18,10 @@ test('Commande, dossier vérifié, rendez-vous, installation puis espace ouvert 
  r=W.act(s,awa,{action:'photos',idPhoto:PNG,homePhoto:PNG},now);
  assert.equal(r.order.step,'verification');assert.equal(r.order.deadline,now+24*3600000);
  assert.equal(JSON.stringify(r).includes('base64'),false,'le client ne reçoit jamais les photos en retour');
- const l=W.list(s,nadia,now);assert.equal(l.toCheck,1);assert.equal(l.items[0].client,'awa T.');assert.ok(l.items[0].photoUrls.id.startsWith('data:image'));
+ const l=W.list(s,nadia,now);assert.equal(l.toCheck,1);assert.equal(l.items[0].client,'awa T.');assert.equal(l.items[0].toCheckPhotos,true);assert.ok(!JSON.stringify(l).includes('data:image'),'la liste ne transporte plus les photos');assert.ok(W.photos(s,nadia,l.items[0].id).id.startsWith('data:image'));assert.throws(()=>W.photos(s,awa,l.items[0].id));
  W.operate(s,nadia,{id:r.order.id,action:'validate'},now); assert.equal(s.get('SELECT id_photo FROM fibre_welcome WHERE id=?',r.order.id).id_photo,null,'les photos sont effacées dès la décision du conseiller');
  r=W.state(s,awa,now);assert.equal(r.order.step,'rdv');assert.equal(r.order.slots.length,6);
+ assert.equal(W.pending(s,awa),true,'tant que la fibre n’est pas en service, l’accueil du client ne montre que son installation');assert.equal(W.pending(s,nadia),false);
  assert.throws(()=>W.act(s,awa,{action:'slot',at:now+1},now),/créneaux/);
  r=W.act(s,awa,{action:'slot',at:r.order.slots[0]},now);
  assert.equal(r.order.status,'planifie');assert.equal(r.order.tech.name,'Yao Konan','technicien de Cocody');
@@ -30,7 +31,7 @@ test('Commande, dossier vérifié, rendez-vous, installation puis espace ouvert 
  W.operate(s,nadia,{id:r.order.id,action:'done'},now);
  r=W.state(s,awa,now);assert.equal(r.order.step,'bienvenue');
  assert.equal(s.get('SELECT id_photo FROM fibre_welcome WHERE id=?',r.order.id).id_photo,null,'photos effacées après l’installation');
- const st=W.activate(s,awa);assert.equal(st.plan.mbps,200);assert.equal(st.notifications[0].title,'Bienvenue chez Moov');
+ const st=W.activate(s,awa);assert.equal(st.plan.mbps,200);assert.equal(st.notifications[0].title,'Bienvenue chez Moov'); assert.equal(W.pending(s,awa),false,'une fois l’espace ouvert, l’accueil complet revient');
  r=W.act(s,awa,{action:'rate',stars:5,comment:'Rapide et propre'},now);assert.equal(r.order.rating,5);
  assert.throws(()=>W.act(s,awa,{action:'rate',stars:4},now),{status:409},'une seule note');
 });

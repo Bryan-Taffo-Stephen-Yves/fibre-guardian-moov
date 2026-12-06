@@ -124,3 +124,17 @@
 .fw-banner-cta{font-size:14.5px;font-weight:700;color:var(--moov-primary)}
 .fw-live{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--moov-danger-600,var(--moov-primary))}
 .fw-live i{width:8px;height:8px;border-radius:50%;background:currentColor}
+
+/* Audit du 2026-12-06 : étape suivante nommée, et liste des étapes sur l'accueil du nouvel abonné. */
+.fw-steps-next{margin:6px 0 0;text-align:center;font-size:13px;color:var(--moov-neutral-600)}
+.fw-next{display:grid;gap:14px}
+.fw-next h2{margin:0;font-size:18px}
+.fw-next ol{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.fw-next li{display:flex;align-items:center;gap:12px;font-size:15px;color:var(--moov-neutral-600)}
+.fw-next li i{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:2px solid var(--moov-neutral-200);font-style:normal;font-weight:700;font-size:12px}
+.fw-next li.is-done i{background:var(--moov-primary);border-color:var(--moov-primary);color:var(--moov-on-primary)}
+.fw-next li.is-now{color:var(--moov-ink);font-weight:700}
+.fw-next li.is-now i{border-color:var(--moov-primary);color:var(--moov-primary)}
+.fw-next li em{margin-left:auto;font-style:normal;font-size:12px;font-weight:700;color:var(--moov-primary);background:var(--moov-primary-50);padding:3px 9px;border-radius:99px}
+.fw-who-acts{margin:0;font-size:13px;color:var(--moov-neutral-600)}
+.fw-who-acts.is-you{color:var(--moov-accent-800);font-weight:700}

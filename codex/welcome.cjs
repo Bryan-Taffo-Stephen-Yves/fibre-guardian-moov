@@ -47,6 +47,9 @@ function view(row,now=Date.now()){
   slots:row.status==='rdv'?slots(now):[],trip:trip(row,now)};
 }
 
+// Nouvel abonné dont la fibre n'est pas encore en service : son accueil ne montre que son installation (journey-store.snapshotFor).
+function pending(s,uid){let row;try{row=current(s,uid);}catch{return false;}if(!row||row.status==='annule')return false;const st=require('./journey-store.cjs').get(s,uid);return !st||st.welcomeId!==row.id;}
+
 // Côté client.
 // La zone suit les communes ouvertes depuis par un responsable (eligibilite.cjs) ; « other » : où la fibre n'arrive pas encore.
 const EL=()=>require('./eligibilite.cjs');
@@ -113,9 +116,11 @@ function tellTech(s,row,key,title,body){const t=JSON.parse(row.tech||'null');if(
 function list(s,uid,now=Date.now()){
  const role=O.requireOperator(s,uid);
  const rows=s.all("SELECT w.*,u.name FROM fibre_welcome w JOIN users u ON u.id=w.user_id WHERE w.status IN ('verification','a_corriger','rdv','planifie','en_route') OR (w.status='installe' AND w.updated>=?) ORDER BY CASE w.status WHEN 'verification' THEN 0 WHEN 'en_route' THEN 1 WHEN 'planifie' THEN 2 ELSE 3 END,w.updated DESC LIMIT 30",now-7*DAY);
- const items=rows.map(r=>({...view(r,now),slots:[],client:shortName(r.name),photoUrls:r.status==='verification'?{id:r.id_photo,home:r.home_photo}:null,comment:r.comment||''}));
+ const items=rows.map(r=>({...view(r,now),slots:[],client:shortName(r.name),toCheckPhotos:r.status==='verification'&&!!r.id_photo&&!!r.home_photo,comment:r.comment||''}));
  return {role,toCheck:items.filter(i=>i.status==='verification').length,items};
 }
+// Les deux photos d'un dossier à vérifier : envoyées seulement quand un conseiller ouvre ce dossier, pas à chaque actualisation de la liste (audit du 2026-12-06).
+function photos(s,uid,id){O.requireOperator(s,uid);const r=s.get("SELECT id_photo,home_photo FROM fibre_welcome WHERE id=? AND status='verification'",String(id||''));insist(r&&r.id_photo&&r.home_photo,'Photos indisponibles.',404);return {id:r.id_photo,home:r.home_photo};}
 
 function operate(s,uid,d,now=Date.now()){return s.transaction(()=>{
  O.requireOperator(s,uid);
@@ -169,4 +174,4 @@ function fieldAct(s,uid,d,now=Date.now()){return s.transaction(()=>{
  return missions(s,uid,now);
 });}
 
-module.exports={migrate,STEPS,ZONE,slots,techFor,view,state,act,activate,list,operate,missions,fieldAct};
+module.exports={migrate,pending,photos,STEPS,ZONE,slots,techFor,view,state,act,activate,list,operate,missions,fieldAct};

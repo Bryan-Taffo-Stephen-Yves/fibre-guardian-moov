@@ -54,16 +54,18 @@
  }
 
  function Panel({api}){
-  const [data,D]=S(null),[client,C]=S(''),[busy,B]=S(''),[error,X]=S('');
+  const [data,D]=S(null),[client,C]=S(''),[busy,B]=S(''),[error,X]=S(''),[done,OK]=S('');
   const alive=R(true);E(()=>()=>{alive.current=false;},[]);
   async function load(id=client){try{const r=await api('/regie/simulation'+(id?'?client='+encodeURIComponent(id):''));if(!alive.current)return;D(r);if(!id&&r.client)C(r.client);X('');}catch(e){if(alive.current)X(e.message);}}
   E(()=>{load(client);const t=setInterval(()=>load(client),2000);return()=>clearInterval(t);},[client]);
-  async function run(scene){if(busy||!client)return;B(scene);X('');try{const r=await api('/regie/simulation','POST',{scene,client});D(r);}catch(e){X(e.message);}finally{B('');}}
+  // Audit du 2026-12-06 : après « Lancer », on dit clairement que c'est parti, et on montre le suivi.
+  async function run(scene){if(busy||!client)return;B(scene);X('');OK('');try{const r=await api('/regie/simulation','POST',{scene,client});D(r);const who=r.clients?.find(c=>c.id===client)?.name||'Le client';OK(scene==='stop'?'Simulation arrêtée.':'C’est lancé. '+who+' reçoit le message de Guardian sur son téléphone.');document.getElementById('simulations')?.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){X(e.message);}finally{B('');}}
   const st=data?.status||{scene:null,blocked:[]};
   return h('section',{id:'simulations',className:'jy-card sim-panel'},
    h('p',{className:'jy-kicker'},'SIMULATIONS'),h('h2',null,'Faire vivre une situation à un client'),
    h('p',null,'Choisissez le client, puis lancez une situation. Son téléphone reçoit les messages de Guardian comme en vrai, et c’est lui qui répond.'),
    data?.clients?.length>0&&h('label',{className:'jy-field'},h('span',null,'Client'),h('select',{value:client,onChange:e=>C(e.currentTarget.value)},data.clients.map(c=>h('option',{key:c.id,value:c.id},c.name)))),
+   done&&h('p',{className:'sim-note is-done',role:'status'},h(Icon,{name:'check',size:20}),h('span',null,done)),
    st.scene&&h(Live,{st:{...st,client:data?.clients?.find(c=>c.id===client)?.name},busy:!!busy,stop:()=>run('stop')}),
    h('ul',{className:'sim-grid'},SCENES.map(([k,title,text,icon,tone])=>h('li',{key:k},
     h('button',{type:'button',className:'sim-card tone-'+tone+(st.scene===k?' is-on':''),disabled:!!busy||!client,'aria-pressed':st.scene===k,onClick:()=>run(k)},

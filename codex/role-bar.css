@@ -21,8 +21,10 @@ html.has-rolebar body{padding-bottom:var(--rb-pad)!important}
 @keyframes rb-pulse{50%{opacity:.55}}
 .rb-error{position:absolute;left:12px;right:12px;bottom:calc(100% + 8px);max-width:520px;margin:0 auto;padding:10px 14px;border-radius:14px;background:var(--moov-danger-700);color:var(--moov-white);font-size:13px;text-align:center;box-shadow:0 8px 24px color-mix(in srgb,var(--moov-black) 25%,transparent)}
 @media (min-width:900px){
- .rb-bar{left:50%;right:auto;bottom:14px;transform:translateX(-50%);width:min(700px,calc(100% - 32px));padding:6px;border:1px solid color-mix(in srgb,var(--moov-white) 10%,transparent);border-radius:22px;box-shadow:0 16px 40px color-mix(in srgb,var(--moov-black) 28%,transparent)}
- html.has-rolebar{--rb-h:84px;--rb-pad:84px}
+ /* Audit du 2026-12-06 : une bande pleine largeur en bas de page, plus une barre flottante posée sur les boutons. */
+ .rb-bar{left:0;right:0;bottom:0;padding:5px max(16px,calc(50% - 350px))}
+ html.has-rolebar{--rb-h:58px;--rb-pad:58px}
+ html.has-rolebar .n-copilot-launch{bottom:calc(16px + var(--rb-h))!important}
  .rb-pill,.rb-backdrop{display:none!important}
  .rb-role{flex-direction:row;gap:8px;min-height:46px}
  .rb-label{font-size:13px}
@@ -79,3 +81,6 @@ html.has-rolebar .tv-toast{bottom:calc(20px + var(--rb-h))!important}
 }
 @keyframes rb-up{from{transform:translateY(100%)}}
 @media (prefers-reduced-motion:reduce){.rb-bar,.n-copilot-launch,.journey .j-dock{transition:none!important}.rb-bar.is-open .rb-row{animation:none}}
+
+/* Audit du 2026-12-06 : la bande des rôles ne passe plus sur la carte de l'utilisateur en bas du menu. */
+@media (min-width:900px){html.has-rolebar .n-sidebar{height:calc(100dvh - 32px - var(--rb-h))}}

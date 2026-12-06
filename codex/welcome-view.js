@@ -10,7 +10,9 @@
   const clock = at => new Date(at).toLocaleString('fr-FR', {weekday: 'long', hour: '2-digit', minute: '2-digit'});
   const PLAN_KEY = 'fg-welcome-plan';
   const remembered = () => { try { return sessionStorage.getItem(PLAN_KEY) || ''; } catch (e) { return ''; } };
-  const forget = () => { try { sessionStorage.removeItem(PLAN_KEY); } catch (e) {} };
+  const forget = () => { try { sessionStorage.removeItem(PLAN_KEY); sessionStorage.removeItem('fg-welcome-commune'); } catch (e) {} };
+  // La commune déjà donnée sur la page publique (« Quel forfait ? ») n'est pas redemandée.
+  const picked = data => { try { const c = sessionStorage.getItem('fg-welcome-commune') || ''; return data.zone.includes(c) || (data.other || []).includes(c) ? c : ''; } catch (e) { return ''; } };
 
   // Photo réduite sur le téléphone (1000 px, JPEG) avant l'envoi.
   async function shrink(file) {
@@ -37,12 +39,14 @@
 
   function Steps({order}) {
     const at = order.steps.findIndex(s => s.id === order.step);
-    return h('ol', {className: 'fw-steps', 'aria-label': 'Étapes de votre installation'}, order.steps.map((s, i) =>
-      h('li', {key: s.id, className: i < at ? 'is-done' : i === at ? 'is-now' : '', 'aria-current': i === at ? 'step' : undefined}, h('i', {'aria-hidden': true}, i < at ? '✓' : i + 1), h('span', null, s.label))));
+    const next = order.steps[at + 1];
+    return h(React.Fragment, null, h('ol', {className: 'fw-steps', 'aria-label': 'Étapes de votre installation'}, order.steps.map((s, i) =>
+      h('li', {key: s.id, className: i < at ? 'is-done' : i === at ? 'is-now' : '', 'aria-current': i === at ? 'step' : undefined}, h('i', {'aria-hidden': true}, i < at ? '✓' : i + 1), h('span', null, s.label)))),
+      at >= 0 && h('p', {className: 'fw-steps-next'}, 'Étape ' + (at + 1) + ' sur ' + order.steps.length + (next ? ' · Ensuite : ' + next.label : '')));
   }
 
   function Order({data, busy, onSend, onAlert}) {
-    const a = data.alerte, pre = remembered(), [plan, P] = S(data.plans.some(p => p.id === pre) ? pre : 'demo-100'), [commune, C] = S(a && a.status === 'arrivee' ? a.commune : ''), [quartier, Q] = S(a && a.status === 'arrivee' ? a.quartier : ''), [call, K] = S(false);
+    const a = data.alerte, pre = remembered(), [plan, P] = S(data.plans.some(p => p.id === pre) ? pre : 'demo-100'), [commune, C] = S(a && a.status === 'arrivee' ? a.commune : picked(data)), [quartier, Q] = S(a && a.status === 'arrivee' ? a.quartier : ''), [call, K] = S(false);
     // La fibre n'arrive pas encore dans cette commune : « Prévenez-moi » (eligibilite.cjs) au lieu de la commande.
     const away = (data.other || []).includes(commune), ready = commune && quartier.trim().length >= 2;
     return h('form', {className: 'j-card fw-card', onSubmit: e => { e.preventDefault(); if (away) onAlert({commune, quartier, call}); else onSend({action: 'order', plan, commune, quartier}).then(ok => ok && forget()); }},
@@ -62,7 +66,7 @@
         h('button', {type: 'submit', className: 'j-button primary fw-go', disabled: busy || !ready}, 'Prévenez-moi quand elle arrive'))
       : h(React.Fragment, null,
         h('button', {type: 'submit', className: 'j-button primary fw-go', disabled: busy || !ready}, 'Commander ma fibre'),
-        h('p', {className: 'fw-small'}, 'Ensuite : deux photos, la vérification par un conseiller, puis votre rendez-vous.')));
+        h('p', {className: 'fw-small'}, 'Ensuite : deux photos, la vérification par un conseiller, puis votre rendez-vous. Vous choisissez le jour ; l’installation dure environ 2 heures.')));
   }
 
   // Le client attend la fibre dans sa commune.
@@ -172,11 +176,16 @@
   // Côté équipe Moov : vérifier les dossiers, suivre les rendez-vous et les installations du jour.
   const STATUS = {verification: 'À vérifier', a_corriger: 'Photo redemandée', rdv: 'Rendez-vous à choisir', planifie: 'Rendez-vous fixé', en_route: 'Technicien en route', installe: 'Installée'};
   const ASKS = ['La pièce d’identité est floue : reprenez-la à la lumière, bien à plat.', 'La pièce d’identité est coupée : on doit voir les quatre coins.', 'On ne voit pas l’entrée du logement : reprenez la façade avec la porte.'];
-  function Item({it, busy, onAct}) {
-    const [ask, A] = S(false), [note, N] = S(ASKS[0]);
+  // Qui doit agir maintenant : le conseiller (true) ou quelqu'un d'autre.
+  const WHO = {verification: [true, 'À vous : regardez les deux photos, puis validez ou demandez une autre photo.'], a_corriger: [false, 'En attente du client : il doit reprendre une photo.'], rdv: [false, 'En attente du client : il choisit son rendez-vous dans son appli.'], planifie: [false, 'Le technicien confirme son départ depuis son appli. Vous pouvez aussi le faire ici.'], en_route: [false, 'Le technicien est en route. Il confirme la fin depuis son appli.'], installe: [false, 'Terminé : la fibre est posée.']};
+  const photoCache = {};
+  function Item({it, busy, onAct, api}) {
+    const [ask, A] = S(false), [note, N] = S(ASKS[0]), [ph, PH] = S(photoCache[it.id] || null);
+    E(() => { if (!it.toCheckPhotos) { delete photoCache[it.id]; PH(null); return; } if (photoCache[it.id]) return; let alive = true; api('/noc/welcome/photos?id=' + encodeURIComponent(it.id)).then(r => { photoCache[it.id] = r; if (alive) PH(r); }).catch(() => {}); return () => { alive = false; }; }, [it.id, it.toCheckPhotos]);
     return h('li', {className: 'fw-item'},
       h('div', {className: 'fw-item-head'}, h('div', null, h('b', null, it.client + ' · ' + it.plan.mbps + ' Mb/s'), h('small', null, it.commune + ', ' + it.quartier)), h('span', {className: 'fw-chip is-' + it.status}, STATUS[it.status] || it.status)),
-      it.photoUrls && h('div', {className: 'fw-thumbs'}, h('figure', null, h('img', {src: it.photoUrls.id, alt: 'Pièce d’identité de ' + it.client}), h('figcaption', null, 'Pièce d’identité')), h('figure', null, h('img', {src: it.photoUrls.home, alt: 'Façade du logement de ' + it.client}), h('figcaption', null, 'Façade'))),
+      ph && h('div', {className: 'fw-thumbs'}, h('figure', null, h('img', {src: ph.id, alt: 'Pièce d’identité de ' + it.client}), h('figcaption', null, 'Pièce d’identité')), h('figure', null, h('img', {src: ph.home, alt: 'Façade du logement de ' + it.client}), h('figcaption', null, 'Façade'))),
+      h('p', {className: 'fw-who-acts' + (WHO[it.status] && WHO[it.status][0] ? ' is-you' : '')}, WHO[it.status] ? WHO[it.status][1] : ''),
       it.status === 'verification' && (ask ? h('div', {className: 'fw-ask'}, h('label', {className: 'fw-field'}, h('span', null, 'Ce que le client doit refaire'), h('select', {value: note, onChange: e => N(e.target.value)}, ASKS.map(a => h('option', {key: a, value: a}, a)))),
           h('div', {className: 'fw-row'}, h('button', {type: 'button', className: 'fw-btn is-main', disabled: busy, onClick: () => onAct(it, 'ask', note)}, 'Envoyer la demande'), h('button', {type: 'button', className: 'fw-btn', onClick: () => A(false)}, 'Annuler'))) :
         h('div', {className: 'fw-row'}, h('button', {type: 'button', className: 'fw-btn is-main', disabled: busy, onClick: () => onAct(it, 'validate')}, 'Valider le dossier'), h('button', {type: 'button', className: 'fw-btn', disabled: busy, onClick: () => A(true)}, 'Demander une autre photo'))),
@@ -192,10 +201,10 @@
     if (!d || (onlyIfAny && !d.items.length)) return null;
     async function act(it, action, note) { B(true); X(''); try { const r = await api('/noc/welcome', 'POST', {id: it.id, action, note}); if (alive.current) D(r); } catch (e) { if (alive.current) X(e.message || 'Action impossible.'); } finally { if (alive.current) B(false); } }
     return h('section', {className: 'gs-block fw-block', 'aria-labelledby': 'fw-title'},
-      h('div', {className: 'gs-block-head'}, h('h3', {id: 'fw-title'}, 'Nouveaux abonnés'), h('span', {className: 'gs-count'}, d.toCheck)),
-      h('p', {className: 'gs-note'}, 'Dossiers à vérifier sous 24 h, puis rendez-vous et installation. Un conseiller valide, jamais Guardian seul.'),
+      h('div', {className: 'gs-block-head'}, h('h3', {id: 'fw-title'}, 'Nouveaux abonnés'), h('span', {className: 'gs-count'}, d.items.length)),
+      h('p', {className: 'gs-note'}, (d.toCheck ? d.toCheck + ' dossier' + (d.toCheck > 1 ? 's' : '') + ' à vérifier par vous. ' : 'Aucun dossier à vérifier pour l’instant. ') + 'Ensuite : rendez-vous, puis installation.'),
       error && h('p', {className: 'gs-error', role: 'alert'}, error),
-      d.items.length ? h('ul', {className: 'fw-items'}, d.items.map(it => h(Item, {key: it.id, it, busy, onAct: act})))
+      d.items.length ? h('ul', {className: 'fw-items'}, d.items.map(it => h(Item, {key: it.id, it, busy, onAct: act, api})))
         : h('p', {className: 'gs-empty'}, 'Aucune nouvelle installation en cours.'));
   }
 

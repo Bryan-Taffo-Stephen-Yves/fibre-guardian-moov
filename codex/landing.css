@@ -241,3 +241,9 @@ body:has(.lp){padding:0;background:var(--moov-surface)}
 .lp-offer .pv-find-head h2{font-size:clamp(24px,4vw,34px)}
 .lp-invite{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;margin:0 0 14px;padding:14px 16px;border-radius:20px;background:var(--moov-success-50);color:var(--moov-ink);font-size:15px;line-height:1.45}
 .lp-invite p{margin:0}
+
+/* Audit du 2026-12-06 : « Je veux la fibre » visible dès la page publique et l'écran de connexion. */
+.lp-btn.accent{background:var(--moov-accent);color:var(--moov-on-accent)}
+.ln-want{padding:12px 14px;border-radius:14px;background:var(--moov-accent-100);color:var(--moov-accent-800)}
+.ln-want b{display:block}
+.ln-want-go{justify-self:stretch}

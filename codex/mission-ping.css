@@ -1,5 +1,5 @@
 /* Bandeau « en direct » d'une mission (mission-ping.js) : une notification de téléphone, en haut de l'écran. */
-.mp-stack{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:2000;display:grid;gap:8px;width:min(420px,calc(100vw - 20px));pointer-events:none}
+.mp-stack{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 60px);left:50%;transform:translateX(-50%);z-index:2000;display:grid;gap:8px;width:min(420px,calc(100vw - 20px));pointer-events:none}
 .mp-card{position:relative;display:flex;align-items:stretch;border-radius:20px;background:color-mix(in srgb,var(--moov-white) 88%,transparent);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 18px 40px -18px color-mix(in srgb,var(--moov-primary-900) 55%,transparent),0 0 0 1px color-mix(in srgb,var(--moov-primary-900) 8%,transparent);pointer-events:auto;animation:mp-in .42s cubic-bezier(.2,.9,.3,1.2) both}
 .mp-main{display:flex;align-items:flex-start;gap:12px;flex:1;min-width:0;padding:12px 8px 12px 12px;border:0;background:none;color:var(--moov-ink);text-align:left;font:inherit;cursor:pointer;border-radius:20px}
 .mp-main:focus-visible,.mp-close:focus-visible{outline:2px solid var(--moov-focus);outline-offset:2px}

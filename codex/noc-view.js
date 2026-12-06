@@ -60,7 +60,8 @@ function ClientIncident({api,incident:i,onSaved}){
   h('h3',null,i.title),
   h('div',{className:'n-client-next'},h('h4',null,nextStep[0]),h('p',null,nextStep[1])),
   window.FGAppel&&!closed&&h(window.FGAppel.Restore,{restore:i.restore}),
-  window.FGRendezvous&&h(window.FGRendezvous.Card,{api,incident:i,onSaved}),
+  // Un problème de rue signalé par un client ne demande pas de créneau à domicile.
+  i.source!=='customer_report'&&window.FGRendezvous&&h(window.FGRendezvous.Card,{api,incident:i,onSaved}),
   window.FGReclamation&&h(window.FGReclamation.Card,{api,incident:i,onSaved}),
   live&&h(window.FGLiveTrip.Card,{incident:i,api,hero:true}),
   !closed&&!live&&h(TrackingSteps,{incident:i}),

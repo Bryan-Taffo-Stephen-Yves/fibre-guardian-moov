@@ -73,7 +73,8 @@
       it.status==='en_route'&&h('p',{className:'tv-inst-when'},h(Icon,{name:'pin',size:16}),arrived?'Vous êtes chez '+it.client+' : posez la box, testez le débit, puis confirmez.':'Arrivée dans '+left+' s · le client suit votre trajet.'),
       it.status==='installe'&&h('p',{className:'tv-inst-when'},it.rating?'Note du client : '+'★'.repeat(it.rating)+(it.comment?' · « '+it.comment+' »':''):'Le client peut maintenant noter l’installation.'),
       it.status==='planifie'&&h('button',{type:'button',className:'tv-btn primary',disabled:busy,onClick:()=>install(it,'depart')},h(Icon,{name:'truck',size:20}),'Je pars chez '+it.client),
-      it.status==='en_route'&&h('button',{type:'button',className:'tv-btn primary',disabled:busy||!arrived,onClick:()=>install(it,'done')},h(Icon,{name:'check',size:20}),'Fibre installée'));})));
+      it.status==='en_route'&&h('button',{type:'button',className:'tv-btn primary',disabled:busy||!arrived,onClick:()=>install(it,'done')},h(Icon,{name:'check',size:20}),'Fibre installée'),
+      it.status==='en_route'&&!arrived&&h('small',{className:'tv-hint'},'Ce bouton s’active à votre arrivée chez le client.'));})));
   }
   // Ce que l'agent IA Guardian conseille, d'après l'analyse validée par un responsable Moov.
   function guardian(m){

@@ -245,3 +245,11 @@
 .oc-command .rb-ev--parti{background:var(--moov-neutral-100);color:var(--moov-neutral-700)}
 @media(max-width:650px){.oc-command .rb-stats{gap:6px}.oc-command .rb-stats>div{padding:8px}.oc-command .rb-stats span{font-size:11px}.oc-command .rb-stats strong{font-size:17px}.oc-command .rb-head strong{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.oc-command .rb-live,.oc-command .rb-box--down .rb-dot{animation:none}}
+
+/* Audit du 2026-12-06 : un bouton grisé dit toujours pourquoi. */
+.oc-net-hint{display:block;margin-top:8px;font-size:13px;color:var(--moov-accent-800)}
+/* Audit du 2026-12-06 : l'accueil du Centre prend moins de place, la file des dossiers arrive plus vite. */
+.oc-command .oc-welcome{margin-block:8px 10px}
+.oc-command .oc-greeting{font-size:clamp(20px,2.2vw,26px);line-height:1.2}
+.oc-command .oc-welcome .oc-eyebrow,.oc-command .oc-welcome .oc-greeting+p{display:none}
+@media(max-width:760px){.oc-command .oc-greeting{display:none}.oc-command .oc-welcome{margin-block:0 6px}}
