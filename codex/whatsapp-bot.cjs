@@ -18,7 +18,7 @@
 // de Guardian ne reçoit jamais de message du robot, et les 3 discussions gratuites du mois de Green API restent aux numéros
 // de la démonstration (une réponse à un inconnu en prenait une).
 const C = require('./whatsapp-compte.cjs');
-const V = require('./voix-guardian.cjs');
+const V = require('./voix-guardian.cjs'), L = require('./langues.cjs');
 const crypto = require('node:crypto'), W = require('./whatsapp.cjs'), journey = require('./journey-store.cjs'), VT = require('./vrai-test.cjs'), N = require('./noc-store.cjs'), O = require('./operator-store.cjs');
 
 const FRESH = 10 * 60000; // Green API renvoie un message tant que le site dort : au-delà de 10 minutes, on ne répond plus.
@@ -388,7 +388,9 @@ async function handle(s, cfg, payload, {chat, photo = null, origin = '', fetchIm
   const picked = !heard && choice(s, m), text = picked ? CHOICES[picked][1] : m.text;
   const echo = heard ? 'Vous avez dit : « ' + heard + ' »\n\n' : '';
   // « Bonjour » seul, ou « Autre question » : Guardian salue et propose les choix, sans tout déballer d'un coup.
-  if (picked === 'menu' || (!picked && journey.intent(text) === 'salut' && text.length <= 40)) {
+  // Salut écrit en dioula, baoulé, agni ou nouchi : il passe par Guardian, qui répond dans la langue du client (traduction).
+  const local = !picked && (L.detect(text).lang !== 'fr' || !L.frenchish(text));
+  if (picked === 'menu' || (!picked && !local && journey.intent(text) === 'salut' && text.length <= 40)) {
     const hello = greeting(user.name, picked ? '' : text), voiced = heard ? await speakBack(cfg, m.phone, hello, {}, fetchImpl) : {};
     return Object.assign(await answer(s, cfg, m, echo + hello, MENUS.accueil, fetchImpl), voiced);
   }

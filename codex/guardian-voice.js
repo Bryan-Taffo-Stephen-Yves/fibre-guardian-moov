@@ -44,7 +44,7 @@
  }
  // Sous une réponse : l'écouter, et voir la phrase dioula quand il y en a une.
  // La même réponse écrite dans la langue de l'abonné (baoulé, agni, dioula, nouchi). La voix, elle, reste en français.
- const LOCAL={dioula:['dioula','dyu'],baoule:['baoulé','bci'],agni:['agni','any'],nouchi:['nouchi','fr-CI']};
+ const LOCAL={dioula:['dioula','dyu'],baoule:['baoulé','bci'],agni:['agni','any'],nouchi:['nouchi','fr-CI'],en:['anglais','en']};
  // Juste sous la réponse française, avant ses boutons.
  function Local({message}){
   const loc=message.local&&LOCAL[message.local.lang]?message.local:message.voice?.text?{lang:'dioula',text:message.voice.text}:null;
@@ -58,7 +58,7 @@
  // Sous un message de l'abonné écrit en nouchi ou en dioula : ce que Guardian a compris.
  function Meaning({message}){
   if(!message.lang||!message.meaning)return null;
-  return h('small',{className:'gv-meaning'},({nouchi:'Nouchi',dioula:'Dioula',baoule:'Baoulé',agni:'Agni'})[message.lang]||'Compris','. Guardian a compris : « '+message.meaning+' »');
+  return h('small',{className:'gv-meaning'},({nouchi:'Nouchi',dioula:'Dioula',baoule:'Baoulé',agni:'Agni',en:'Anglais'})[message.lang]||'Compris','. Guardian a compris : « '+message.meaning+' »');
  }
 
  // Photo de la box : image réduite (1024 px) envoyée au serveur, et lecture locale de secours.

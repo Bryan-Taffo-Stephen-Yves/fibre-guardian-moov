@@ -82,15 +82,15 @@ const text=msg=>(msg?.content||[]).filter(b=>b.type==='text').map(b=>b.text).joi
 function json(msg){try{return JSON.parse(text(msg));}catch{return null;}}
 
 // Comprendre le nouchi, le dioula ou un français très familier : le sens en français simple sert au moteur à règles.
-const UNDERSTAND='Tu aides Guardian, l’assistant fibre de Moov Africa Côte d’Ivoire, à comprendre les messages des abonnés. Ils écrivent en français, en nouchi (argot ivoirien), en dioula, en baoulé ou en agni, parfois mélangés.\n'+
+const UNDERSTAND='Tu aides Guardian, l’assistant fibre de Moov Africa Côte d’Ivoire, à comprendre les messages des abonnés. Ils écrivent en français, en nouchi (argot ivoirien), en dioula, en baoulé, en agni ou en anglais, parfois mélangés.\n'+
  'Donne la langue principale du message et son sens en français standard simple, en une ou deux phrases courtes, à la première personne comme si l’abonné parlait. Garde les chiffres tels quels, n’ajoute rien qui ne soit pas dans le message. Si le message est déjà en français standard, recopie-le.';
-const UNDERSTAND_SCHEMA={type:'object',properties:{lang:{type:'string',enum:['fr','nouchi','dioula','baoule','agni','autre']},french:{type:'string'}},required:['lang','french'],additionalProperties:false};
+const UNDERSTAND_SCHEMA={type:'object',properties:{lang:{type:'string',enum:['fr','nouchi','dioula','baoule','agni','en','autre']},french:{type:'string'}},required:['lang','french'],additionalProperties:false};
 async function understand(message,{store,uid,log=()=>{},timeoutMs=4500}={}){
  if(!available()||!message)return null;
  if(!budget(store,uid))return null;
  const msg=await send({max_tokens:600,output_config:{effort:'low',format:{type:'json_schema',schema:UNDERSTAND_SCHEMA}},system:UNDERSTAND,messages:[{role:'user',content:'Message de l’abonné : « '+String(message).slice(0,1200)+' »'}]},{timeoutMs,log,what:'la compréhension du message'});
  const r=json(msg);
- if(!r||!['fr','nouchi','dioula','baoule','agni','autre'].includes(r.lang)||typeof r.french!=='string')return null;
+ if(!r||!['fr','nouchi','dioula','baoule','agni','en','autre'].includes(r.lang)||typeof r.french!=='string')return null;
  const french=r.french.trim();
  if(french.length<2||french.length>300||/[*#`|]/.test(french)||FORBIDDEN.test(french))return null;
  return {lang:r.lang,french};
@@ -136,7 +136,7 @@ async function supervise({question,draft,etat},{store,uid,log=()=>{},timeoutMs=T
 }
 
 // Langues locales : Guardian répond aussi par écrit dans la langue de l'abonné (la voix reste en français).
-const LOCAL={nouchi:'nouchi (le français populaire d’Abidjan, poli et sans grossièreté)',dioula:'dioula de Côte d’Ivoire',baoule:'baoulé',agni:'agni'};
+const LOCAL={nouchi:'nouchi (le français populaire d’Abidjan, poli et sans grossièreté)',dioula:'dioula de Côte d’Ivoire',baoule:'baoulé',agni:'agni',en:'anglais'};
 const LOCAL_SCHEMA={type:'object',properties:{reponse:{type:'string'},traduction:{type:'string'}},required:['reponse','traduction'],additionalProperties:false};
 // La traduction suit les mêmes garde-fous que la réponse : aucun chiffre nouveau, pas de mise en forme, pas de mot interdit.
 function guardLocal(text,french){
