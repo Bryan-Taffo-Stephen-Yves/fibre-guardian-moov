@@ -119,6 +119,8 @@ function fromJourney(s, uid, st, now = Date.now()) {
 // Qui reçoit les messages de la panne : clients du quartier touché, technicien de la mission, équipe Moov.
 function audience(s, role, incident, reached) {
   if (role === 'client') {
+    // reached = null : démonstration « même ville », chaque client qui a activé les alertes, quel que soit son quartier.
+    if (reached === null) return s.all('SELECT DISTINCT user_id AS id FROM push_subs').map(r => r.id).filter(id => O.role(s, id) === 'subscriber' && !isField(s, id));
     const marks = reached.map(() => '?').join(',');
     return s.all('SELECT DISTINCT m.user_id AS id FROM noc_members m JOIN push_subs p ON p.user_id=m.user_id WHERE m.segment_id IN (' + marks + ')', ...reached)
       .map(r => r.id).filter(id => O.role(s, id) === 'subscriber' && !isField(s, id));
@@ -138,7 +140,9 @@ async function tick(s, now = Date.now()) {
   for (const i of incidents) {
     const seg = segments.find(g => g.id === i.segment_id); if (!seg) continue;
     const G = require('./abidjan-map.js'), wide = F.reach(i, seg, segments).wide;
-    const reached = wide ? segments.filter(g => G.SEGMENTS[g.id]?.commune === G.SEGMENTS[seg.id]?.commune).map(g => g.id) : [seg.id];
+    // Démonstration « même ville » (Simulateur) : tous les clients reçoivent l'alerte de chaque panne de quartier.
+    const city = !!N.settings?.(s)?.whole_city && i.source === 'telemetry';
+    const reached = city ? null : wide ? segments.filter(g => G.SEGMENTS[g.id]?.commune === G.SEGMENTS[seg.id]?.commune).map(g => g.id) : [seg.id];
     for (const m of F.messages(i, seg, technicians, now)) {
       if (m.channel !== 'whatsapp' && m.channel !== 'app') continue;
       if (now - m.at > RECENT || m.at > now) continue;
