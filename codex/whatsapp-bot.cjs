@@ -204,7 +204,7 @@ async function sendVoice(cfg, phone, sound, fetchImpl = fetch) {
   const r = await fetchImpl(mediaUrl(cfg) + '/waInstance' + cfg.id + '/sendFileByUpload/' + encodeURIComponent(cfg.token), {method: 'POST', body: form, signal: AbortSignal.timeout(15000)});
   if (!r.ok) throw Object.assign(new Error(r.status === 466 ? W.QUOTA : 'Green API a refusé la note vocale (' + r.status + ').'), {code: r.status});
 }
-// Le client a parlé : Guardian répond aussi en vocal, après sa réponse écrite. Si la voix échoue, l'écrit suffit.
+// Le client a parlé : Guardian répond aussi en vocal, juste avant sa réponse écrite. Si la voix échoue, l'écrit suffit.
 async function speakBack(cfg, phone, text, out, fetchImpl) {
   try {
     const sound = await V.parler(text, {fetchImpl});
@@ -389,8 +389,8 @@ async function handle(s, cfg, payload, {chat, photo = null, origin = '', fetchIm
   const echo = heard ? 'Vous avez dit : « ' + heard + ' »\n\n' : '';
   // « Bonjour » seul, ou « Autre question » : Guardian salue et propose les choix, sans tout déballer d'un coup.
   if (picked === 'menu' || (!picked && journey.intent(text) === 'salut' && text.length <= 40)) {
-    const hello = greeting(user.name, picked ? '' : text), out = await answer(s, cfg, m, echo + hello, MENUS.accueil, fetchImpl);
-    return heard ? speakBack(cfg, m.phone, hello, out, fetchImpl) : out;
+    const hello = greeting(user.name, picked ? '' : text), voiced = heard ? await speakBack(cfg, m.phone, hello, {}, fetchImpl) : {};
+    return Object.assign(await answer(s, cfg, m, echo + hello, MENUS.accueil, fetchImpl), voiced);
   }
   if (picked === 'photo') return answer(s, cfg, m, PHOTO_ASK, MENUS.photo, fetchImpl);
   if (picked === 'test' || (!picked && wantsTest(text))) return answer(s, cfg, m, echo + testLink(s, cfg, m, user, origin), MENUS.test, fetchImpl);
@@ -403,8 +403,10 @@ async function handle(s, cfg, payload, {chat, photo = null, origin = '', fetchIm
   const track = said?.action === 'tracking' && journey.intent(text) !== 'merci' ? trackLine(s, user, cfg.origin) : '';
   // Message écrit en baoulé, agni, dioula ou nouchi : Guardian répond d'abord dans cette langue, puis en français.
   const reply = said?.local?.text ? said.local.text + '\n\nEn français : ' + forWhatsApp(said, cfg.origin) : forWhatsApp(said, cfg.origin);
+  // Note vocale : la réponse vocale part d'abord, puis l'écrit avec ses boutons (une note vocale ne peut pas porter de boutons).
+  const voiced = heard ? await speakBack(cfg, m.phone, forWhatsApp(said, ''), {}, fetchImpl) : {};
   const out = await answer(s, cfg, m, echo + human + reply + track, journey.intent(text) === 'merci' ? null : menuFor(said, text), fetchImpl);
-  return heard ? speakBack(cfg, m.phone, forWhatsApp(said, ''), out, fetchImpl) : out;
+  return Object.assign(out, voiced);
 }
 
 // Journal du serveur (Render, onglet « Logs ») : ce que Guardian a fait d'un message reçu, pour comprendre un silence.
