@@ -278,3 +278,30 @@ body:has(.jy){padding:0;margin:0;background:var(--moov-page)}
 .jy-watch{display:grid;gap:10px}.jy-watch p{margin:0;line-height:1.5}.jy-watch .jy-secondary{justify-self:start}
 .jy-watch-sent{padding:10px 13px;border-radius:12px;background:var(--moov-warning-100);font-size:14px}
 .jy-heavy-pick .jy-choice-btn{background:var(--moov-neutral-50);border:1px solid var(--moov-neutral-150);font-size:14px}.jy-heavy-pick .jy-choice-btn:last-child:nth-child(odd){grid-column:auto}
+
+/* Alertes sur le téléphone du juré (push-view.js) : la preuve que Guardian prévient, même écran verrouillé. */
+.jy-push{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:start;padding:14px;border-radius:16px;background:var(--moov-surface);border:1px solid var(--moov-line)}
+.jy-push>div{display:grid;gap:4px;min-width:0}
+.jy-push b{font-size:15px;color:var(--moov-ink)}
+.jy-push small{font-size:13px;line-height:1.45;color:var(--moov-text-muted)}
+.jy-push>button{grid-column:1/-1}
+.jy-push-ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--moov-primary-50);color:var(--moov-primary);font-weight:800;font-size:18px}
+.jy-push--on{background:var(--moov-success-100);border-color:var(--moov-success-300)}
+.jy-push--on .jy-push-ico{background:var(--moov-success-700);color:var(--moov-white)}
+.jy-push--on small{color:var(--moov-success-700)}
+.jy-push--off{border-color:var(--moov-primary-100);box-shadow:0 8px 20px color-mix(in srgb,var(--moov-primary) 10%,transparent)}
+
+/* Démo automatique de la régie : la scène s'enchaîne seule. */
+.jy-auto{display:grid;gap:10px;padding:14px;border-radius:16px;background:var(--moov-primary-50);border:1px solid var(--moov-primary-100)}
+.jy-auto-head{display:flex;gap:12px;align-items:flex-start}
+.jy-auto-head>div{display:grid;gap:2px;min-width:0}
+.jy-auto-head strong{font-size:15px;color:var(--moov-ink)}
+.jy-auto-head small{font-size:13px;line-height:1.45;color:var(--moov-text-muted)}
+.jy-auto-dot{flex:0 0 12px;width:12px;height:12px;margin-top:4px;border-radius:50%;background:var(--moov-neutral-600)}
+.jy-auto.is-on{background:var(--moov-success-100);border-color:var(--moov-success-300)}
+.jy-auto.is-on .jy-auto-dot{background:var(--moov-success-700);animation:jy-auto-pulse 1.6s ease-in-out infinite}
+.jy-auto.is-on .jy-auto-head small{color:var(--moov-success-700);font-weight:600}
+.jy-auto-loop{background:var(--moov-surface)}
+.jy-steps.is-auto .jy-step:disabled{opacity:.75}
+@keyframes jy-auto-pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--moov-success-700) 45%,transparent)}50%{box-shadow:0 0 0 7px transparent}}
+@media (prefers-reduced-motion:reduce){.jy-auto.is-on .jy-auto-dot{animation:none}}

@@ -52,7 +52,7 @@ function createGuardianServer(options={}){
  // Coupure : un PC surveillé qui se tait depuis une minute (toutes les 15 secondes, rien à faire sans PC surveillé).
  // Rappel de fin de mois (rappel-facture.cjs) : 3 jours avant l'échéance, application + WhatsApp déjà relié, une fois par mois.
  const RF=require('./rappel-facture.cjs');RF.migrate(store);const rfTimer=setInterval(()=>{RF.tick(store,()=>whatsapp.cfg).catch(e=>options.onError?.(e));},10*60000);rfTimer.unref();
- const simTimer=setInterval(()=>{try{SIM.sweep(store);}catch(e){options.onError?.(e);}},3000);simTimer.unref(); // suites des simulations, même application fermée
+ const simTimer=setInterval(()=>{try{SIM.sweep(store);}catch(e){options.onError?.(e);}try{jury.autoTick(store);}catch(e){options.onError?.(e);}},3000);simTimer.unref(); // suites des simulations, même application fermée
  const vwTimer=setInterval(()=>{if(VW.BEATS.size)VW.check(store,()=>whatsapp.cfg).catch(e=>options.onError?.(e));},15000);vwTimer.unref();
  // Fibre Welcome (thème 1) : commande, dossier, rendez-vous et installation d'un nouvel abonné (welcome.cjs).
  const WEL=require('./welcome.cjs');WEL.migrate(store);
@@ -450,6 +450,8 @@ function createGuardianServer(options={}){
    }
    // Application Android (PWABuilder / Trusted Web Activity) : déclaration du lien entre l'application et ce site.
    if(route==='/.well-known/assetlinks.json'&&['GET','HEAD'].includes(method)){insist(android,'Introuvable',404);return json(res,[{relation:['delegate_permission/common.handle_all_urls'],target:{namespace:'android_app',package_name:android.package,sha256_cert_fingerprints:android.fingerprints}}]);}
+   // Salle du jury : l'application ajoutée à l'écran d'accueil (seul moyen d'avoir les alertes sur iPhone) s'ouvre sur la salle.
+   if(route==='/codex/manifest.webmanifest'&&method==='GET'&&/^[A-Z2-9]{6}$/.test(url.searchParams.get('jury')||'')){const m=JSON.parse(fs.readFileSync(path.join(__dirname,'manifest.webmanifest'),'utf8'));m.start_url='/codex/?jury='+url.searchParams.get('jury')+'&source=app';res.writeHead(200,{'Content-Type':TYPES['.webmanifest'],'Cache-Control':'no-cache'});res.end(JSON.stringify(m));return;}
    if(!['GET','HEAD'].includes(method)){res.writeHead(405);res.end();return;}
    let pathname=decodeURIComponent(url.pathname);if(pathname==='/'){res.writeHead(302,{Location:'/codex/'});res.end();return;}if(pathname.endsWith('/'))pathname+='index.html';
    const target=path.resolve(ROOT,'.'+pathname),ext=path.extname(target);insist(target.startsWith(ROOT+path.sep)&&TYPES[ext]&&/^\/(codex\/|src\/|vendor\/|config\.js$|icon\.svg$|index\.html$)/.test(pathname)&&!pathname.split('/').some(p=>p.startsWith('.')),'Introuvable',404);
