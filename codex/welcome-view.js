@@ -186,10 +186,10 @@
       it.status === 'installe' && it.rating && h('small', null, 'Note du client : ' + '★'.repeat(it.rating) + (it.comment ? ' · « ' + it.comment + ' »' : '')));
   }
 
-  function Block({api}) {
+  function Block({api, onlyIfAny}) {
     const [d, D] = S(null), [busy, B] = S(false), [error, X] = S(''), alive = R(true);
     E(() => { alive.current = true; const load = () => { if (!document.hidden) api('/noc/welcome').then(x => alive.current && D(x)).catch(() => {}); }; load(); const t = setInterval(load, 6000); return () => { alive.current = false; clearInterval(t); }; }, []);
-    if (!d) return null;
+    if (!d || (onlyIfAny && !d.items.length)) return null;
     async function act(it, action, note) { B(true); X(''); try { const r = await api('/noc/welcome', 'POST', {id: it.id, action, note}); if (alive.current) D(r); } catch (e) { if (alive.current) X(e.message || 'Action impossible.'); } finally { if (alive.current) B(false); } }
     return h('section', {className: 'gs-block fw-block', 'aria-labelledby': 'fw-title'},
       h('div', {className: 'gs-block-head'}, h('h3', {id: 'fw-title'}, 'Nouveaux abonnés'), h('span', {className: 'gs-count'}, d.toCheck)),
