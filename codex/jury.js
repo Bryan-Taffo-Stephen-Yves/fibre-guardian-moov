@@ -133,9 +133,32 @@
     return h('li',{key:k,className:'jy-stage '+(state==='skip'?'next is-skip':state),'aria-current':state==='now'?'step':undefined},h('span',{className:'jy-stage-dot','aria-hidden':true},state==='done'?'✓':''),h('span',{className:'jy-stage-label'},label,h('span',{className:'j-sr'},state==='done'?' (fait)':state==='now'?' (en cours)':state==='skip'?' (pas nécessaire)':' (à venir)')),h('small',null,state==='skip'?'Pas nécessaire':state!=='next'?hm(when(k)):''));}));
  }
 
+ // Alertes sur ce téléphone : la preuve que Guardian prévient vraiment, même écran verrouillé.
+ // iPhone : Safari ne le permet qu'à l'application ajoutée à l'écran d'accueil ; sinon la page ouverte sonne à chaque étape.
+ function PushCard({state,busy,onEnable,ready,onSound}){
+  if(!state)return null;
+  const text={on:'Activées : ce téléphone sonne à chaque étape, même écran verrouillé.',
+   off:'Recevez chaque étape comme une vraie notification, même écran verrouillé.',
+   install:'Sur iPhone : touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez Fibre Guardian depuis l’icône et inscrivez-vous : les alertes arriveront même écran verrouillé.',
+   denied:'Les notifications sont bloquées sur ce téléphone. Gardez cette page ouverte : elle sonne à chaque étape.',
+   absent:'Gardez cette page ouverte : elle sonne à chaque étape.'}[state]||'';
+  return h('section',{className:'jy-push jy-push--'+state,'aria-live':'polite'},
+   h('span',{className:'jy-push-ico','aria-hidden':true},state==='on'?'✓':h('svg',{viewBox:'0 0 24 24',width:20,height:20,fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round'},h('path',{d:'M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4'}))),
+   h('div',null,h('b',null,'Alertes sur ce téléphone'),h('small',null,text),
+    state==='install'&&h('small',null,'Sinon, gardez cette page ouverte : elle sonne à chaque étape.')),
+   state==='off'?h('button',{type:'button',className:'jy-primary',disabled:busy,onClick:onEnable},busy?'Un instant…':'Activer les alertes'):
+    !ready&&h('button',{type:'button',className:'jy-secondary',onClick:onSound},'Activer le son'));
+ }
+
  function Juror({code}){
   const {api}=useApi();
   const [phase,P]=S('loading'),[me,M]=S(null),[error,X]=S(''),[busy,BZ]=S(false),[consent,C]=S(false),[first,F]=S(''),[phone,PH]=S(''),[places,PL]=S(0),[ready,RD]=S(signal.ready),[about,AB]=S(false),[toast,T]=S(''),[alerting,AL]=S(null);
+  // Alertes du téléphone (push-view.js) : 'on', 'off', 'install' (iPhone : d'abord l'écran d'accueil), 'denied' ou 'absent'.
+  const [push,PU]=S(null),[pushBusy,PB]=S(false);
+  const P$=window.FGPush,checkPush=()=>P$?P$.current().then(PU).catch(()=>PU('absent')):PU('absent');
+  // L'icône ajoutée à l'écran d'accueil rouvre cette salle (pilot-server.cjs sert le manifeste avec ce code).
+  E(()=>{if(/^[A-Z2-9]{6}$/.test(code||''))document.querySelector('link[rel="manifest"]')?.setAttribute('href','manifest.webmanifest?jury='+code);checkPush();},[]);
+  async function enablePush(){if(pushBusy||!P$)return;signal.unlock();RD(true);PB(true);try{await P$.enable(api);}catch(e){X(e.message);}finally{PB(false);checkPush();}}
   const last=R(null),failures=R(0),toastTimer=R(0),alertingRef=R(null),firstRef=R(null),phoneRef=R(null),errorRef=R(null);
   // Une erreur sur le prénom ou le numéro s'affiche sous son champ ; les autres juste au-dessus du bouton, toujours à l'écran.
   const firstError=phase==='join'&&!!error&&/prénom/i.test(error),phoneError=phase==='join'&&!!error&&!firstError&&places>0&&/WhatsApp/.test(error);
@@ -157,7 +180,12 @@
   }
   E(()=>{let live=true;api('/session').then(r=>{if(!live)return;if(r.user)load();else P('join');}).catch(()=>{if(live){P('join');X('Service momentanément indisponible. Réessayez dans un instant.');}});return()=>{live=false;};},[]);
   E(()=>{if(phase!=='joined')return;const t=setInterval(load,2000);return()=>clearInterval(t);},[phase]);
-  async function join(e){e.preventDefault();if(busy||!consent)return;signal.unlock();RD(true);BZ(true);X('');try{await api('/jury/join','POST',{code,consent:true,...(first.trim()?{firstName:first.trim()}:{}),...(places>0&&phone.trim()?{whatsapp:phone.trim()}:{})});await load();}catch(err){X(err.message);}finally{BZ(false);}}
+  // Un seul geste : l'accord du téléphone pour les alertes est demandé tout de suite (Safari l'exige), l'abonnement suit l'inscription.
+  async function join(e){e.preventDefault();if(busy||!consent)return;signal.unlock();RD(true);BZ(true);X('');
+   let ask=null;try{if(P$?.supported()&&Notification.permission==='default')ask=Notification.requestPermission();}catch(_){}
+   try{await api('/jury/join','POST',{code,consent:true,...(first.trim()?{firstName:first.trim()}:{}),...(places>0&&phone.trim()?{whatsapp:phone.trim()}:{})});await load();
+    Promise.resolve(ask).then(p=>(p||Notification.permission)==='granted'?P$.enable(api):null).catch(()=>{}).finally(checkPush);}
+   catch(err){X(err.message);}finally{BZ(false);}}
   // « Suivre l'intervention » : la régie voit que cette personne a vu l'alerte (un nouvel essai au prochain affichage si le réseau coupe).
   function follow(){const id=alerting;try{sessionStorage.setItem(ackKey,id);}catch(_){}AL(null);api('/jury/seen','POST',{id}).catch(()=>{});requestAnimationFrame(()=>document.querySelector('.jy-follow')?.scrollIntoView({block:'start'}));}
   function enable(){signal.unlock();RD(true);signal.chime();}
@@ -193,7 +221,7 @@
      // Plan déjà validé puis remis à jour : l'heure revient avec la nouvelle validation (pas « dès que l'équipe a validé »).
      active&&scene.restore?.pending&&(scene.events||[]).some(e=>e.kind==='plan.approved')?h('p',{className:'ap-restore is-pending'},h('span',{className:'ap-restore-dot','aria-hidden':true}),h('span',null,'Moov met le plan à jour : la nouvelle heure de retour arrive dans un instant.')):
      active&&h(Back,{scene}),
-    !ready&&h('button',{type:'button',className:'jy-secondary',onClick:enable},'Activer le son et la vibration'),
+    h(PushCard,{state:push,busy:pushBusy,onEnable:enablePush,ready,onSound:enable}),
     !scene&&h('ul',{className:'jy-tips'},h('li',null,'Gardez cette page ouverte pendant la démonstration.'),h('li',null,'Votre téléphone vibrera si votre quartier est touché.'),me.whatsapp==='on'&&h('li',null,'Guardian vous écrit aussi sur WhatsApp. Répondez « Stop » pour arrêter.'),me.whatsapp==='pending'&&h('li',{className:'jy-tip-wa'},'Répondez « OUI » au message de Guardian sur WhatsApp pour y recevoir l’alerte aussi.'))),
     scene&&h('div',{className:'jy-col'},scene.certificate&&h(Certificate,{c:scene.certificate}),
     scene.certificate&&window.FGNoc&&h('div',{className:'jy-rate'},h(window.FGNoc.Feedback,{api,incident:scene,onSaved:load})),
@@ -288,6 +316,22 @@ h(Header,{right:me&&h('span',{className:'jy-who',title:me.first||undefined},me.f
     !copy&&B(asking?'Un instant…':'Copier ce réseau',ask,{className:'jy-secondary',disabled:asking||busy}),
    error&&h('p',{className:'jy-error',role:'alert'},error));
  }
+ // Démo automatique : la scène s'enchaîne seule (jury-store.cjs autoTick), avec les mêmes étapes que les boutons ci-dessous.
+ function Auto({auto,network,busy,run,now}){
+  const [loop,LP]=S(true);
+  const on=auto?.on,left=on&&auto.at?Math.max(0,Math.ceil((auto.at-now)/1000)):null;
+  return h('div',{className:'jy-auto'+(on?' is-on':''),role:'group','aria-label':'Démo automatique'},
+   h('div',{className:'jy-auto-head'},h('span',{className:'jy-auto-dot','aria-hidden':true}),
+    h('div',null,h('strong',null,on?'Démo automatique en cours':'Démo automatique'),
+     h('small',null,on?(auto.label?auto.label+(left!=null?(left>0?' dans '+left+' s':' maintenant'):''):'La scène continue toute seule.')+(auto.loop&&auto.round?' · tour '+auto.round:''):
+      'Panne, alerte sur les téléphones, technicien, réparation : tout s’enchaîne seul. Chaque inscrit est prévenu à chaque étape.'))),
+   auto?.error&&h('p',{className:'jy-error',role:'alert'},'Démo automatique arrêtée : '+auto.error),
+   !on&&auto?.done&&h('p',{className:'jy-hint',role:'status'},'Démo automatique terminée. Le jury peut noter l’intervention.'),
+   on?B(busy==='autostop'?'Un instant…':'Arrêter la démo automatique',()=>run('autostop','Démo automatique arrêtée. Vous pouvez continuer avec les boutons.'),{className:'jy-ghost',disabled:!!busy}):
+    h(React.Fragment,null,
+     h('label',{className:'jy-check jy-auto-loop'},h('input',{type:'checkbox',checked:loop,onChange:e=>LP(e.currentTarget.checked)}),h('span',null,network?'En boucle : une nouvelle panne environ toutes les 3 minutes, pour ceux qui arrivent plus tard.':'En boucle : la scène recommence environ toutes les 3 minutes, pour ceux qui arrivent plus tard.')),
+     B(busy==='auto'?'Lancement…':'Lancer la démo automatique',()=>run('auto','Démo automatique lancée : la panne arrive, les téléphones inscrits vont sonner.',{loop}),{className:'jy-primary',disabled:!!busy})));
+ }
  function dur(sec){return sec<60?sec+' s':Math.floor(sec/60)+' min '+String(sec%60).padStart(2,'0')+' s';}
  function since(t,now){const s=Math.max(0,Math.floor((now-t)/1000));return Math.floor(s/60)+' min '+String(s%60).padStart(2,'0')+' s';}
 
@@ -329,17 +373,18 @@ h(Header,{right:me&&h('span',{className:'jy-who',title:me.first||undefined},me.f
    data?.network&&h(Network,{net:data.network,api,busy:!!busy}),
    h('section',{className:'jy-card'},
     h('div',{className:'jy-row'},h('div',null,h('p',{className:'jy-kicker'},'2 · LA SCÈNE'),h('h2',null,scene?(scene.status==='resolved'&&scene.cause==='UPLINK_CONGESTION'?'Débit normal rétabli et vérifié':(network&&NET_STATUS[scene.status])||STATUS[scene.status]||scene.status):'Le réseau va bien')),scene&&!['resolved','closed'].includes(scene.status)&&h('span',{className:'jy-timer'},since(scene.created,now))),
-    h('ol',{className:'jy-steps'},steps.map(([k,label,detail],n)=>{const isNext=room&&next===k,done=n<doneUpTo&&!isNext;if(k==='cut'&&isNext&&scene?.status==='resolved')label=network?'Rejouer : nouvelle panne sur '+network:'Rejouer : couper la fibre';if(k==='repair'&&scene?.hold){label='Contrôle ciblé et vérification';detail='Le technicien rétablit les derniers foyers, les mesures confirment le retour.';}
+    room&&h(Auto,{auto:data?.auto,network,busy,run,now}),
+    h('ol',{className:'jy-steps'+(data?.auto?.on?' is-auto':'')},steps.map(([k,label,detail],n)=>{const isNext=room&&next===k,done=n<doneUpTo&&!isNext;if(k==='cut'&&isNext&&scene?.status==='resolved')label=network?'Rejouer : nouvelle panne sur '+network:'Rejouer : couper la fibre';if(k==='repair'&&scene?.hold){label='Contrôle ciblé et vérification';detail='Le technicien rétablit les derniers foyers, les mesures confirment le retour.';}
      const message=k==='repair'&&REPAIR_DONE[scene?.cause]||STEP_DONE[k];
      // Réseau de démo : cinq pannes au choix, chacune jouée sur la copie du Wi-Fi.
      if(k==='cut'&&network&&isNext)return h('li',{key:k},h('div',{className:'jy-step is-next jy-step--choice'},
       h('span',{className:'jy-step-n','aria-hidden':true},n+1),h('span',null,h('strong',null,label),h('small',null,detail)),
       h('div',{className:'jy-choice'},CHOICES.map(([group,items])=>h('div',{key:group,className:'jy-choice-group',role:'group','aria-label':group},
        h('p',{className:'jy-choice-cap','aria-hidden':true},group),
-       items.map(([fault,text])=>B(busy==='cut:'+fault?'En cours…':text,()=>run('cut',text+' sur '+network+'. Guardian a repéré la panne : validez pour prévenir les inscrits.',{fault}),{key:fault,className:'jy-choice-btn',disabled:!!busy})))))));
-     return h('li',{key:k},h('button',{type:'button',className:'jy-step'+(isNext?' is-next':'')+(done?' is-done':''),disabled:!isNext||!!busy,onClick:()=>run(k,message)},
+       items.map(([fault,text])=>B(busy==='cut:'+fault?'En cours…':text,()=>run('cut',text+' sur '+network+'. Guardian a repéré la panne : validez pour prévenir les inscrits.',{fault}),{key:fault,className:'jy-choice-btn',disabled:!!busy||!!data?.auto?.on})))))));
+     return h('li',{key:k},h('button',{type:'button',className:'jy-step'+(isNext?' is-next':'')+(done?' is-done':''),disabled:!isNext||!!busy||!!data?.auto?.on,onClick:()=>run(k,message)},
       h('span',{className:'jy-step-n','aria-hidden':true},done?'✓':n+1),h('span',null,h('strong',null,busy===k?'En cours…':label),h('small',null,detail))));})),
-    room&&next==='repair'&&!scene?.hold&&scene?.dispatch!==false&&h('div',{className:'jy-variant'},h('p',null,h('b',null,'Variante pour le jury : '),'la réparation principale est faite, mais 4 foyers restent coupés. Guardian doit refuser de clôturer.'),B(busy==='partial'?'En cours…':'Réparation partielle',()=>run('partial','Réparation partielle : 4 foyers restent coupés. Guardian garde le dossier ouvert.'),{className:'jy-secondary',disabled:!!busy})),
+    room&&next==='repair'&&!scene?.hold&&scene?.dispatch!==false&&h('div',{className:'jy-variant'},h('p',null,h('b',null,'Variante pour le jury : '),'la réparation principale est faite, mais 4 foyers restent coupés. Guardian doit refuser de clôturer.'),B(busy==='partial'?'En cours…':'Réparation partielle',()=>run('partial','Réparation partielle : 4 foyers restent coupés. Guardian garde le dossier ouvert.'),{className:'jy-secondary',disabled:!!busy||!!data?.auto?.on})),
     scene?.hold&&h('p',{className:'jy-hint',role:'status'},'Guardian refuse la clôture : '+scene.hold.remaining+' foyers encore coupés. Étape 4 : contrôle ciblé, puis vérification.'),
     !room&&h('p',{className:'jy-hint'},'Ouvrez d’abord la salle du jury.')),
    // Surveillance du Wi-Fi : le nouvel appareil se montre en vrai (PC branché) ; la grosse consommation se joue ici,

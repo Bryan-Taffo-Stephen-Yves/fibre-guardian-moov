@@ -257,20 +257,22 @@ function status(s,uid,origin){
   members,network:network?networkView(s,uid,room,network,scene):null,
   report:scene?report(s,scene,{...room,network}):null,
   scene:scene?{id:scene.id,status:st,cause:scene.plan?.cause||null,dispatch:scene.plan?scene.plan.dispatch!==false:true,hold:scene.hold||null,created:scene.created,technician:scene.technician,position:scene.position,events:scene.events.map(e=>({kind:e.kind,text:e.public_text,at:e.at}))}:null,
-  next:room?step:'open',segment:{id:SEGMENT,zone:ZONE,...seg},ratings:{count:ratings.n,average:ratings.avg==null?null:Math.round(ratings.avg*10)/10}};
+  next:room?step:'open',auto:autoView(s),segment:{id:SEGMENT,zone:ZONE,...seg},ratings:{count:ratings.n,average:ratings.avg==null?null:Math.round(ratings.avg*10)/10}};
 }
 
 // Une étape de la scène = une suite d'actions NOC habituelles, faites avec les droits de l'administrateur connecté.
 function step(s,uid,d,origin){
  requireAdmin(s,uid);
- insist(['open','close','cut','validate','send','arrive','repair','partial'].includes(d.type),'Étape inconnue.');
+ insist(['open','close','cut','validate','send','arrive','repair','partial','auto','autostop'].includes(d.type),'Étape inconnue.');
+ if(d.type==='auto')return autoStart(s,uid,d,origin);
+ if(d.type==='autostop'){s.juryAuto=null;return status(s,uid,origin);}
  if(d.type==='open'){
   // Avec un nom de réseau (la régie l'envoie toujours) : réseau de démo, validation d'un responsable avant l'alerte.
   const ssid=typeof d.ssid==='string'?cleanSsid(d.ssid):null;
   s.transaction(()=>{s.run('UPDATE jury_rooms SET closed=1 WHERE closed=0');const rid=id(),now=Date.now();s.run('INSERT INTO jury_rooms VALUES(?,?,?,?,?,0)',rid,code(),uid,now,now+ROOM_MS);if(ssid)s.run('INSERT INTO jury_networks VALUES(?,?,?)',rid,ssid,now);forget(s);});
   return status(s,uid,origin);}
  const room=openRoom(s);insist(room,'Ouvrez d’abord la salle du jury.',409);
- if(d.type==='close'){s.transaction(()=>{s.run('UPDATE jury_rooms SET closed=1 WHERE id=?',room.id);forget(s);});return status(s,uid,origin);}
+ if(d.type==='close'){s.juryAuto=null;s.transaction(()=>{s.run('UPDATE jury_rooms SET closed=1 WHERE id=?',room.id);forget(s);});return status(s,uid,origin);}
  const network=networkOf(s,room.id),where=network?'sur le réseau '+network:'à Niangon';
  const current=()=>{const sid=sceneId(s,room,network);return sid?noc.overview(s,uid).incidents.find(i=>i.id===sid):null;};
  // inTx : l'action fait partie d'une suite « tout ou rien » (validation, affectation, départ).
@@ -359,7 +361,7 @@ async function reset(s,uid,options={}){
  requireAdmin(s,uid);s.rate('regie-reset',20,600000);
  insist(!s.juryResetting,'Remise à zéro déjà en cours.',409);
  // Pendant la remise à zéro, personne ne peut s'inscrire : un nouvel inscrit prendrait le numéro d'un inscrit gardé.
- s.juryResetting=true;
+ s.juryResetting=true;s.juryAuto=null;
  try{return await resetRoom(s,uid,options);}finally{s.juryResetting=false;}
 }
 async function resetRoom(s,uid,options){
@@ -397,6 +399,53 @@ async function resetRoom(s,uid,options){
  const admin=s.get('SELECT id,email,name FROM users WHERE email=?',self.email);
  insist(admin&&O.role(s,admin.id)==='admin','Démo remise à zéro. Reconnectez-vous à la régie.',401);
  return {seeded:result.seeded,user:admin};
+}
+
+// ——— Démo automatique ———
+// La régie lance la scène une fois : elle s'enchaîne seule, avec les mêmes étapes (et les mêmes contrôles) que les boutons.
+// Panne, validation par un responsable, technicien envoyé, arrivée, réparation vérifiée. En boucle : une autre panne
+// repart après une pause, pour ceux qui entrent dans la salle plus tard. Gardée en mémoire : un redémarrage du site l'arrête.
+// Attente avant chaque étape (ms), comptée depuis que la scène est arrivée à cette étape.
+const AUTO_WAIT={cut:45000,validate:12000,send:12000,arrive:40000,repair:20000};
+// Ordre des pannes en boucle (réseau de démo) : on alterne avec et sans technicien.
+const AUTO_ROTATION=['fiber','power','theft','congestion','works'];
+const AUTO_LABEL={cut:'Nouvelle panne',validate:'Validation par un responsable',send:'Départ du technicien',arrive:'Arrivée du technicien',repair:'Réparation et vérification'};
+function autoStart(s,uid,d,origin){
+ const room=openRoom(s);insist(room,'Ouvrez d’abord la salle du jury.',409);
+ insist(d.fault==null||(typeof d.fault==='string'&&Object.hasOwn(FAULTS,d.fault)),'Panne inconnue.');
+ // since=0 : la première étape part tout de suite (une panne déjà en cours est reprise là où elle en est).
+ s.juryAuto={uid,room:room.id,loop:d.loop===true,fault:d.fault||'fiber',round:0,next:null,since:0,started:Date.now(),error:null,done:null};
+ autoTick(s,origin);return status(s,uid,origin);
+}
+// Un passage (toutes les 3 secondes, pilot-server.cjs) : fait l'étape suivante quand son attente est passée.
+function autoTick(s,origin=''){
+ const a=s.juryAuto;if(!a||a.done||a.error||s.juryResetting||s.demoSeeding)return null;
+ const room=openRoom(s);if(!room||room.id!==a.room){s.juryAuto=null;return null;}
+ try{
+  const network=networkOf(s,room.id),sid=sceneId(s,room,network),scene=sid?noc.overview(s,a.uid).incidents.find(i=>i.id===sid):null,next=nextOf(scene,network),now=Date.now();
+  // Scène terminée : sans boucle, la démonstration s'arrête là (le jury note l'intervention).
+  if(next==='cut'&&a.round>0&&!a.loop){a.done=now;return a;}
+  if(next!==a.next){a.next=next;a.since=a.since===0&&next==='cut'?0:now;}
+  if(now-a.since<(AUTO_WAIT[next]||15000))return a;
+  const fault=a.loop?AUTO_ROTATION[(AUTO_ROTATION.indexOf(a.fault)+a.round)%AUTO_ROTATION.length]:a.fault;
+  step(s,a.uid,next==='cut'?{type:'cut',fault:network?fault:undefined}:{type:next},origin);
+  if(next==='cut')a.round++;
+  // L'attente de l'étape suivante compte à partir de maintenant.
+  const after=sceneId(s,room,network);a.next=nextOf(after?noc.overview(s,a.uid).incidents.find(i=>i.id===after):null,network);a.since=now;
+ }catch(e){a.error=e.message||'La démonstration automatique s’est arrêtée.';}
+ return a;
+}
+function autoView(s){
+ const a=s.juryAuto;if(!a)return null;
+ return {on:!a.done&&!a.error,loop:a.loop,round:a.round,next:a.next,label:AUTO_LABEL[a.next]||null,at:a.next?(a.since||Date.now())+(AUTO_WAIT[a.next]||15000):null,done:a.done,error:a.error};
+}
+// Alertes du téléphone (push.cjs) pour un membre du jury : seulement tant que sa salle est ouverte, et dans un réseau de démo
+// seulement après la validation d'un responsable (même règle que sa page). null : ce compte n'est pas un membre du jury.
+function pushFor(s,uid,i){
+ let m;try{m=s.get('SELECT m.room,r.code,r.closed,r.expires FROM jury_members m JOIN jury_rooms r ON r.id=m.room WHERE m.user_id=?',uid);}catch(_){return null;}
+ if(!m)return null;
+ if(m.closed||m.expires<=Date.now()||muted(networkOf(s,m.room),i))return {skip:true};
+ return {skip:false,url:'./?jury='+m.code};
 }
 
 // ——— WhatsApp du jury ———
@@ -456,4 +505,4 @@ function whatsappAudience(s){
  return {incident:sid,segment:SEGMENT,phones,from:!network?0:approved&&status!=='rejected'?approved:null};
 }
 
-module.exports={report,migrate,join,me,seen,hidden,status,step,reset,certificate,whatsappPlaces,whatsappAudience,byWhatsapp,pendingWhatsapp,confirmWhatsapp,stopWhatsapp,enrolled,whatsappOf,cleanWhatsapp,forgetWhatsapp:forget,wipeWhatsapp:wipe,whatsappUsed,whatsappCount,useWhatsapp,SEGMENT,ZONE,DEFAULT_SSID};
+module.exports={autoTick,pushFor,AUTO_WAIT,report,migrate,join,me,seen,hidden,status,step,reset,certificate,whatsappPlaces,whatsappAudience,byWhatsapp,pendingWhatsapp,confirmWhatsapp,stopWhatsapp,enrolled,whatsappOf,cleanWhatsapp,forgetWhatsapp:forget,wipeWhatsapp:wipe,whatsappUsed,whatsappCount,useWhatsapp,SEGMENT,ZONE,DEFAULT_SSID};

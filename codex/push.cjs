@@ -145,9 +145,12 @@ async function tick(s, now = Date.now()) {
       for (const uid of audience(s, m.to, i, reached)) {
         // Équipe : seulement le plan à valider (les autres messages d'équipe restent sur l'écran des opérations).
         if (m.to === 'team' && !m.ask) continue;
+        // Membre du jury : sa salle ouverte seulement, et dans un réseau de démo pas avant la validation d'un responsable.
+        const juror = m.to === 'client' ? require('./jury-store.cjs').pushFor(s, uid, i) : null;
+        if (juror?.skip) continue;
         // La clé ne dépend pas du texte (il peut changer quand le plan est complété) : un message, une fois.
         if (!once(s, ['n', i.id, m.to, m.channel, m.at, uid].join('|'))) continue;
-        const url = m.to === 'client' && /en route|sur place/.test(m.body) ? './?section=tracking' : URL_OF[m.to];
+        const url = juror ? juror.url : m.to === 'client' && /en route|sur place/.test(m.body) ? './?section=tracking' : URL_OF[m.to];
         const message = {title: TITLE[m.to], body: m.body, tag: 'fg-' + i.id + '-' + m.to, url};
         if (m.to === 'client') message.badge = badgeOf(s, uid);
         jobs.push(toUser(s, uid, message));
