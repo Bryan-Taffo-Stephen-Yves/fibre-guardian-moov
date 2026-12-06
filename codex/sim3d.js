@@ -250,7 +250,7 @@
 
   function View({data, api: call, onChanged, onOpenIncident}) {
     const narrow = useNarrow(), [rot, setRot] = useState(-18), rotation = useEased(rot), [zoom, setZoom] = useState(1), [pan, setPan] = useState([0, 0]);
-    const [selected, setSelected] = useState(null), [busy, setBusy] = useState(''), [error, setError] = useState('');
+    const [selected, setSelected] = useState(null), [busy, setBusy] = useState(''), [error, setError] = useState(''), [cityOn, setCityOn] = useState(null);
     const drag = useRef(null), card = useRef(null), segments = data?.segments || [], incidents = data?.incidents || [];
     const ratio = narrow ? 1.2 : 1.62, z = narrow ? zoom * 1.12 : zoom * 1.1;
     const seg = segments.find(s => s.id === selected);
@@ -259,6 +259,12 @@
       try { await call('/noc/action', 'POST', {type: 'simulate', segment, scenario, close: kind === 'restore'}); await onChanged?.(); if (narrow) card.current?.scrollIntoView({behavior: 'smooth', block: 'start'}); }
       catch (e) { setError(e.message || 'L’action n’a pas abouti.'); }
       finally { setBusy(''); }
+    }
+    async function city(on) {
+      setBusy('city'); setError(''); setCityOn(on);
+      try { await call('/noc/action', 'POST', {type: 'city', on}); await onChanged?.(); }
+      catch (e) { setError(e.message || 'L’action n’a pas abouti.'); }
+      finally { setBusy(''); setCityOn(null); }
     }
     // Étapes du dossier lancées depuis le panneau ; le serveur vérifie les droits à chaque fois.
     async function step(body, opts = {}) {
@@ -278,7 +284,9 @@
     return h('div', {className: 'sm' + (seg ? ' has-panel' : '')},
       h('section', {className: 'sm-card', ref: card},
         h('header', {className: 'sm-head'},
-          h('div', null, h('h2', null, 'Abidjan, quartier par quartier'), h('p', null, touched ? touched + ' quartier' + (touched > 1 ? 's' : '') + ' en alerte. Touchez un poteau pour agir.' : 'Touchez un poteau pour simuler une panne dans son quartier.')),
+          h('div', null, h('h2', null, 'Abidjan, quartier par quartier'), h('p', null, touched ? touched + ' quartier' + (touched > 1 ? 's' : '') + ' en alerte. Touchez un poteau pour agir.' : 'Touchez un poteau pour simuler une panne dans son quartier.'),
+            data?.role === 'admin' && h('label', {className: 'sm-city'}, h('input', {type: 'checkbox', checked: cityOn ?? !!data?.settings?.whole_city, disabled: !!busy, onChange: e => city(e.target.checked)}),
+              h('span', null, h('b', null, 'Prévenir tous les clients'), h('small', null, 'Pour la démo : chaque panne de quartier arrive sur le téléphone de tout le monde, avec le trajet du technicien.')))),
           h('div', {className: 'sm-tools', role: 'group', 'aria-label': 'Orientation de la maquette'},
             h('button', {type: 'button', onClick: () => setRot(r => r - 30), 'aria-label': 'Tourner à gauche'}, '↺'),
             h('button', {type: 'button', onClick: () => setRot(r => r + 30), 'aria-label': 'Tourner à droite'}, '↻'),

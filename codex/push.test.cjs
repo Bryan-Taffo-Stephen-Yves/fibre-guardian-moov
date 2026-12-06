@@ -197,3 +197,15 @@ test('Se déconnecter arrête les alertes sur ce téléphone ; le message d’es
     assert.deepEqual(t.s.all('SELECT endpoint FROM push_subs').map(r => r.endpoint), ['https://push.example.test/tel-b'], 'seul le téléphone déconnecté est oublié');
   } finally { t.close(); }
 });
+
+test('Démonstration « même ville » : une panne de quartier va sur le téléphone de tous les clients, avec le trajet du technicien', () => {
+  const {Store} = require('./pilot-store.cjs'), N = require('./noc-store.cjs'), O = require('./operator-store.cjs');
+  const s = new Store(':memory:'); O.migrate(s); N.migrate(s); PU.migrate(s);
+  const sub = (id, seg) => { s.run('INSERT INTO users VALUES(?,?,?,?,?,?)', id, id + '@x.test', id, 'x', 'x', Date.now()); if (seg) s.run('INSERT INTO noc_members(user_id,segment_id) VALUES(?,?)', id, seg); s.run('INSERT INTO push_subs(endpoint,user_id,p256dh,auth,created) VALUES(?,?,?,?,?)', 'https://fcm.googleapis.com/' + id, id, 'k', 'a', Date.now()); };
+  sub('voisin', 'YOP-07'); sub('loin', 'BAS-01'); sub('nouveau', null);
+  const incident = {id: 'i1', source: 'telemetry', segment_id: 'YOP-07'};
+  assert.deepEqual(PU.audience(s, 'client', incident, ['YOP-07']), ['voisin'], 'par défaut : seulement le quartier touché');
+  assert.deepEqual(PU.audience(s, 'client', incident, null).sort(), ['loin', 'nouveau', 'voisin'], 'même ville : tout le monde');
+  s.run('UPDATE noc_settings SET whole_city=1 WHERE id=1');
+  assert.equal(N.settings(s).whole_city, 1);
+});

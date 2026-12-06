@@ -87,7 +87,7 @@
 
  /* incident : { id, status, segment|segment_id, position, technician, events }.
     compact : version réduite (console Moov). api : permet de créer un lien de suivi à partager. */
- function Card({incident:i,compact,api,shareUrl,hero}){
+ function Card({incident:i,compact,api,shareUrl,hero,job}){
   const {p,get,remaining}=useProgress(i);
   const [call,C]=S(false),[chat,CH]=S(false),[details,D]=S(false),[mode,MD]=S(()=>store.get('fg-ride-mode')||'3d'),[shared,SH]=S('');
   const at=kind=>(i.events||[]).filter(e=>e.kind===kind).map(e=>e.at).pop()||null;
@@ -98,13 +98,13 @@
   const first=firstName(tech.name),segment=i.segment||i.segment_id,km=pos.distanceKm||0,pct=Math.round(p*100),now=Date.now();
   const big=i.status==='dispatched'?'Départ imminent':arrived?first+' est arrivé':etaMin(remaining);
   const title=i.status==='dispatched'?first+' se prépare à partir':arrived?'Votre technicien est devant chez vous':'Arrivée de '+first;
-  const sub=i.status==='dispatched'?'Départ de l’'+(FGRideMap.place(segment).base)+'. Vous serez prévenu.':arrived?'L’intervention commence.':'Vers '+hm(now+remaining)+' · encore '+km1(km*(1-p))+' km';
+  const sub=job==='installation'&&arrived?'L’installation commence.':i.status==='dispatched'?'Départ de l’'+(FGRideMap.place(segment).base)+'. Vous serez prévenu.':arrived?'L’intervention commence.':'Vers '+hm(now+remaining)+' · encore '+km1(km*(1-p))+' km';
   const steps=[
    {k:'dispatched',t:'Technicien affecté',at:at('dispatched'),s:tech.team},
    {k:'en_route',t:'Départ',at:at('en_route'),s:rank>=1?'Départ de l’agence':'Pas encore parti'},
    {k:'road',t:'En route',s:arrived?'Trajet terminé':rank===1?'Encore '+left(remaining):'',done:arrived},
    {k:'on_site',t:'Arrivée',at:at('on_site'),s:arrived?'Sur place':''},
-   {k:'verifying',t:'Réparation terminée',at:at('verifying'),s:rank>=3?'Vérification de votre connexion':''}
+   {k:'verifying',t:job==='installation'?'Fibre installée':'Réparation terminée',at:at('verifying'),s:rank>=3?'Vérification de votre connexion':''}
   ].map(s=>({...s,done:s.done!==undefined?s.done:rank>=order.indexOf(s.k)&&order.indexOf(s.k)>=0}));
   const current=steps.findIndex(s=>!s.done);
   function toggleMode(){const next=mode==='3d'?'2d':'3d';MD(next);store.set('fg-ride-mode',next);}

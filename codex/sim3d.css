@@ -159,3 +159,8 @@
 .noc .sm-fault{display:flex;gap:12px;margin:0;font-size:inherit}
 @media (max-width:760px){.sm{padding-bottom:72px}.sm-card,.sm-panel{scroll-margin-top:84px}}
 .sm-actions.is-single{grid-template-columns:1fr}
+/* Démonstration « même ville » : chaque panne prévient tous les clients */
+.noc .sm-head .sm-city,.sm-city{display:flex;margin-bottom:0;font-size:14px;align-items:flex-start;gap:10px;margin-top:12px;padding:10px 12px;border:1px solid var(--moov-neutral-150);border-radius:14px;background:var(--moov-surface);cursor:pointer;max-width:460px}
+.sm-city input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--moov-primary);flex:none}
+.sm-city b{display:block;font-size:14px}
+.noc .sm-head .sm-city small{display:block;margin-top:2px;font-size:12.5px;color:var(--moov-text-muted)}

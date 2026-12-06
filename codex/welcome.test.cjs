@@ -83,3 +83,38 @@ test('Client déjà inscrit avec son numéro : le forfait commandé remplace cel
  let st=W.activate(s,awa);assert.equal(st.plan.mbps,50);assert.equal(st.capacity,50);
  const n=st.notifications.length;st=W.activate(s,awa);assert.equal(st.notifications.length,n,'ouvrir deux fois ne répète pas le message de bienvenue');
 });
+
+test('Installation : le technicien désigné voit la mission, part, le client suit son trajet, puis la fibre est posée',async()=>{
+ const s=new Store(':memory:');operator.migrate(s);journey.migrate(s);W.migrate(s);
+ const N=require('./noc-store.cjs');N.migrate(s);require('./noc-workspace.cjs').migrate(s);
+ const reg=async(name)=>(await s.register({email:name+'@example.test',name:name+' Test',password:'welcome-test-password'})).user.id;
+ const client=await reg('bintou'),agent=await reg('nadia'),yao=await reg('yao'),koffi=await reg('koffi');
+ operator.grant(s,'nadia@example.test','agent');
+ s.run('INSERT INTO noc_field_accounts VALUES(?,?,?,?)',yao,'yao',agent,Date.now());
+ s.run('INSERT INTO noc_field_accounts VALUES(?,?,?,?)',koffi,'koffi',agent,Date.now());
+ const now=Date.now();
+ let r=W.act(s,client,{action:'order',plan:'demo-100',commune:'Cocody',quartier:'Riviera 3'},now);
+ const img='data:image/jpeg;base64,'+Buffer.from('photo').toString('base64');
+ W.act(s,client,{action:'photos',idPhoto:img,homePhoto:img},now);
+ W.operate(s,agent,{id:r.order.id,action:'validate'},now);
+ r=W.act(s,client,{action:'slot',at:W.slots(now)[0]},now);
+ assert.equal(r.order.tech.id,'yao');
+ assert.equal(W.missions(s,yao,now).items.length,1,'Yao voit l’installation');
+ assert.equal(W.missions(s,yao,now).items[0].client,'bintou T.');
+ assert.equal(W.missions(s,koffi,now).items.length,0,'un autre technicien ne la voit pas');
+ assert.throws(()=>W.fieldAct(s,koffi,{id:r.order.id,action:'depart'},now),/introuvable/);
+ assert.throws(()=>W.missions(s,client,now),/Réservé aux techniciens/);
+ W.fieldAct(s,yao,{id:r.order.id,action:'depart'},now);
+ const o=W.state(s,client,now+10000).order;
+ assert.equal(o.status,'en_route');
+ assert.ok(o.trip&&o.trip.progress>0&&o.trip.progress<1,'le client suit le trajet');
+ assert.equal(o.trip.technician,'Yao Konan');
+ assert.equal(o.trip.segment,'COC-03');
+ assert.throws(()=>W.fieldAct(s,yao,{id:r.order.id,action:'done'},now+10000),/pas encore arrivé/);
+ const items=W.fieldAct(s,yao,{id:r.order.id,action:'done'},now+N.TRIP_MS+1000).items;
+ assert.equal(items[0].status,'installe');
+ assert.equal(W.state(s,client).order.status,'installe');
+ assert.match(W.list(s,agent,now+N.TRIP_MS+2000).items.find(i=>i.id===r.order.id).events.at(-1).what,/installée et testée par Yao Konan/);
+ W.act(s,client,{action:'rate',stars:5,comment:'Très pro'},now+N.TRIP_MS+3000);
+ assert.equal(W.missions(s,yao,now+N.TRIP_MS+4000).items[0].rating,5,'le technicien voit sa note');
+});

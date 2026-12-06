@@ -215,3 +215,35 @@ test('Box muette : le texte de coupure reste le même quand aucun dossier n’es
   assert.doesNotMatch(VW.textDown(Date.now()), /dossier/);
   assert.match(VW.textDown(Date.now(), 'AB12CD'), /dossier AB12CD pour vous/);
 });
+
+test('Box muette réparée par le technicien : Moov ne peut pas déclarer « rétabli » tant que la box se tait encore', async () => {
+  VT.setVendorFetch(async () => ({ok: false, status: 404, text: async () => ''}));
+  const t = await setup();
+  try {
+    const l = VT.link(t.store, t.awa);
+    await t.page('veille', l.token, {on: true});
+    await t.page('wifi', l.token, {...WIFI});
+    const last = VW.BEATS.get(t.awa).at;
+    await VW.check(t.store, () => null, {now: last + 70000});
+    const row = boxDossiers(t.store, t.awa)[0];
+    N.refreshTelemetry(t.store); N.scan(t.store);
+    const view = () => N.overview(t.store, t.chef).incidents.find(x => x.id === row.id);
+    let i = view();
+    N.operate(t.store, t.chef, {type: 'approve', id: i.id, version: i.version, note: 'Client appelé, box toujours éteinte'});
+    i = view(); N.operate(t.store, t.chef, {type: 'dispatch', id: i.id, version: i.version, technician: i.plan.team.id, safety: true});
+    // Le technicien déclare la réparation ; le quartier, lui, va bien.
+    t.store.run("UPDATE noc_incidents SET status='verifying',repair_at=?,version=version+1 WHERE id=?", Date.now() - 1000, row.id);
+    N.refreshTelemetry(t.store);
+    i = view();
+    assert.throws(() => N.operate(t.store, t.chef, {type: 'verify', id: i.id, version: i.version}), /box du client ne répond toujours pas/);
+    assert.equal(view().status, 'verifying', 'le dossier reste ouvert');
+    assert.equal(N.client(t.store, t.awa).incidents.find(x => x.id === row.id).status, 'verifying', 'le client ne lit pas « Connexion rétablie »');
+    // La box répond de nouveau : la vérification passe.
+    await t.page('wifi', l.token, {...WIFI});
+    N.refreshTelemetry(t.store);
+    i = view();
+    N.operate(t.store, t.chef, {type: 'verify', id: i.id, version: i.version});
+    assert.equal(view().status, 'resolved');
+    assert.equal(N.client(t.store, t.awa).incidents.find(x => x.id === row.id).status, 'resolved');
+  } finally { VW.BEATS.clear(); t.close(); }
+});
