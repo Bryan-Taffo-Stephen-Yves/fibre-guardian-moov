@@ -32,7 +32,7 @@
   const m=state.metrics||{},plan=state.plan?.mbps||100,got=Math.round(m.capacity||0),inc=state.sharedIncident;
   if(m.state==='redémarrage')return {tone:'wait',icon:P.refresh,title:'Votre box redémarre',text:'Internet revient dans quelques secondes. Ne touchez à rien.'};
   if(inc){const tech=first(inc.technician?.name);
-   const text={dispatched:(tech?tech+', technicien Moov,':'Une équipe Moov')+' va partir chez vous.',en_route:(tech||'Le technicien')+' est en route vers votre quartier.',on_site:(tech||'L’équipe')+' est sur place et répare la fibre.',verifying:'C’est réparé. Moov vérifie que tout revient.'}[inc.status]||'Moov l’a vue et s’en occupe. Vous n’avez rien à faire.';
+   const text={dispatched:(tech?tech+(/a$/.test(tech)?', technicienne Moov,':', technicien Moov,'):'Une équipe Moov')+' va partir chez vous.',en_route:(tech||'Le technicien')+' est en route vers votre quartier.',on_site:(tech||'L’équipe')+' est sur place et répare la fibre.',verifying:'C’est réparé. Moov vérifie que tout revient.'}[inc.status]||'Moov l’a vue et s’en occupe. Vous n’avez rien à faire.';
    // La box s'est signalée toute seule (veille-wifi.cjs) : ce n'est pas le quartier, c'est la box du client.
    if(inc.source==='box'){const wait=['reported','proposed','approved'].includes(inc.status);return {tone:'down',icon:P.down,title:wait?'Votre box ne répond plus':'Moov s’occupe de votre box',text:wait?'Guardian a ouvert un dossier pour vous. Pas besoin d’appeler.':text.replace('votre quartier','chez vous').replace('répare la fibre','répare votre ligne'),action:'track',actionLabel:'Suivre le dossier'};}
    return {tone:'down',icon:P.down,title:'Panne dans votre quartier',text,action:'track',actionLabel:'Suivre la réparation'};}

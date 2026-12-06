@@ -39,7 +39,7 @@
   }
   function place(segment) {
     const info = root.FGAbidjan?.SEGMENTS?.[segment], commune = info && root.FGAbidjan.COMMUNES.find(c => c.id === info.commune);
-    return info ? info.area + ', ' + (commune?.name || '') : segment;
+    return info ? (!commune || commune.name === info.area ? info.area : info.area + ', ' + commune.name) : segment;
   }
 
   function Banner({alerts = [], onOpen}) {

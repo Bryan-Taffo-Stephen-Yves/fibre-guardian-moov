@@ -116,3 +116,11 @@
 .fw-wait-zone p{margin:0;font-size:15px;color:var(--moov-ink)}
 .el-opened{margin:0 0 8px;padding:10px 12px;border-radius:12px;background:var(--moov-success-50);color:var(--moov-success-700);font-size:14px;font-weight:600}
 .el-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+/* Accueil d'un abonné pas encore installé : où en est son installation */
+.fw-banner{display:grid;gap:6px;width:100%;margin:0 0 16px;padding:16px 18px;border:1px solid var(--moov-primary-100);border-radius:22px;background:var(--moov-surface);color:var(--moov-ink);font:inherit;text-align:left;cursor:pointer;box-shadow:0 10px 26px color-mix(in srgb,var(--moov-primary) 10%,transparent)}
+.fw-banner.is-road{background:var(--moov-primary-25)}
+.fw-banner-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fw-banner strong{font-size:18px;line-height:1.3}
+.fw-banner-cta{font-size:14.5px;font-weight:700;color:var(--moov-primary)}
+.fw-live{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--moov-danger-600,var(--moov-primary))}
+.fw-live i{width:8px;height:8px;border-radius:50%;background:currentColor}
