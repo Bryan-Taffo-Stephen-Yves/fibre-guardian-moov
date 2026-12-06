@@ -24,7 +24,7 @@
   E(()=>{if(!pos)return;const t=setInterval(()=>tick(v=>v+1),1000);return()=>clearInterval(t);},[!!pos]);
   if(!item)return null;
   const t=item.technician,eta=leftMs==null||leftMs<1000?null:leftMs<60000?[Math.ceil(leftMs/1000),'s']:[mins(leftMs/1000),'min'],step=Math.max(0,ORDER.indexOf(item.status));
-  const title=done?'Internet est revenu':item.status==='en_route'?first(t.name)+' arrive':item.status==='assigned'?first(t.name)+' va venir chez vous':item.status==='on_site'?first(t.name)+' est arrivé':STAGE[item.status];
+  const title=done?'Internet est revenu':item.status==='en_route'?first(t.name)+' arrive':item.status==='assigned'?first(t.name)+' va venir chez vous':item.status==='on_site'?first(t.name)+(/a$/.test(first(t.name))?' est arrivée':' est arrivé'):STAGE[item.status];
   const sub=done?'Comment s’est passée l’intervention ? Votre avis aide Moov.':(item.zone||'Votre quartier')+(item.restore?.label?' · retour prévu vers '+item.restore.label:'')+(item.ref?' · dossier '+item.ref:'');
   return h('button',{type:'button',className:'ch-live'+(done?' done':''),onClick:onTrack,'aria-label':title+'. Ouvrir le suivi en direct'},
    h('span',{className:'ch-live-pulse','aria-hidden':true}),

@@ -96,7 +96,7 @@
   const pos=i.position||{},src=i.technician||{};
   const tech={name:pos.technician||src.name||'Votre technicien',team:pos.team||src.team||'',phone:pos.phone||src.phone||'',rating:pos.rating||src.rating||null,missions:pos.missions||src.missions||null,vehicle:pos.vehicle||src.vehicle||''};
   const first=firstName(tech.name),segment=i.segment||i.segment_id,km=pos.distanceKm||0,pct=Math.round(p*100),now=Date.now();
-  const big=i.status==='dispatched'?'Départ imminent':arrived?first+' est arrivé':etaMin(remaining);
+  const big=i.status==='dispatched'?'Départ imminent':arrived?first+(/a$/.test(first)?' est arrivée':' est arrivé'):etaMin(remaining);
   const title=i.status==='dispatched'?first+' se prépare à partir':arrived?'Votre technicien est devant chez vous':'Arrivée de '+first;
   const sub=job==='installation'&&arrived?'L’installation commence.':i.status==='dispatched'?'Départ de l’'+(FGRideMap.place(segment).base)+'. Vous serez prévenu.':arrived?'L’intervention commence.':'Vers '+hm(now+remaining)+' · encore '+km1(km*(1-p))+' km';
   const steps=[
