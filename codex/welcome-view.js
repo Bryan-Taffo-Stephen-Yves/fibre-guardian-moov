@@ -199,5 +199,20 @@
         : h('p', {className: 'gs-empty'}, 'Aucune nouvelle installation en cours.'));
   }
 
-  root.FGWelcome = {View, Block, PLAN_KEY};
+  // Accueil d'un abonné dont la fibre n'est pas encore posée : où en est son installation, en tête de page.
+  const NOW = {dossier: 'Envoyez vos deux photos pour continuer', a_corriger: 'Une photo est à refaire', verification: 'Un conseiller vérifie votre dossier', rdv: 'Dossier validé : choisissez votre rendez-vous', planifie: 'Rendez-vous fixé', en_route: 'arrive chez vous', installe: 'Votre fibre est installée'};
+  function Banner({api, onOpen}) {
+    const [o, O] = S(null);
+    E(() => { let alive = true; const load = () => { if (!document.hidden) api('/welcome').then(r => { if (alive) O(r.order && r.order.status !== 'annule' ? r.order : null); }).catch(() => {}); }; load(); const t = setInterval(load, 6000); return () => { alive = false; clearInterval(t); }; }, []);
+    if (!o) return null;
+    const road = o.status === 'en_route', name = o.tech && o.tech.name ? o.tech.name.split(' ')[0] : '';
+    const title = road ? name + ' ' + NOW.en_route : o.status === 'planifie' ? NOW.planifie + ' : ' + slotText(o.slot) : NOW[o.status] || 'Votre installation fibre';
+    const cta = road ? 'Suivre son trajet' : o.status === 'installe' ? 'Ouvrir mon espace' : o.status === 'rdv' ? 'Choisir mon rendez-vous' : o.status === 'dossier' || o.status === 'a_corriger' ? 'Envoyer mes photos' : 'Suivre mon installation';
+    const at = Math.max(0, o.steps.findIndex(x => x.id === o.step));
+    return h('button', {type: 'button', className: 'fw-banner' + (road ? ' is-road' : ''), onClick: onOpen},
+      h('span', {className: 'fw-banner-top'}, h('span', {className: 'fw-kicker'}, 'VOTRE INSTALLATION FIBRE · ÉTAPE ' + (at + 1) + ' SUR ' + o.steps.length), road && h('span', {className: 'fw-live'}, h('i'), 'En direct')),
+      h('strong', null, title), h('span', {className: 'fw-banner-cta'}, cta, ' →'));
+  }
+
+  root.FGWelcome = {View, Block, Banner, PLAN_KEY};
 })(typeof window !== 'undefined' ? window : globalThis);
