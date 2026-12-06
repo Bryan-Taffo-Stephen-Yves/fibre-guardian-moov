@@ -104,7 +104,7 @@
   }
 
   // Côté Moov (Superviseur) : ce que les clients demandent quand ils parlent, sur 7 jours. Ni son ni phrase : le sujet et la langue.
-  const LANG_NAME = {fr: 'Français', nouchi: 'Nouchi', dioula: 'Dioula', autre: 'Autre'};
+  const LANG_NAME = {fr: 'Français', nouchi: 'Nouchi', dioula: 'Dioula', baoule: 'Baoulé', agni: 'Agni', autre: 'Autre'};
   function Block({api}) {
     const [d, D] = S(null), alive = R(true);
     E(() => { alive.current = true; const load = () => { if (!document.hidden) api('/noc/voix').then(x => alive.current && D(x)).catch(() => {}); }; load(); const t = setInterval(load, 10000); return () => { alive.current = false; clearInterval(t); }; }, []);

@@ -103,3 +103,28 @@ test('Le fichier .env est ignoré par git et par l’image Docker',()=>{
  assert.match(fs.readFileSync(path.join(root,'.dockerignore'),'utf8'),/^\*\*\/\.env$/m);
  assert.ok(!fs.readFileSync(path.join(__dirname,'guardian-ai.cjs'),'utf8').includes('sk-ant-'),'aucune clé dans le code');
 });
+
+test('Baoulé : Guardian reconnaît la langue, répond en français et écrit la même réponse en baoulé ; la voix reste en français',async()=>{
+ process.env.ANTHROPIC_API_KEY=KEY;const bodies=[];
+ ai.setTransport(async(url,init)=>{const b=JSON.parse(init.body);bodies.push(b);
+  if(b.output_config?.format?.schema?.properties?.lang)return reply(JSON.stringify({lang:'baoule',french:'Mon internet ne marche plus.'}))();
+  return reply(JSON.stringify({reponse:'Votre box reçoit 100 Mb/s et aucune panne n’est signalée. Le souci vient sans doute d’un appareil, mais je ne peux pas encore le prouver. On redémarre la box à distance ?',traduction:'A box’n su nyan 100 Mb/s. Panne fi nun i klɔ’n nun. Ɔ kunngɔ box’n ?'}))();});
+ const c=await client();
+ try{
+  await c.action({type:'chat',text:'N internet’n w’a yo junman'});
+  const [q,a]=c.state.messages.slice(-2);
+  assert.equal(q.lang,'baoule');assert.equal(q.meaning,'Mon internet ne marche plus.');
+  assert.match(a.text,/^Votre box reçoit 100 Mb\/s/);assert.deepEqual(a.local,{lang:'baoule',text:'A box’n su nyan 100 Mb/s. Panne fi nun i klɔ’n nun. Ɔ kunngɔ box’n ?'});
+  const last=bodies.at(-1);assert.match(last.system,/a écrit en baoulé/);assert.equal(last.output_config.format.schema.required.join(),'reponse,traduction');
+ }finally{c.server.close();}
+});
+
+test('Langues locales : une traduction qui invente un chiffre est écartée, la réponse française reste',()=>{
+ assert.equal(ai.guardLocal('A box’n su nyan 100 Mb/s.','Votre box reçoit 100 Mb/s.'),'A box’n su nyan 100 Mb/s.');
+ assert.equal(ai.guardLocal('A box’n su nyan 300 Mb/s.','Votre box reçoit 100 Mb/s.'),null);
+ assert.equal(ai.guardLocal('**gras**','Bonjour.'),null);
+ const L=require('./langues.cjs');
+ assert.equal(L.frenchish('Mon internet ne marche plus'),true);
+ assert.equal(L.frenchish('N internet’n w’a yo junman'),false);
+ assert.equal(L.frenchish('Bonjour'),true,'un seul mot : on ne dérange pas Claude');
+});

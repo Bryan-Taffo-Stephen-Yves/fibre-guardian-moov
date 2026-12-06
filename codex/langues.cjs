@@ -45,4 +45,8 @@ function voiceKey({fault,action,state,verdict,greeting}){
 }
 function voice(key){const v=VOICE.phrases.find(p=>p.id===key);return v?{lang:'dioula',key:v.id,text:v.dioula||null,file:v.file||null}:null;}
 
-module.exports={detect,voiceKey,voice,fold,PACKS,VOICE};
+// Le message contient-il au moins un mot courant du français ? Sinon, il est peut-être en baoulé, en agni ou en dioula.
+const FR=new Set('je me moi ma mon mes tu le la les un une des de du est ai ca pas ne il elle on nous vous qui que quoi quand comment pourquoi et ou mais avec pour dans sur chez rien plus tres trop bonjour bonsoir salut merci oui non marche lent coupe depuis veux peux fait'.split(' '));
+function frenchish(text){const words=fold(text).split(/[^a-z']+/).flatMap(w=>w.split("'")).filter(Boolean);return words.length<2||words.some(w=>FR.has(w));} // Les lettres seules (j’, n’, a’…) existent aussi en baoulé : elles ne comptent pas.
+
+module.exports={frenchish,detect,voiceKey,voice,fold,PACKS,VOICE};

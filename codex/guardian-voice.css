@@ -13,3 +13,4 @@
 .j-quick .j-button.gv-photo{display:inline-flex;align-items:center;gap:6px;background:var(--moov-primary-100);border-color:var(--moov-primary-200);color:var(--moov-neutral-900);font-weight:600}
 .j-quick .j-button.gv-photo:hover{background:var(--moov-primary-200)}
 @media(max-width:760px){.gv-toggle{padding:0 10px;min-height:40px}.gv-toggle span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.j-chat header{gap:8px}.j-chat .j-quick{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:10px}.j-chat .j-quick::-webkit-scrollbar{display:none}.j-chat .j-quick .j-button{flex:none}}
+.journey .j-chat .j-bubble>p.gv-dioula{margin-top:10px;font-size:14px!important}

@@ -123,14 +123,15 @@ function createGuardianServer(options={}){
      // Nouchi, dioula : sens en français reconnu sur le serveur (packs de langue, puis Claude s'il est configuré).
      if(d.type==='chat'&&typeof d.text==='string'){const local=langues.detect(d.text);if(local.lang!=='fr'){const ai=await guardianAi.understand(d.text,{store,uid:user.id,log});d.meaning=ai&&ai.lang!=='fr'?ai:local;}
       // Français familier que les règles ne reconnaissent pas (« la box fait n'importe quoi », « YouTube refuse de s'ouvrir ») : Claude en donne le sens, qui guide la réponse.
-      else if(journey.intent(d.text)==='inconnu'){const ai=await guardianAi.understand(d.text,{store,uid:user.id,log});if(ai&&journey.intent(ai.french)!=='inconnu')d.meaning=ai.lang==='fr'?{lang:'fr',french:ai.french}:ai;}}
+      // Baoulé, agni ou dioula sans marqueur connu : aucun mot courant du français, Claude reconnaît la langue.
+      else if(journey.intent(d.text)==='inconnu'||!langues.frenchish(d.text)){const ai=await guardianAi.understand(d.text,{store,uid:user.id,log});if(ai&&(guardianAi.LOCAL[ai.lang]||journey.intent(ai.french)!=='inconnu'))d.meaning=ai.lang==='fr'?{lang:'fr',french:ai.french}:ai;}}
      const state=journey.act(store,user.id,d);
      // Fibre+ : un passage à 300 Mb/s ou plus active tout de suite le contenu inclus (le client est prévenu).
      if(d.type==='upgrade-pay')FP.sync(store,user.id);
      // Fibre Voice : une question posée à la voix est comptée (sujet et langue seulement) pour l'équipe Moov.
      if(d.type==='chat'&&d.channel==='voix'&&typeof d.text==='string')FV.record(store,user.id,{subject:journey.intent(d.meaning?.french||d.text),lang:d.meaning?.lang||'fr'});
      // Guardian : le moteur à règles a répondu ; Claude reformule si la clé est configurée, sinon rien ne change.
-     if(d.type==='chat'&&guardianAi.available()){const [question,answer]=state.messages.slice(-2);const text=await guardianAi.rephrase({name:user.name,question:question?.text,draft:answer?.text,facts:answer?.facts,proof:answer?.proof,action:answer?.action,snapshot:state,history:state.messages.slice(0,-2),meaning:question?.lang?{lang:question.lang,french:question.meaning}:null},{store,uid:user.id,log,timeoutMs:Math.max(3000,Math.min(8000,10500-(Date.now()-started)))});if(text)return journey.refine(store,user.id,answer.id,text);}
+     if(d.type==='chat'&&guardianAi.available()){const [question,answer]=state.messages.slice(-2);const text=await guardianAi.rephrase({name:user.name,question:question?.text,draft:answer?.text,facts:answer?.facts,proof:answer?.proof,action:answer?.action,snapshot:state,history:state.messages.slice(0,-2),meaning:question?.lang?{lang:question.lang,french:question.meaning}:null},{store,uid:user.id,log,timeoutMs:Math.max(3000,Math.min(8000,10500-(Date.now()-started)))});if(text)return journey.refine(store,user.id,answer.id,typeof text==='string'?text:text.text,text.local);}
      return state;}
  const listener=async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');if(secure)res.setHeader('Strict-Transport-Security','max-age=31536000');
