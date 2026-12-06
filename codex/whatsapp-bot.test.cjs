@@ -354,7 +354,7 @@ test('Message écrit en dioula : Guardian répond d’abord en dioula, puis en f
   });
   const t = await setup();
   try {
-    await t.post(message(AWA, 'Awa ka connexion tɛ taa kosɛbɛ')); await t.until(1);
+    await t.post(message(AWA, 'I ni ce')); await t.until(1);
     assert.match(t.sent[0].message, /I ni ce Awa ! I ka ligne ka nyi\. N bɛ i lamɛn\.\n\nEn français : Bonjour Awa ! Votre ligne va bien\./);
   } finally { t.close(); ai.setTransport(null); delete process.env.ANTHROPIC_API_KEY; }
 });
