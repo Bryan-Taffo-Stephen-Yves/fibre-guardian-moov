@@ -242,6 +242,61 @@ body:has(.journey[data-espace=client]),.journey[data-espace=client]{background:v
  .fs-arc{opacity:.8}
 }
 
+/* ================= Les autres écrans du client : le même soir, la même matière ================= */
+.journey[data-espace=client]{
+ --ec-night:radial-gradient(70% 90% at 100% 100%,color-mix(in oklab,var(--moov-accent-500) 38%,transparent) 0,transparent 60%),
+  radial-gradient(60% 70% at 0% 0%,color-mix(in oklab,var(--moov-primary-400) 35%,transparent) 0,transparent 80%),
+  linear-gradient(175deg,var(--moov-primary-900),var(--moov-primary-700) 70%,var(--moov-primary-600));
+}
+/* En-têtes de page (Appareils, Mon compte) et barre du haut du téléphone : le ciel du soir */
+.journey[data-espace=client] .device-usage .du-heading,.journey[data-espace=client] .ch-profile{background:var(--ec-night);box-shadow:0 24px 40px -30px color-mix(in srgb,var(--moov-primary-900) 70%,transparent)}
+.journey[data-espace=client] .device-usage .du-heading h1,.journey[data-espace=client] .ch-profile :is(h1,h2,strong){font-family:var(--ec-display);letter-spacing:-.02em}
+@media(max-width:760px){
+ .journey[data-espace=client] .j-header{background:linear-gradient(175deg,var(--moov-primary-900),var(--moov-primary-700));border:0;box-shadow:none}
+ .journey[data-espace=client] .j-header .j-breadcrumb strong{font-family:var(--ec-display);font-size:21px;letter-spacing:-.02em}
+}
+.journey[data-espace=client] .ch-plan{background:color-mix(in srgb,var(--moov-primary-900) 35%,transparent);border:0;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--moov-white) 16%,transparent)}
+
+/* Le fil conducteur : la lumière de la fibre court le long du bas de chaque ciel */
+.journey[data-espace=client] :is(.device-usage .du-heading,.ch-profile){position:relative;overflow:hidden}
+.journey[data-espace=client] :is(.device-usage .du-heading,.ch-profile,.ae-hero .fs-wrap)::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;pointer-events:none;
+ background:linear-gradient(90deg,transparent 0,var(--moov-accent-500) 50%,transparent 100%) no-repeat;background-size:38% 100%;
+ filter:drop-shadow(0 0 6px var(--moov-accent-500));animation:ec-fibre 3.2s linear infinite}
+@keyframes ec-fibre{from{background-position:-60% 0}to{background-position:160% 0}}
+@media(prefers-reduced-motion:reduce){.journey[data-espace=client] :is(.device-usage .du-heading,.ch-profile,.ae-hero .fs-wrap)::after{animation:none;background-position:50% 0}}
+
+/* Toutes les cartes : blanches, très arrondies, posées */
+.journey[data-espace=client] .j-main :is(.du-card,.du-metric:not(.featured),.du-history,.j-card,.ch-group,.fg-pli,.j-chat-page){
+ border:0;border-radius:var(--ec-r);background:var(--moov-surface);box-shadow:var(--ec-lift-2),var(--ec-rim)}
+.journey[data-espace=client] .j-main .du-history .j-card{box-shadow:none}
+/* La carte « Utilisé en ce moment » : un morceau de ciel */
+.journey[data-espace=client] .j-main .du-metric.featured{border:0;border-radius:var(--ec-r);background:var(--ec-night);box-shadow:var(--ec-lift-3)}
+.journey[data-espace=client] .j-main .du-metric strong{font-family:var(--ec-display);letter-spacing:-.03em}
+.journey[data-espace=client] .j-main :is(.du-card,.ch-group,.j-card) h2{font-family:var(--ec-display);letter-spacing:-.02em}
+.journey[data-espace=client] .j-main .ch-section-title{font:700 22px/1.1 var(--ec-display);letter-spacing:-.02em}
+
+/* Messages : pas de liseré de couleur à gauche ; le « non lu » se dit par une lueur chaude et un point */
+:root:not([data-mode=dark]) .journey[data-espace=client] .j-main .j-inbox-item{box-shadow:var(--ec-lift-2),var(--ec-rim)}
+:root:not([data-mode=dark]) .journey[data-espace=client] .j-main .j-inbox-item.unread{
+ background:radial-gradient(90% 70% at 0% 0%,color-mix(in oklab,var(--moov-accent-100) 75%,transparent),transparent 70%),var(--moov-surface);
+ box-shadow:var(--ec-lift-2),var(--ec-rim)}
+.journey[data-espace=client] .j-inbox .j-heading h1{font:700 30px/1.05 var(--ec-display);letter-spacing:-.03em;text-wrap:balance}
+
+/* Choix à onglets (Écrire / Parler, Toutes / Non lues) : un vrai interrupteur */
+.journey[data-espace=client] .j-main :is(.j-guardian-modes,.du-tabs){padding:5px;border:0;border-radius:18px;background:color-mix(in oklab,var(--moov-neutral-150) 70%,var(--ec-paper));box-shadow:inset 0 1px 3px color-mix(in srgb,var(--moov-primary-900) 10%,transparent)}
+.journey[data-espace=client] .j-main :is(.j-guardian-modes,.du-tabs) :is(button,[role=tab]){border-radius:14px;font-weight:650}
+.journey[data-espace=client] .j-main .j-guardian-modes .is-on,.journey[data-espace=client] .j-main .du-tabs :is(.active,[aria-selected=true],[aria-pressed=true]){background:var(--moov-surface);color:var(--moov-primary-700);box-shadow:var(--ec-lift-1)}
+
+/* Boutons secondaires : teintés et bombés, jamais un simple contour gris */
+.journey[data-espace=client] .j-main :is(.j-heading>.j-button,.du-list-footer .j-button,.ch-logout,.j-inbox-item .j-button){
+ border:0;border-radius:16px;background:var(--moov-primary-50);color:var(--moov-primary-700);font-weight:650;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--moov-primary-500) 14%,transparent)}
+.journey[data-espace=client] .j-main .ch-logout{color:var(--moov-danger-700);background:var(--moov-danger-50);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--moov-danger-500) 16%,transparent)}
+
+/* Guardian : la discussion, avec la même lumière */
+.journey[data-espace=client] .j-chat-page header{background:var(--moov-surface)}
+.journey[data-espace=client] .j-chat-page header strong{font-family:var(--ec-display)}
+.journey[data-espace=client] .j-chat-page .j-chat-log{background:linear-gradient(180deg,var(--moov-surface),color-mix(in oklab,var(--ec-paper) 60%,var(--moov-surface)))}
+
 /* ---------- Mode sombre : la nuit tombe aussi sur le papier (gris du mode sombre --dk-*, voir design-system.css) ---------- */
 :root[data-mode=dark] .journey[data-espace=client]{--ec-paper:var(--dk-page);--ec-ink:var(--moov-ink);--ec-muted:var(--moov-text-muted);--ec-rim:inset 0 1px 0 color-mix(in srgb,var(--ds-white) 6%,transparent)}
 :root[data-mode=dark] .journey[data-espace=client] .fs-wrap{--moov-white:var(--ds-white)}
