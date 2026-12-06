@@ -127,4 +127,7 @@ test('Langues locales : une traduction qui invente un chiffre est écartée, la 
  assert.equal(L.frenchish('Mon internet ne marche plus'),true);
  assert.equal(L.frenchish('N internet’n w’a yo junman'),false);
  assert.equal(L.frenchish('Bonjour'),true,'un seul mot : on ne dérange pas Claude');
+ assert.equal(L.frenchish('Hello'),false,'un bonjour en anglais part chez Claude');
+ assert.equal(L.frenchish('Hi, my internet is not working'),false);
+ assert.equal(L.frenchish('Mon wifi est slow'),true,'du français mélangé reste du français');
 });

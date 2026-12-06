@@ -274,7 +274,7 @@ function act(s,uid,d){return s.transaction(()=>{let st=get(s,uid);insist(st,'Dé
   audit(st,'prevention.booked',day(slot.at));
  }else if(d.type==='chat'){
   // d.meaning est ajouté par le serveur (langues.cjs ou Claude), jamais accepté tel quel du navigateur (voir pilot-server).
-  const text=paragraph(d.text,'Message',1200),meaning=d.meaning&&['fr','nouchi','dioula','baoule','agni','autre'].includes(d.meaning.lang)?{lang:d.meaning.lang,french:String(d.meaning.french||'').slice(0,300)}:null,fault=sharedFault(s,uid);
+  const text=paragraph(d.text,'Message',1200),meaning=d.meaning&&['fr','nouchi','dioula','baoule','agni','en','autre'].includes(d.meaning.lang)?{lang:d.meaning.lang,french:String(d.meaning.french||'').slice(0,300)}:null,fault=sharedFault(s,uid);
   const said=meaning?.french?text+' '+meaning.french:text,reply=intent(said)==='conso'&&!fault?consoReply(s,uid,st):diagnostic(st,said,fault);
   const voice=meaning?.lang==='dioula'?langues.voice(langues.voiceKey({fault,action:reply.action,state:snapshot(st).metrics.state,greeting:/^\s*(bonjour|salut|i ni|a ni)/i.test(text)&&text.length<40})):null;
   st.messages.push({id:id(),role:'user',text,...(meaning&&meaning.lang!=='fr'?{lang:meaning.lang,meaning:meaning.french||null}:{})},{id:id(),role:'assistant',text:reply.message,facts:reply.facts,action:reply.action,...(reply.proof?{proof:reply.proof}:{}),...(voice?{voice}:{})});st.messages=st.messages.slice(-30);

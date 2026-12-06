@@ -358,3 +358,19 @@ test('Message écrit en dioula : Guardian répond d’abord en dioula, puis en f
     assert.match(t.sent[0].message, /I ni ce Awa ! I ka ligne ka nyi\. N bɛ i lamɛn\.\n\nEn français : Bonjour Awa ! Votre ligne va bien\./);
   } finally { t.close(); ai.setTransport(null); delete process.env.ANTHROPIC_API_KEY; }
 });
+
+test('Bonjour en anglais : Guardian répond d’abord en anglais, puis en français', async () => {
+  const ai = require('./guardian-ai.cjs'), reply = text => ({ok: true, json: async () => ({stop_reason: 'end_turn', content: [{type: 'text', text}]})});
+  process.env.ANTHROPIC_API_KEY = 'sk-ant-test-0000000000000000000000';
+  ai.setTransport(async (url, init) => {
+    const b = JSON.parse(init.body);
+    if (b.output_config?.format?.schema?.properties?.lang) return reply(JSON.stringify({lang: 'en', french: 'Bonjour.'}));
+    assert.match(b.system, /a écrit en anglais/);
+    return reply(JSON.stringify({reponse: 'Bonjour Awa ! Votre ligne va bien. Je vous écoute.', traduction: 'Hello Awa! Your line is working well. I am listening.'}));
+  });
+  const t = await setup();
+  try {
+    await t.post(message(AWA, 'Hello')); await t.until(1);
+    assert.match(t.sent[0].message, /Hello Awa! Your line is working well\. I am listening\.\n\nEn français : Bonjour Awa !/);
+  } finally { t.close(); ai.setTransport(null); delete process.env.ANTHROPIC_API_KEY; }
+});
