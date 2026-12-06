@@ -342,6 +342,9 @@ function createGuardianServer(options={}){
     if(route==='/api/noc/acces'&&method==='POST')return json(res,AC.decide(store,user.id,await body(req,2048)));
     if(route==='/api/noc/welcome'&&method==='GET'){const r=WEL.list(store,user.id);DP.seen(store,user.id,'welcome');return json(res,r);}
     if(route==='/api/noc/welcome'&&method==='POST')return json(res,WEL.operate(store,user.id,await body(req,2048)));
+    // Installations confiées au technicien connecté (compte terrain) : il part, puis déclare la fibre posée.
+    if(route==='/api/tech/installations'&&method==='GET')return json(res,WEL.missions(store,user.id));
+    if(route==='/api/tech/installations'&&method==='POST')return json(res,WEL.fieldAct(store,user.id,await body(req,2048)));
     if(route==='/api/noc/join'&&method==='POST')return json(res,noc.join(store,user.id,await body(req,4096)));
     // Le réseau d'où vient cet appareil (Wi-Fi de la box Moov ou données mobiles), pour le prévenir sur l'accueil. Rien n'est gardé.
     if(route==='/api/journey/network'&&method==='GET'){store.rate('net:'+user.id,120,600000);const n=await VT.network(ip(req));return json(res,{place:n.place||null,operator:n.operator||null});}

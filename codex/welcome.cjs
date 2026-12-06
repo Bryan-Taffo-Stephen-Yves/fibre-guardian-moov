@@ -18,15 +18,24 @@ const NEAR={Abobo:'Cocody',Adjamé:'Cocody',Attécoubé:'Yopougon',Plateau:'Marc
 function migrate(s){s.db.exec(`
  CREATE TABLE IF NOT EXISTS fibre_welcome(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,plan TEXT NOT NULL,commune TEXT NOT NULL,quartier TEXT NOT NULL,status TEXT NOT NULL,id_photo TEXT,home_photo TEXT,note TEXT,deadline INTEGER,slot INTEGER,tech TEXT,checked_by TEXT REFERENCES users(id),rating INTEGER,comment TEXT,events TEXT NOT NULL DEFAULT '[]',created INTEGER NOT NULL,updated INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS fibre_welcome_user ON fibre_welcome(user_id,created);
- `);}
+ `);
+ // Heure de départ du technicien : le client suit son trajet sur la carte, comme pour une réparation.
+ try{s.db.exec('ALTER TABLE fibre_welcome ADD COLUMN departed INTEGER');}catch{}}
 
 const plans=()=>require('./journey-store.cjs').PLANS;
 const text=(v,label,max)=>{insist(typeof v==='string'&&v.trim().length>=2&&v.trim().length<=max&&!/[\u0000-\u001f<>]/.test(v),label+' à préciser.');return v.trim();};
 function photo(v){insist(typeof v==='string'&&v.length<MAX_PHOTO&&/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(v),'Photo JPEG ou PNG de moins de 350 Ko requise.');return v;}
 const shortName=name=>{const p=String(name||'').trim().split(/\s+/).filter(Boolean);return p.length?p[0]+(p[1]?' '+p[1][0].toUpperCase()+'.':''):'Client';};
-function techFor(commune){const T=require('./noc-store.cjs').TECHS;const t=T.find(x=>x.zone===commune)||T.find(x=>x.zone===(NEAR[commune]||'Cocody'))||T[0];return {id:t.id,name:t.name,team:t.team,rating:t.rating,missions:t.missions};}
+function techFor(commune){const T=require('./noc-store.cjs').TECHS;const t=T.find(x=>x.zone===commune)||T.find(x=>x.zone===(NEAR[commune]||'Cocody'))||T[0];return {id:t.id,name:t.name,team:t.team,rating:t.rating,missions:t.missions,zone:t.zone,phone:t.phone,vehicle:t.vehicle};}
+// Trajet de démonstration, le même que pour une réparation (noc-store.cjs) ; la carte du quartier de l'agence du technicien.
+const TRIP=()=>require('./noc-store.cjs').TRIP_MS,MAP={Yopougon:'YOP-07',Cocody:'COC-03',Marcory:'MAR-02'};
+function trip(row,now){if(row.status!=='en_route'||!row.departed)return null;const t=JSON.parse(row.tech||'{}'),full=require('./noc-store.cjs').TECHS.find(x=>x.id===t.id)||{},dur=TRIP();
+ return {departedAt:row.departed,durationMs:dur,progress:Math.min(1,Math.max(0,(now-row.departed)/dur)),arrived:now-row.departed>=dur,segment:MAP[t.zone||full.zone]||'YOP-07',distanceKm:2,
+  technician:t.name,team:t.team,phone:t.phone||full.phone||'',vehicle:t.vehicle||full.vehicle||'',rating:t.rating,missions:t.missions};}
 // Trois jours ouvrés à partir de demain, matin ou après-midi.
 function slots(now=Date.now()){const out=[],d=new Date(now);d.setHours(0,0,0,0);while(out.length<6){d.setDate(d.getDate()+1);if(d.getDay()===0)continue;out.push(d.getTime()+8*HOUR,d.getTime()+14*HOUR);}return out;}
+const DAYF=new Intl.DateTimeFormat('fr-FR',{timeZone:'Africa/Abidjan',weekday:'long',day:'numeric',month:'long'});
+const slotLabel=at=>DAYF.format(at)+(new Date(at).getHours()<12?', le matin':', l’après-midi');
 function log(row,what,now){const e=JSON.parse(row.events||'[]');e.push({at:now,what});return JSON.stringify(e.slice(-30));}
 const current=(s,uid)=>s.get('SELECT * FROM fibre_welcome WHERE user_id=? ORDER BY created DESC LIMIT 1',uid);
 
@@ -35,7 +44,7 @@ function view(row,now=Date.now()){
  return {id:row.id,status:row.status,step,steps:STEPS.map(([id,label])=>({id,label})),plan,commune:row.commune,quartier:row.quartier,
   photos:{id:!!row.id_photo,home:!!row.home_photo},note:row.note||'',deadline:row.deadline,late:row.status==='verification'&&now>row.deadline,
   slot:row.slot,tech:row.tech?JSON.parse(row.tech):null,rating:row.rating,events:JSON.parse(row.events||'[]'),created:row.created,
-  slots:row.status==='rdv'?slots(now):[]};
+  slots:row.status==='rdv'?slots(now):[],trip:trip(row,now)};
 }
 
 // Côté client.
@@ -64,6 +73,8 @@ function act(s,uid,d,now=Date.now()){return s.transaction(()=>{
   insist(slots(now).includes(d.at),'Choisissez un des créneaux proposés.');
   const tech=techFor(row.commune);
   s.run("UPDATE fibre_welcome SET slot=?,tech=?,status='planifie',events=?,updated=? WHERE id=?",d.at,JSON.stringify(tech),log(row,'Rendez-vous choisi, '+tech.name+' viendra installer la fibre',now),now,row.id);
+  const name=s.get('SELECT name FROM users WHERE id=?',uid)?.name;
+  tellTech(s,{...row,tech:JSON.stringify(tech)},'mission','Nouvelle installation fibre',shortName(name)+' · '+row.commune+', '+row.quartier+' · '+slotLabel(d.at)+'.');
  }else if(d.action==='cancel'){
   insist(['dossier','a_corriger','verification','rdv','planifie'].includes(row.status),'Le technicien est déjà en route : appelez Moov pour annuler.',409);
   s.run("UPDATE fibre_welcome SET status='annule',id_photo=NULL,home_photo=NULL,events=?,updated=? WHERE id=?",log(row,'Commande annulée',now),now,row.id);
@@ -86,9 +97,17 @@ function activate(s,uid){const J=require('./journey-store.cjs'),row=current(s,ui
  return st;}
 
 // Chaque étape décidée par Moov arrive aussi dans « Mes messages » du client (et sur son téléphone si les alertes sont activées, push.cjs).
-function tell(s,row,step,title,body,now){const J=require('./journey-store.cjs'),st=J.get(s,row.user_id);if(!st)return;st.notifications=st.notifications||[];
+function tell(s,row,step,title,body,now){const J=require('./journey-store.cjs'),st=J.get(s,row.user_id);
+ if(!st){push(s,row.user_id,'welcome:'+row.id+':'+step,title,body,'./?section=bienvenue');return;}st.notifications=st.notifications||[];
  const key='welcome:'+row.id+':'+step;if(st.notifications.some(n=>n.key===key))return;
  st.notifications.unshift({key,home:'home-1',at:now,title,body,page:'bienvenue',read:false});st.notifications=st.notifications.slice(0,100);J.put(s,row.user_id,st);}
+
+// Notification sur le téléphone (push.cjs), une seule fois par clé. Rien si les alertes ne sont pas activées.
+function push(s,uid,key,title,body,url){try{if(!s.run('INSERT OR IGNORE INTO push_sent VALUES(?,?)','w|'+uid+'|'+key,Date.now()).changes)return;
+ require('./push.cjs').toUser(s,uid,{title,body,tag:key,url}).catch(()=>{});}catch{}}
+// Le technicien désigné est prévenu sur son téléphone (comptes terrain de noc-workspace.cjs).
+function tellTech(s,row,key,title,body){const t=JSON.parse(row.tech||'null');if(!t)return;
+ try{for(const f of s.all('SELECT user_id FROM noc_field_accounts WHERE technician_id=?',t.id))push(s,f.user_id,'welcome:'+row.id+':'+key,title,body,'./?portal=moov');}catch{}}
 
 // Côté équipe Moov : les dossiers à vérifier et les installations à suivre.
 function list(s,uid,now=Date.now()){
@@ -112,17 +131,42 @@ function operate(s,uid,d,now=Date.now()){return s.transaction(()=>{
   const note=text(d.note,'Ce qu’il faut refaire',200);
   s.run("UPDATE fibre_welcome SET status='a_corriger',note=?,id_photo=NULL,home_photo=NULL,checked_by=?,events=?,updated=? WHERE id=?",note,uid,log(row,'Le conseiller demande une nouvelle photo',now),now,row.id);
   tell(s,row,'photo:'+now,'Une photo à refaire','Le conseiller vous demande : '+note,now);
- }else if(d.action==='depart'){
-  insist(row.status==='planifie','Le rendez-vous n’est pas encore fixé.',409);
-  s.run("UPDATE fibre_welcome SET status='en_route',events=?,updated=? WHERE id=?",log(row,JSON.parse(row.tech).name+' est en route vers chez vous',now),now,row.id);
-  tell(s,row,'route','Votre technicien arrive',JSON.parse(row.tech).name+' est en route pour installer votre fibre. Restez joignable.',now);
- }else if(d.action==='done'){
-  insist(row.status==='en_route','Le technicien n’est pas encore parti.',409);
-  // Les photos du dossier ne servent plus : elles sont effacées une fois la fibre posée.
-  s.run("UPDATE fibre_welcome SET status='installe',id_photo=NULL,home_photo=NULL,events=?,updated=? WHERE id=?",log(row,'Fibre installée et testée : bienvenue chez Moov',now),now,row.id);
-  tell(s,row,'installe','Votre fibre est installée','Ouvrez « Dossier de ma fibre » pour commencer avec Guardian.',now);
- }else insist(false,'Action inconnue.');
+ }else if(d.action==='depart'||d.action==='done')advance(s,row,d.action,now);
+ else insist(false,'Action inconnue.');
  return list(s,uid,now);
 });}
 
-module.exports={migrate,STEPS,ZONE,slots,techFor,view,state,act,activate,list,operate};
+// Départ et fin d'installation : mêmes règles pour l'équipe Moov (au bureau) et pour le technicien (sur le terrain).
+function advance(s,row,action,now){
+ const t=JSON.parse(row.tech||'{}');
+ if(action==='depart'){
+  insist(row.status==='planifie','Le rendez-vous n’est pas encore fixé.',409);
+  s.run("UPDATE fibre_welcome SET status='en_route',departed=?,events=?,updated=? WHERE id=?",now,log(row,t.name+' est en route vers chez vous',now),now,row.id);
+  tell(s,row,'route','Votre technicien arrive',t.name+' est en route pour installer votre fibre. Suivez son trajet en direct dans l’application.',now);
+ }else{
+  insist(row.status==='en_route','Le technicien n’est pas encore parti.',409);
+  // Les photos du dossier ne servent plus : elles sont effacées une fois la fibre posée.
+  s.run("UPDATE fibre_welcome SET status='installe',id_photo=NULL,home_photo=NULL,events=?,updated=? WHERE id=?",log(row,'Fibre installée et testée par '+t.name+' : bienvenue chez Moov',now),now,row.id);
+  tell(s,row,'installe','Votre fibre est installée','Bienvenue chez Moov ! Notez l’installation de '+String(t.name||'votre technicien').split(' ')[0]+' et commencez avec Guardian.',now);
+ }
+}
+
+// Côté technicien : les installations qui lui sont confiées (compte terrain), et seulement celles-là.
+function fieldOf(s,uid){const f=s.get('SELECT technician_id FROM noc_field_accounts WHERE user_id=?',uid);insist(f,'Réservé aux techniciens Moov.',403);return f.technician_id;}
+function missions(s,uid,now=Date.now()){
+ const tid=fieldOf(s,uid);
+ const rows=s.all("SELECT w.*,u.name FROM fibre_welcome w JOIN users u ON u.id=w.user_id WHERE json_extract(w.tech,'$.id')=? AND (w.status IN ('planifie','en_route') OR (w.status='installe' AND w.updated>=?)) ORDER BY CASE w.status WHEN 'en_route' THEN 0 WHEN 'planifie' THEN 1 ELSE 2 END,w.slot",tid,now-DAY);
+ return {items:rows.map(r=>{const v=view(r,now);return {id:v.id,status:v.status,plan:v.plan,commune:v.commune,quartier:v.quartier,slot:v.slot,trip:v.trip,rating:v.rating,comment:r.comment||'',client:shortName(r.name),events:v.events.slice(-4)};})};
+}
+function fieldAct(s,uid,d,now=Date.now()){return s.transaction(()=>{
+ const tid=fieldOf(s,uid);
+ insist(d&&typeof d.id==='string'&&['depart','done'].includes(d.action),'Action incomplète.');
+ const row=s.get('SELECT * FROM fibre_welcome WHERE id=?',d.id);
+ insist(row&&JSON.parse(row.tech||'{}').id===tid,'Installation introuvable.',404);
+ // Sur le terrain, « Installation terminée » se dit une fois arrivé chez le client.
+ if(d.action==='done')insist(row.status!=='en_route'||!row.departed||now-row.departed>=TRIP(),'Vous n’êtes pas encore arrivé chez le client.',409);
+ advance(s,row,d.action,now);
+ return missions(s,uid,now);
+});}
+
+module.exports={migrate,STEPS,ZONE,slots,techFor,view,state,act,activate,list,operate,missions,fieldAct};

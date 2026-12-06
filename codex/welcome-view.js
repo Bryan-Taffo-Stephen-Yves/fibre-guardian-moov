@@ -104,8 +104,18 @@
       days.map(d => h('div', {key: d.k, className: 'fw-day'}, h('b', null, dayName(d.at)), h('div', {className: 'fw-row'}, d.list.map(at => h('button', {key: at, type: 'button', className: 'j-button', disabled: busy, onClick: () => onSend({action: 'slot', at})}, new Date(at).getHours() < 12 ? 'Matin · 8 h à 12 h' : 'Après-midi · 14 h à 18 h'))))));
   }
 
+  // Technicien en route : le même suivi en direct que pour une réparation (live-trip.js), sur la carte de son agence.
+  function Trip({order}) {
+    const t = order.trip, ev = order.events || [];
+    const incident = {id: 'installation-' + order.id, status: 'en_route', segment: t.segment, position: {...t},
+      technician: {name: t.technician, team: t.team, phone: t.phone, vehicle: t.vehicle, rating: t.rating, missions: t.missions},
+      events: [{kind: 'dispatched', at: order.created}, {kind: 'en_route', at: t.departedAt}]};
+    return h('div', {className: 'fw-trip'}, h(FGLiveTrip.Card, {incident, job: 'installation', hero: true}));
+  }
+
   function Tech({order}) {
     const t = order.tech, A = window.FGAvatar, road = order.status === 'en_route';
+    if (road && order.trip && window.FGLiveTrip && window.FGRideMap) return h(Trip, {order});
     return h('section', {className: 'j-card fw-card fw-tech' + (road ? ' is-road' : '')},
       h('p', {className: 'fw-kicker'}, road ? 'EN ROUTE' : 'RENDEZ-VOUS CONFIRMÉ'),
       h('h2', null, road ? t.name + ' arrive chez vous' : slotText(order.slot)),
