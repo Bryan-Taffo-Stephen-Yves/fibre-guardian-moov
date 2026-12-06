@@ -6,7 +6,7 @@ const O=require('./operator-store.cjs');
 const DAY=86400000;
 // Sujets reconnus par Guardian (journey-store.cjs, intent) et leur nom pour l'équipe Moov.
 const SUBJECT={coupure:'Internet coupé',lent:'Internet lent',suivi:'Où en est le technicien',reboot:'Redémarrer la box',wifi:'Wi-Fi',voyants:'Voyants de la box',prix:'Prix et facture',upgrade:'Changer de forfait',humain:'Parler à un conseiller',resiliation:'Résilier',usage:'Usages (jeux, films, travail)',salut:'Bonjour',merci:'Merci',inconnu:'Autre demande'};
-const LANGS=['fr','nouchi','dioula','autre'];
+const LANGS=['fr','nouchi','dioula','baoule','agni','autre'];
 
 function migrate(s){s.db.exec(`
  CREATE TABLE IF NOT EXISTS voice_requests(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,at INTEGER NOT NULL,subject TEXT NOT NULL,lang TEXT NOT NULL);

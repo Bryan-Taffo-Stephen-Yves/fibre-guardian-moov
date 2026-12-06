@@ -343,3 +343,18 @@ test('Pas de lien sans technicien (coupure de courant) ni sans adresse du site ;
     assert.match(sent[0].body, /câble du quartier est coupé\.\n\nSuivez le trajet d’Awa en direct : https:\/\/fibre-guardian\.example\/codex\/\?suivi=/);
   } finally { u.close(); }
 });
+
+test('Message écrit en dioula : Guardian répond d’abord en dioula, puis en français', async () => {
+  const ai = require('./guardian-ai.cjs'), reply = text => ({ok: true, json: async () => ({stop_reason: 'end_turn', content: [{type: 'text', text}]})});
+  process.env.ANTHROPIC_API_KEY = 'sk-ant-test-0000000000000000000000';
+  ai.setTransport(async (url, init) => {
+    const b = JSON.parse(init.body);
+    if (b.output_config?.format?.schema?.properties?.lang) return reply(JSON.stringify({lang: 'dioula', french: 'Bonjour.'}));
+    return reply(JSON.stringify({reponse: 'Bonjour Awa ! Votre ligne va bien. Je vous écoute.', traduction: 'I ni ce Awa ! I ka ligne ka nyi. N bɛ i lamɛn.'}));
+  });
+  const t = await setup();
+  try {
+    await t.post(message(AWA, 'Awa ka connexion tɛ taa kosɛbɛ')); await t.until(1);
+    assert.match(t.sent[0].message, /I ni ce Awa ! I ka ligne ka nyi\. N bɛ i lamɛn\.\n\nEn français : Bonjour Awa ! Votre ligne va bien\./);
+  } finally { t.close(); ai.setTransport(null); delete process.env.ANTHROPIC_API_KEY; }
+});

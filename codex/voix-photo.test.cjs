@@ -56,7 +56,7 @@ test('Dioula : la réponse porte la phrase enregistrée qui correspond à la sit
 
 test('Avec clé : Claude traduit le nouchi, le sens guide la réponse, puis la reformulation tient compte de la langue',async()=>{
  process.env.ANTHROPIC_API_KEY=KEY;const bodies=[];
- ai.setTransport(async(url,init)=>{const b=JSON.parse(init.body);bodies.push(b);return b.output_config?.format?reply({lang:'nouchi',french:'Internet est coupé chez moi depuis ce matin.'})():reply('Je comprends, votre connexion vous inquiète. J’ai vérifié vos mesures : tout va bien de notre côté.')();});
+ ai.setTransport(async(url,init)=>{const b=JSON.parse(init.body);bodies.push(b);return b.output_config?.format?.schema?.properties?.lang?reply({lang:'nouchi',french:'Internet est coupé chez moi depuis ce matin.'})():reply({reponse:'Je comprends, votre connexion vous inquiète. J’ai vérifié vos mesures : tout va bien de notre côté.',traduction:'Ah je vois, ta connexion te fatigue. Mais j’ai regardé, tout est propre chez nous.'})();});
  const c=await client();
  try{
   await c.action({type:'chat',text:'yako, y a fohi dans ma maison depuis matin'});
@@ -65,6 +65,8 @@ test('Avec clé : Claude traduit le nouchi, le sens guide la réponse, puis la r
   assert.equal(c.state.messages.at(-2).meaning,'Internet est coupé chez moi depuis ce matin.');
   assert.match(bodies[1].messages[0].content,/écrit en nouchi ; sens : « Internet est coupé chez moi depuis ce matin\. »/);
   assert.match(c.last.text,/^Je comprends/);
+  // Nouchi écrit : la même réponse est aussi donnée en nouchi (texte seulement).
+  assert.match(bodies[1].system,/a écrit en nouchi/);assert.equal(c.last.local.lang,'nouchi');
  }finally{c.server.close();}
 });
 

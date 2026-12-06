@@ -43,16 +43,22 @@
   return h('button',{type:'button',className:'gv-toggle'+(v.enabled?' on':''),'aria-pressed':v.enabled,onClick:()=>{setEnabled(!v.enabled);},title:v.enabled?'Guardian lit ses réponses à voix haute':'Guardian ne parle pas'},h(Speaker,{on:v.enabled}),h('span',null,v.enabled?'Voix activée':'Voix'));
  }
  // Sous une réponse : l'écouter, et voir la phrase dioula quand il y en a une.
+ // La même réponse écrite dans la langue de l'abonné (baoulé, agni, dioula, nouchi). La voix, elle, reste en français.
+ const LOCAL={dioula:['dioula','dyu'],baoule:['baoulé','bci'],agni:['agni','any'],nouchi:['nouchi','fr-CI']};
+ // Juste sous la réponse française, avant ses boutons.
+ function Local({message}){
+  const loc=message.local&&LOCAL[message.local.lang]?message.local:message.voice?.text?{lang:'dioula',text:message.voice.text}:null;
+  return loc?h('p',{className:'gv-dioula',lang:LOCAL[loc.lang][1]},h('span',null,'En '+LOCAL[loc.lang][0]),loc.text):null;
+ }
  function Listen({message}){
   const v=useVoice(),playing=v.speakingId===message.id;if(!supported())return null;
   return h('div',{className:'gv-listen'},
-   message.voice?.text&&h('p',{className:'gv-dioula',lang:'dyu'},h('span',null,'En dioula'),message.voice.text),
    h('button',{type:'button',className:'gv-play'+(playing?' playing':''),onClick:()=>playing?stop():speak(message),'aria-label':playing?'Arrêter la lecture':'Écouter cette réponse'+(message.voice?.file?' en dioula':'')},h(Speaker,{on:true}),playing?'Arrêter':message.voice?.file?'Écouter en dioula':'Écouter'));
  }
  // Sous un message de l'abonné écrit en nouchi ou en dioula : ce que Guardian a compris.
  function Meaning({message}){
   if(!message.lang||!message.meaning)return null;
-  return h('small',{className:'gv-meaning'},({nouchi:'Nouchi',dioula:'Dioula'})[message.lang]||'Compris','. Guardian a compris : « '+message.meaning+' »');
+  return h('small',{className:'gv-meaning'},({nouchi:'Nouchi',dioula:'Dioula',baoule:'Baoulé',agni:'Agni'})[message.lang]||'Compris','. Guardian a compris : « '+message.meaning+' »');
  }
 
  // Photo de la box : image réduite (1024 px) envoyée au serveur, et lecture locale de secours.
@@ -74,5 +80,5 @@
    h('button',{type:'button',className:className||'j-button gv-photo',disabled,onClick:()=>input.current?.click(),'aria-label':label||'Envoyer une photo de ma box',title:'Photo de ma box'},h(Camera),label&&h('span',null,label)));
  }
 
- window.FGVoice={speak,stop,unlock,useVoice,setEnabled,isEnabled:()=>enabled,Toggle,Listen,Meaning,PhotoButton,Camera,prepare};
+ window.FGVoice={speak,stop,unlock,Local,useVoice,setEnabled,isEnabled:()=>enabled,Toggle,Listen,Meaning,PhotoButton,Camera,prepare};
 })();

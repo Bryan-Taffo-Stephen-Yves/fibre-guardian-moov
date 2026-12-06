@@ -46,7 +46,7 @@ function context({name,question,draft,facts,proof,action,snapshot,history,meanin
  const lines=[...(facts||[]),...(proof?.measured||[])].map(f=>f.label+' : '+f.value);
  const past=(history||[]).slice(-6).map(x=>(x.role==='user'?'Abonné':'Guardian')+' : '+x.text);
  return {measures,lines,past,
-  user:'Prénom de l’abonné : '+(name||'inconnu')+'\n\nMesures de sa box, à l’instant :\n'+measures.join('\n')+'\n\nPoints vérifiés :\n'+(lines.join('\n')||'aucun')+(past.length?'\n\nDébut de la conversation :\n'+past.join('\n'):'')+'\n\nAction proposée par Fibre Guardian : '+(ACTIONS[action]||'aucune, seulement expliquer')+'\n\nRéponse validée à reformuler :\n« '+draft+' »\n\nMessage de l’abonné :\n« '+question+' »'+(meaning&&meaning.lang!=='fr'?'\n(écrit en '+meaning.lang+' ; sens : « '+meaning.french+' ». Réponds en français simple, sans te moquer de sa façon de parler.)':'')};
+  user:'Prénom de l’abonné : '+(name||'inconnu')+'\n\nMesures de sa box, à l’instant :\n'+measures.join('\n')+'\n\nPoints vérifiés :\n'+(lines.join('\n')||'aucun')+(past.length?'\n\nDébut de la conversation :\n'+past.join('\n'):'')+'\n\nAction proposée par Fibre Guardian : '+(ACTIONS[action]||'aucune, seulement expliquer')+'\n\nRéponse validée à reformuler :\n« '+draft+' »\n\nMessage de l’abonné :\n« '+question+' »'+(meaning&&meaning.lang!=='fr'?'\n(écrit en '+meaning.lang+' ; sens : « '+meaning.french+' ». Ne te moque jamais de sa façon de parler.)':'')};
 }
 
 const SYSTEM='Tu es Guardian, l’assistant de Moov Africa Côte d’Ivoire pour les abonnés à la fibre. Tu parles à un abonné qui n’est pas technicien.\n'+
@@ -82,15 +82,15 @@ const text=msg=>(msg?.content||[]).filter(b=>b.type==='text').map(b=>b.text).joi
 function json(msg){try{return JSON.parse(text(msg));}catch{return null;}}
 
 // Comprendre le nouchi, le dioula ou un français très familier : le sens en français simple sert au moteur à règles.
-const UNDERSTAND='Tu aides Guardian, l’assistant fibre de Moov Africa Côte d’Ivoire, à comprendre les messages des abonnés. Ils écrivent en français, en nouchi (argot ivoirien) ou en dioula, parfois mélangés.\n'+
+const UNDERSTAND='Tu aides Guardian, l’assistant fibre de Moov Africa Côte d’Ivoire, à comprendre les messages des abonnés. Ils écrivent en français, en nouchi (argot ivoirien), en dioula, en baoulé ou en agni, parfois mélangés.\n'+
  'Donne la langue principale du message et son sens en français standard simple, en une ou deux phrases courtes, à la première personne comme si l’abonné parlait. Garde les chiffres tels quels, n’ajoute rien qui ne soit pas dans le message. Si le message est déjà en français standard, recopie-le.';
-const UNDERSTAND_SCHEMA={type:'object',properties:{lang:{type:'string',enum:['fr','nouchi','dioula','autre']},french:{type:'string'}},required:['lang','french'],additionalProperties:false};
+const UNDERSTAND_SCHEMA={type:'object',properties:{lang:{type:'string',enum:['fr','nouchi','dioula','baoule','agni','autre']},french:{type:'string'}},required:['lang','french'],additionalProperties:false};
 async function understand(message,{store,uid,log=()=>{},timeoutMs=4500}={}){
  if(!available()||!message)return null;
  if(!budget(store,uid))return null;
  const msg=await send({max_tokens:600,output_config:{effort:'low',format:{type:'json_schema',schema:UNDERSTAND_SCHEMA}},system:UNDERSTAND,messages:[{role:'user',content:'Message de l’abonné : « '+String(message).slice(0,1200)+' »'}]},{timeoutMs,log,what:'la compréhension du message'});
  const r=json(msg);
- if(!r||!['fr','nouchi','dioula','autre'].includes(r.lang)||typeof r.french!=='string')return null;
+ if(!r||!['fr','nouchi','dioula','baoule','agni','autre'].includes(r.lang)||typeof r.french!=='string')return null;
  const french=r.french.trim();
  if(french.length<2||french.length>300||/[*#`|]/.test(french)||FORBIDDEN.test(french))return null;
  return {lang:r.lang,french};
@@ -135,24 +135,37 @@ async function supervise({question,draft,etat},{store,uid,log=()=>{},timeoutMs=T
  return g.text;
 }
 
+// Langues locales : Guardian répond aussi par écrit dans la langue de l'abonné (la voix reste en français).
+const LOCAL={nouchi:'nouchi (le français populaire d’Abidjan, poli et sans grossièreté)',dioula:'dioula de Côte d’Ivoire',baoule:'baoulé',agni:'agni'};
+const LOCAL_SCHEMA={type:'object',properties:{reponse:{type:'string'},traduction:{type:'string'}},required:['reponse','traduction'],additionalProperties:false};
+// La traduction suit les mêmes garde-fous que la réponse : aucun chiffre nouveau, pas de mise en forme, pas de mot interdit.
+function guardLocal(text,french){
+ if(typeof text!=='string')return null;const t=text.trim();
+ if(t.length<4||t.length>500||/[*#`_>|]|\n\s*[-•]/.test(t)||FORBIDDEN.test(t))return null;
+ const allowed=new Set(['0','1','2','3',...numbers(french)]);
+ return numbers(t).every(n=>allowed.has(n)||allowed.has(String(+n)))?t:null;
+}
 // Renvoie le texte rédigé, ou null pour garder la réponse du moteur à règles.
+// Message écrit dans une langue locale : renvoie {text, local:{lang,text}} (local vaut null si la traduction ne passe pas les garde-fous).
 async function rephrase(input,{store,uid,log=()=>{},timeoutMs=TIMEOUT_MS}={}){
  if(!available()||!input?.draft||!input?.question)return null;
  if(!budget(store,uid))return null;
- const c=context(input);
+ const c=context(input),lang=LOCAL[input.meaning?.lang]?input.meaning.lang:null;
  try{
   const res=await transport(API,{method:'POST',signal:AbortSignal.timeout(timeoutMs),headers:{'content-type':'application/json','x-api-key':process.env.ANTHROPIC_API_KEY,'anthropic-version':'2023-06-01','anthropic-beta':'server-side-fallback-2026-07-01'},
-   body:JSON.stringify({model:MODEL(),max_tokens:2000,output_config:{effort:'low'},system:SYSTEM,messages:[{role:'user',content:c.user}],fallbacks:'default'})});
+   body:JSON.stringify({model:MODEL(),max_tokens:2000,output_config:{effort:'low',...(lang?{format:{type:'json_schema',schema:LOCAL_SCHEMA}}:{})},system:lang?SYSTEM+'\nL’abonné a écrit en '+LOCAL[lang]+'. Donne « reponse » : ta réponse en français, avec les règles ci-dessus ; et « traduction » : la même réponse dans sa langue ('+LOCAL[lang]+'), aussi courte, avec les mêmes chiffres, en le vouvoyant si sa langue le permet. Si tu ne connais pas assez bien cette langue pour un mot, garde le mot français.':SYSTEM,messages:[{role:'user',content:c.user}],fallbacks:'default'})});
   if(!res.ok){log('Guardian : réponse Claude refusée ('+res.status+'), réponse du moteur gardée.');return null;}
   const msg=await res.json();
   if(msg.stop_reason==='refusal'||msg.stop_reason==='max_tokens')return null;
-  const text=(msg.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('').trim();
+  const raw=(msg.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('').trim();
+  let text=raw,local=null;
+  if(lang){let r=null;try{r=JSON.parse(raw);}catch{}if(!r||typeof r.reponse!=='string'){log('Guardian : réponse en langue locale illisible, réponse du moteur gardée.');return null;}text=r.reponse.trim();const t=guardLocal(r.traduction,text);if(t)local={lang,text:t};else log('Guardian : traduction en '+lang+' écartée (garde-fou), réponse en français seulement.');}
   const g=guard(text,[input.draft,...c.measures,...c.lines]);
   // Une supposition reste une supposition : Claude ne doit pas effacer le « je ne peux pas encore conclure ».
   if(g.ok&&/pas encore (conclure|le prouver)/.test(input.draft)&&!/conclu|prouv|certain|sûr|vérifi|test/i.test(text)){log('Guardian : garde-fou (prudence effacée), réponse du moteur gardée.');return null;}
   if(!g.ok){log('Guardian : garde-fou ('+g.why+'), réponse du moteur gardée.');return null;}
-  return g.text;
+  return lang?{text:g.text,local}:g.text;
  }catch(e){log('Guardian : Claude indisponible ('+(e.name==='TimeoutError'?'délai dépassé':e.message)+'), réponse du moteur gardée.');return null;}
 }
 
-module.exports={available,rephrase,understand,readLeds,supervise,guard,setTransport,SYSTEM,SUPERVISE};
+module.exports={LOCAL,guardLocal,available,rephrase,understand,readLeds,supervise,guard,setTransport,SYSTEM,SUPERVISE};

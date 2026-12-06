@@ -401,7 +401,9 @@ async function handle(s, cfg, payload, {chat, photo = null, origin = '', fetchIm
   const human = said?.action === 'tracking' && journey.intent(text) === 'humain' ? HUMAN : '';
   // Pendant l'intervention, le lien de suivi suit la réponse (sauf après « merci », qui clôt la conversation).
   const track = said?.action === 'tracking' && journey.intent(text) !== 'merci' ? trackLine(s, user, cfg.origin) : '';
-  const out = await answer(s, cfg, m, echo + human + forWhatsApp(said, cfg.origin) + track, journey.intent(text) === 'merci' ? null : menuFor(said, text), fetchImpl);
+  // Message écrit en baoulé, agni, dioula ou nouchi : Guardian répond d'abord dans cette langue, puis en français.
+  const reply = said?.local?.text ? said.local.text + '\n\nEn français : ' + forWhatsApp(said, cfg.origin) : forWhatsApp(said, cfg.origin);
+  const out = await answer(s, cfg, m, echo + human + reply + track, journey.intent(text) === 'merci' ? null : menuFor(said, text), fetchImpl);
   return heard ? speakBack(cfg, m.phone, forWhatsApp(said, ''), out, fetchImpl) : out;
 }
 

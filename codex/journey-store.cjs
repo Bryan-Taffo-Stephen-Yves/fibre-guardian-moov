@@ -274,7 +274,7 @@ function act(s,uid,d){return s.transaction(()=>{let st=get(s,uid);insist(st,'Dé
   audit(st,'prevention.booked',day(slot.at));
  }else if(d.type==='chat'){
   // d.meaning est ajouté par le serveur (langues.cjs ou Claude), jamais accepté tel quel du navigateur (voir pilot-server).
-  const text=paragraph(d.text,'Message',1200),meaning=d.meaning&&['fr','nouchi','dioula','autre'].includes(d.meaning.lang)?{lang:d.meaning.lang,french:String(d.meaning.french||'').slice(0,300)}:null,fault=sharedFault(s,uid);
+  const text=paragraph(d.text,'Message',1200),meaning=d.meaning&&['fr','nouchi','dioula','baoule','agni','autre'].includes(d.meaning.lang)?{lang:d.meaning.lang,french:String(d.meaning.french||'').slice(0,300)}:null,fault=sharedFault(s,uid);
   const said=meaning?.french?text+' '+meaning.french:text,reply=intent(said)==='conso'&&!fault?consoReply(s,uid,st):diagnostic(st,said,fault);
   const voice=meaning?.lang==='dioula'?langues.voice(langues.voiceKey({fault,action:reply.action,state:snapshot(st).metrics.state,greeting:/^\s*(bonjour|salut|i ni|a ni)/i.test(text)&&text.length<40})):null;
   st.messages.push({id:id(),role:'user',text,...(meaning&&meaning.lang!=='fr'?{lang:meaning.lang,meaning:meaning.french||null}:{})},{id:id(),role:'assistant',text:reply.message,facts:reply.facts,action:reply.action,...(reply.proof?{proof:reply.proof}:{}),...(voice?{voice}:{})});st.messages=st.messages.slice(-30);
@@ -384,5 +384,6 @@ function boxPhoto(s,uid,d,reading){return s.transaction(()=>{const st=get(s,uid)
  const dioula=st.messages.filter(m=>m.role==='user').at(-1)?.lang==='dioula',voice=dioula&&r.verdict?langues.voice(langues.voiceKey({verdict:r.verdict})):null;
  st.messages.push({id:id(),role:'user',text:'Voici une photo de ma box.',photo:true},{id:id(),role:'assistant',text:r.message,facts:r.facts,action:r.action,verdict:r.verdict,concord:r.concord,...(voice?{voice}:{})});st.messages=st.messages.slice(-30);
  audit(st,'photo.read',(reading.source==='claude'?'Lecture Guardian':'Lecture sur le téléphone')+' · '+(r.verdict||'à reprendre')+' · photo non conservée');st.version++;put(s,uid,st);return snapshotFor(s,uid,st);});}
-function refine(s,uid,messageId,text){const st=get(s,uid);if(!st)return null;const m=st.messages.find(x=>x.id===messageId&&x.role==='assistant');if(!m)return snapshotFor(s,uid,st);m.text=text;put(s,uid,st);return snapshotFor(s,uid,st);}
+// local : la même réponse écrite dans la langue de l'abonné (baoulé, agni, dioula, nouchi), rédigée par Claude et vérifiée (guardian-ai.cjs).
+function refine(s,uid,messageId,text,local=null){const st=get(s,uid);if(!st)return null;const m=st.messages.find(x=>x.id===messageId&&x.role==='assistant');if(!m)return snapshotFor(s,uid,st);m.text=text;if(local&&local.text)m.local={lang:String(local.lang),text:String(local.text).slice(0,500)};put(s,uid,st);return snapshotFor(s,uid,st);}
 module.exports={notify,openIncident,PLANS,applyNextPlan,nextMonth,prorata,upgradeQuote,monthPrice,upgradeCosts,intent,optical,migrate,seed,get,put,snapshot,snapshotFor,active,sharedFault,TRIP,localPhone,reportByCode,reportByBox,settleBox,STEPS,LABELS,refine,boxPhoto,requestOtp,verifyOtp,act,reportReal,realReports,respondReal};
