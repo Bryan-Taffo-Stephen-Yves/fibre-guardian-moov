@@ -6,7 +6,8 @@
 //   GREENAPI_WEBHOOK_TOKEN : secret que Green API renvoie avec chaque message (champ « webhookUrlToken ») ;
 //   GREENAPI_URL : adresse de l'API si Green API en donne une autre que https://api.green-api.com.
 //   GROQ_API_KEY (facultatif) : Guardian comprend aussi les notes vocales (transcription Whisper chez Groq, gratuite, sans carte).
-//   Quand le client envoie une note vocale, Guardian répond par écrit puis en vocal (voix-guardian.cjs ; GUARDIAN_VOIX=0 la coupe).
+//   Quand le client envoie une note vocale, Guardian répond d'abord en vocal (réponse + boutons lus avec leur numéro),
+//   puis par écrit avec les boutons (voix-guardian.cjs ; GUARDIAN_VOIX=0 la coupe). Le client peut répondre « deux » en vocal.
 //   GREENAPI_MEDIA_URL (facultatif) : adresse « media » de l'instance, déduite de GREENAPI_URL si vide.
 // Qui écrit ? Le numéro est cherché dans WHATSAPP_CLIENTS (« 2250701020304=awa.kone@demo.fibre-guardian.ci »),
 // sinon dans WHATSAPP_NUMEROS (« Yopougon=2250701020304 ») : c'est alors le premier client inscrit dans ce quartier.
@@ -196,34 +197,79 @@ async function send(cfg, phone, text, fetchImpl = fetch, buttons = null) {
 }
 
 // Note vocale de Guardian : le fichier son part par l'adresse « media » de Green API (même instance).
+// Si cette adresse ne répond pas, Green API va chercher le son sur le site de Guardian (sendFileByUrl, adresse au hasard,
+// valable 10 minutes, gardée en mémoire seulement).
 const mediaUrl = cfg => cfg.media || cfg.url.replace(/\/\/(\d+\.)?api\./, '//$1media.');
-async function sendVoice(cfg, phone, sound, fetchImpl = fetch) {
-  const form = new FormData();
-  form.append('chatId', phone + '@c.us');
-  form.append('file', new Blob([sound], {type: 'audio/mpeg'}), 'guardian.mp3');
-  const r = await fetchImpl(mediaUrl(cfg) + '/waInstance' + cfg.id + '/sendFileByUpload/' + encodeURIComponent(cfg.token), {method: 'POST', body: form, signal: AbortSignal.timeout(15000)});
-  if (!r.ok) throw Object.assign(new Error(r.status === 466 ? W.QUOTA : 'Green API a refusé la note vocale (' + r.status + ').'), {code: r.status});
+const VOICES = new Map(), VOICE_MS = 10 * 60000;
+function keepVoice(sound, now = Date.now()) {
+  for (const [id, v] of VOICES) if (now - v.at > VOICE_MS) VOICES.delete(id);
+  while (VOICES.size >= 50) VOICES.delete(VOICES.keys().next().value);
+  const id = crypto.randomBytes(16).toString('hex');
+  VOICES.set(id, {sound, at: now});
+  return id;
 }
-// Le client a parlé : Guardian répond aussi en vocal, juste avant sa réponse écrite. Si la voix échoue, l'écrit suffit.
-async function speakBack(cfg, phone, text, out, fetchImpl) {
+// Le son d'une note vocale de Guardian, pour Green API (route publique GET /api/whatsapp/voix/<id>.mp3).
+function voiceFile(id, now = Date.now()) {
+  const v = /^[0-9a-f]{32}$/.test(String(id)) && VOICES.get(id);
+  return v && now - v.at <= VOICE_MS ? v.sound : null;
+}
+async function sendVoice(cfg, phone, sound, fetchImpl = fetch, origin = '') {
+  const chatId = phone + '@c.us', errors = [];
   try {
-    const sound = await V.parler(text, {fetchImpl});
-    if (sound) { await sendVoice(cfg, phone, sound, fetchImpl); out.voice = true; }
+    const form = new FormData();
+    form.append('chatId', chatId);
+    form.append('file', new Blob([sound], {type: 'audio/mpeg'}), 'guardian.mp3');
+    const r = await fetchImpl(mediaUrl(cfg) + '/waInstance' + cfg.id + '/sendFileByUpload/' + encodeURIComponent(cfg.token), {method: 'POST', body: form, signal: AbortSignal.timeout(15000)});
+    if (r.ok) return 'upload';
+    if (r.status === 466) throw Object.assign(new Error(W.QUOTA), {code: 466});
+    errors.push('envoi ' + r.status);
+  } catch (e) { if (e.code === 466) throw e; errors.push('envoi : ' + V.why(e)); }
+  const site = cfg.origin || origin;
+  if (/^https:\/\//.test(site)) {
+    try {
+      await post(cfg, 'sendFileByUrl', {chatId, urlFile: site + '/api/whatsapp/voix/' + keepVoice(sound) + '.mp3', fileName: 'guardian.mp3'}, fetchImpl);
+      return 'url';
+    } catch (e) { if (e.code === 466) throw e; errors.push('lien : ' + V.why(e)); }
+  }
+  throw new Error('Green API n’a pas pris la note vocale (' + errors.join(' ; ') + ').');
+}
+// Ce que dit la note vocale après la réponse : chaque bouton, avec son numéro, pour qui ne lit pas.
+function spokenMenu(buttons) {
+  if (!buttons?.length) return '';
+  const names = ['un', 'deux', 'trois'];
+  return buttons.map((id, n) => 'Pour ' + CHOICES[id][0] + ', appuyez sur le bouton ' + names[n] + '.').join(' ')
+    + ' Vous pouvez aussi me répondre par une note vocale, en disant ' + buttons.map((_, n) => names[n]).join(', ').replace(/, ([^,]+)$/, ' ou $1') + '.';
+}
+// Le client a parlé : Guardian répond aussi en vocal (réponse, puis les choix lus à voix haute), juste avant sa réponse écrite.
+// Si la voix échoue, l'écrit suffit.
+async function speakBack(cfg, phone, text, out, fetchImpl, {buttons = null, origin = ''} = {}) {
+  try {
+    const sound = await V.parler(text + (buttons?.length ? ' ' + spokenMenu(buttons) : ''), {fetchImpl});
+    if (sound) { out.voiceBy = await sendVoice(cfg, phone, sound, fetchImpl, origin); out.voice = true; }
   } catch (e) { out.voice = false; out.voiceError = e.message; }
   return out;
 }
 
 // Le choix du client : un bouton touché, ou « 1 », « 2 », « 3 » d'après le dernier menu envoyé à ce numéro.
+// En note vocale, « un », « le deux », « bouton trois », « numéro 1 » valent aussi.
+const SAID = {1: 1, un: 1, une: 1, premier: 1, premiere: 1, 2: 2, deux: 2, deuxieme: 2, second: 2, seconde: 2, 3: 3, trois: 3, troisieme: 3};
+function number(text) {
+  const w = words(text).replace(/^(c est |je choisis |je prends )?(le |la |l )?(bouton |numero |choix )?(le |la )?/, '').replace(/ (svp|stp|merci|s il vous plait)$/, '').trim();
+  return SAID[w] || 0;
+}
 function choice(s, m) {
   if (m.button && CHOICES[m.button]) return m.button;
-  const n = /^[1-3]$/.test(m.text || '') ? Number(m.text) : 0, last = n && s.get('SELECT ids FROM wa_menu WHERE phone=?', m.phone);
+  const n = number(m.text || ''), last = n && s.get('SELECT ids FROM wa_menu WHERE phone=?', m.phone);
   return last ? JSON.parse(last.ids)[n - 1] || null : null;
 }
 
-async function answer(s, cfg, m, text, buttons, fetchImpl) {
+// Réponse écrite avec ses boutons. Le client a envoyé une note vocale : la note vocale de Guardian part d'abord
+// (ce qu'il dit, puis les boutons lus avec leur numéro), car une note vocale ne peut pas porter de boutons.
+async function answer(s, cfg, m, text, buttons, fetchImpl, said = text) {
+  const voiced = m.audio ? await speakBack(cfg, m.phone, said, {}, fetchImpl, {buttons, origin: m.site}) : {};
   await send(cfg, m.phone, text, fetchImpl, buttons);
   s.run('INSERT INTO wa_menu VALUES(?,?,?) ON CONFLICT(phone) DO UPDATE SET ids=excluded.ids,at=excluded.at', m.phone, JSON.stringify(buttons || []), Date.now());
-  return {status: 'answered', reply: text, buttons};
+  return {status: 'answered', reply: text, buttons, ...voiced};
 }
 
 // « Valider » d'un responsable sur WhatsApp : il valide le plan d'une alerte d'équipe qui lui a vraiment été remise,
@@ -348,6 +394,7 @@ async function handle(s, cfg, payload, {chat, photo = null, origin = '', fetchIm
   if (m.id && !s.run('INSERT OR IGNORE INTO wa_inbox VALUES(?,?,?)', m.id, m.phone, now).changes) return {status: 'duplicate'};
   // Limite par numéro, gardée sous forme d'empreinte (jamais le numéro lui-même).
   try { s.rate('wa:' + crypto.createHash('sha256').update(m.phone).digest('hex').slice(0, 24), 20, 600000); } catch { return {status: 'limited'}; }
+  m.site = cfg.origin || origin;
   const plainText = !m.image && !m.audio && !m.button;
   // « Stop » d'un membre du jury ou d'un client relié dans l'application : plus aucun message sur ce numéro.
   if (plainText && wantsStop(m.text)) {
@@ -385,17 +432,18 @@ async function handle(s, cfg, payload, {chat, photo = null, origin = '', fetchIm
     if (heard.length < 2) return answer(s, cfg, m, UNHEARD, MENUS.accueil, fetchImpl);
     m.text = heard;
   }
-  const picked = !heard && choice(s, m), text = picked ? CHOICES[picked][1] : m.text;
+  // Un choix peut aussi se dire : « un », « le deux », « bouton trois ».
+  const picked = choice(s, m), text = picked ? CHOICES[picked][1] : m.text;
   const echo = heard ? 'Vous avez dit : « ' + heard + ' »\n\n' : '';
   // « Bonjour » seul, ou « Autre question » : Guardian salue et propose les choix, sans tout déballer d'un coup.
   // Salut écrit en dioula, baoulé, agni ou nouchi : il passe par Guardian, qui répond dans la langue du client (traduction).
   const local = !picked && (L.detect(text).lang !== 'fr' || !L.frenchish(text));
   if (picked === 'menu' || (!picked && !local && journey.intent(text) === 'salut' && text.length <= 40)) {
-    const hello = greeting(user.name, picked ? '' : text), voiced = heard ? await speakBack(cfg, m.phone, hello, {}, fetchImpl) : {};
-    return Object.assign(await answer(s, cfg, m, echo + hello, MENUS.accueil, fetchImpl), voiced);
+    const hello = greeting(user.name, picked ? '' : text);
+    return answer(s, cfg, m, echo + hello, MENUS.accueil, fetchImpl, hello);
   }
   if (picked === 'photo') return answer(s, cfg, m, PHOTO_ASK, MENUS.photo, fetchImpl);
-  if (picked === 'test' || (!picked && wantsTest(text))) return answer(s, cfg, m, echo + testLink(s, cfg, m, user, origin), MENUS.test, fetchImpl);
+  if (picked === 'test' || (!picked && wantsTest(text))) { const link = testLink(s, cfg, m, user, origin); return answer(s, cfg, m, echo + link, MENUS.test, fetchImpl, link); }
   if (!journey.get(s, user.id)) journey.put(s, user.id, journey.seed());
   const state = await chat(user, {type: 'chat', text, version: journey.get(s, user.id).version});
   const said = state.messages.filter(x => x.role === 'assistant').at(-1);
@@ -405,10 +453,8 @@ async function handle(s, cfg, payload, {chat, photo = null, origin = '', fetchIm
   const track = said?.action === 'tracking' && journey.intent(text) !== 'merci' ? trackLine(s, user, cfg.origin) : '';
   // Message écrit en baoulé, agni, dioula ou nouchi : Guardian répond d'abord dans cette langue, puis en français.
   const reply = said?.local?.text ? said.local.text + '\n\nEn français : ' + forWhatsApp(said, cfg.origin) : forWhatsApp(said, cfg.origin);
-  // Note vocale : la réponse vocale part d'abord, puis l'écrit avec ses boutons (une note vocale ne peut pas porter de boutons).
-  const voiced = heard ? await speakBack(cfg, m.phone, forWhatsApp(said, ''), {}, fetchImpl) : {};
-  const out = await answer(s, cfg, m, echo + human + reply + track, journey.intent(text) === 'merci' ? null : menuFor(said, text), fetchImpl);
-  return Object.assign(out, voiced);
+  // Note vocale : la réponse vocale part d'abord (en français), puis l'écrit avec ses boutons.
+  return answer(s, cfg, m, echo + human + reply + track, journey.intent(text) === 'merci' ? null : menuFor(said, text), fetchImpl, human + forWhatsApp(said, ''));
 }
 
 // Journal du serveur (Render, onglet « Logs ») : ce que Guardian a fait d'un message reçu, pour comprendre un silence.
@@ -423,7 +469,7 @@ function journal(cfg, payload, result, now = Date.now()) {
   const from = phone ? 'du numéro ' + masked(phone) : /@g\.us$/.test(chat) ? 'd’un groupe' : 'd’une adresse inconnue';
   const at = Number(payload.timestamp) * 1000 || 0, type = String(payload.messageData?.typeMessage || '?').replace(/\W/g, '').slice(0, 40);
   switch (result?.status) {
-    case 'answered': return 'WhatsApp : message reçu ' + from + ', Guardian a répondu' + (result.voice ? ', aussi en vocal.' : result.voiceError ? ' par écrit (note vocale non envoyée : ' + result.voiceError + ').' : '.');
+    case 'answered': return 'WhatsApp : message reçu ' + from + ', Guardian a répondu' + (result.voice ? ', aussi en vocal' + (result.voiceBy === 'url' ? ' (son pris sur le site).' : '.') : result.voiceError ? ' par écrit (note vocale non envoyée : ' + result.voiceError + ').' : '.');
     case 'unknown': {
       const known = [...new Set((cfg?.clients || []).map(c => c.phone))].map(masked);
       return 'WhatsApp : message reçu ' + from + ', mais ce numéro n’est relié à aucun compte : Guardian ne répond pas. '
@@ -448,4 +494,4 @@ function refused(cfg, header) {
   return 'WhatsApp : message refusé, le mot secret envoyé par Green API (« Webhook authorization header ») n’est pas celui de GREENAPI_WEBHOOK_TOKEN (' + got.length + ' caractères reçus, ' + cfg.secret.length + ' attendus).';
 }
 
-module.exports = {groqConfig, transcribeBytes, sendVoice, speakBack, mediaUrl, config, migrate, allowed, journal, refused, incoming, who, manager, wantsValidate, wantsStop, wantsYes, validatePlan, NOTHING, STOPPED, PENDING, forWhatsApp, greeting, send, handle, transcribe, menuFor, testResult, wantsTest, trackLine, de, PHOTO_ASK, PHOTO_LATER, DEAF, UNHEARD, links, CHOICES, MENUS, FRESH, HEAD};
+module.exports = {groqConfig, transcribeBytes, sendVoice, speakBack, spokenMenu, voiceFile, number, mediaUrl, config, migrate, allowed, journal, refused, incoming, who, manager, wantsValidate, wantsStop, wantsYes, validatePlan, NOTHING, STOPPED, PENDING, forWhatsApp, greeting, send, handle, transcribe, menuFor, testResult, wantsTest, trackLine, de, PHOTO_ASK, PHOTO_LATER, DEAF, UNHEARD, links, CHOICES, MENUS, FRESH, HEAD};

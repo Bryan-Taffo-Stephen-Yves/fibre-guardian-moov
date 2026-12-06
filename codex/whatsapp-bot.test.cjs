@@ -203,22 +203,56 @@ test('Note vocale : Guardian la transcrit (Groq), répète ce qu’il a compris 
     assert.equal(t.voices[0].chatId, AWA + '@c.us'); assert.equal(t.voices[0].file.type, 'audio/mpeg');
     assert.ok(t.spoken.length >= 1 && t.spoken.every(q => q.length <= 180 && !/Vous avez dit|https?:/.test(q)));
     assert.match(t.spoken.join(' '), /Niangon/);
-    t.transcript.value = '';
+    // Pour qui ne sait pas lire : la note vocale lit aussi chaque bouton avec son numéro.
+    const said = t.spoken.join(' ');
+    t.sent[0].labels.forEach((label, n) => assert.ok(said.includes('Pour ' + label + ', appuyez sur le bouton ' + ['un', 'deux', 'trois'][n]), 'bouton lu : ' + label));
+    assert.match(said, /répondre par une note vocale, en disant un, deux ou trois/);
+    // Le client répond « le deux » en vocal : c'est le 2e bouton.
+    t.transcript.value = 'Le deux.';
     await t.post(voice(AWA)); await t.until(2);
-    assert.match(t.sent[1].message, /pas bien compris votre note vocale/);
+    assert.match(t.sent[1].message, new RegExp('Vous avez dit : « Le deux. »'));
+    assert.doesNotMatch(t.sent[1].message, /pas bien compris/);
+    t.transcript.value = '';
+    await t.post(voice(AWA)); await t.until(3);
+    assert.match(t.sent[2].message, /pas bien compris votre note vocale/);
+    for (let i = 0; i < 100 && t.voices.length < 3; i++) await new Promise(r => setTimeout(r, 30));
+    assert.equal(t.voices.length, 3, 'une note vocale incomprise reçoit aussi une réponse vocale');
     await t.post(voice(AWA, 'http://media.example.test/note.ogg')); await new Promise(r => setTimeout(r, 300));
-    assert.equal(t.sent.length, 2, 'une adresse de fichier non chiffrée est ignorée');
-    assert.equal(t.voices.length, 1, 'un message écrit ou incompris ne reçoit pas de note vocale');
+    assert.equal(t.sent.length, 3, 'une adresse de fichier non chiffrée est ignorée');
+    assert.equal(t.voices.length, 3);
   } finally { t.close(); }
 });
 
 test('Note vocale : si la voix ne répond pas, la réponse écrite part quand même et le journal le dit', async () => {
   const WBm = require('./whatsapp-bot.cjs'), cfg = WBm.config(ENV);
   const out = await WBm.speakBack(cfg, AWA, 'Bonjour Awa, votre ligne va bien.', {status: 'answered'}, async () => ({ok: false, status: 429}));
-  assert.equal(out.voice, false); assert.match(out.voiceError, /Voix indisponible \(429\)/);
+  assert.equal(out.voice, false); assert.match(out.voiceError, /Voix indisponible \(429, 429\)/);
   assert.match(WBm.journal(cfg, {typeWebhook: 'incomingMessageReceived', senderData: {chatId: AWA + '@c.us'}}, out), /répondu par écrit \(note vocale non envoyée/);
   assert.equal(WBm.mediaUrl({url: 'https://7103.api.greenapi.com', media: ''}), 'https://7103.media.greenapi.com');
   assert.equal(WBm.mediaUrl({url: 'https://api.green-api.com', media: ''}), 'https://media.green-api.com');
+});
+
+test('Note vocale : si l’adresse « media » de Green API ne répond pas, Green API prend le son sur le site de Guardian', async () => {
+  const WBm = require('./whatsapp-bot.cjs'), cfg = {...WBm.config(ENV), origin: 'https://guardian.example.test'}, calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push(String(url));
+    if (String(url).includes('translate')) return {ok: true, status: 200, arrayBuffer: async () => new Uint8Array([255, 251, 144, 0]).buffer};
+    if (String(url).includes('/sendFileByUpload/')) throw Object.assign(new TypeError('fetch failed'), {cause: {code: 'ENOTFOUND'}});
+    calls.push(JSON.parse(init.body)); return {ok: true, status: 200};
+  };
+  const out = await WBm.speakBack(cfg, AWA, 'Votre ligne va bien.', {}, fetchImpl, {buttons: ['lent', 'coupure', 'humain']});
+  assert.equal(out.voice, true); assert.equal(out.voiceBy, 'url');
+  const sent = calls.find(c => typeof c === 'object');
+  assert.match(sent.urlFile, /^https:\/\/guardian\.example\.test\/api\/whatsapp\/voix\/[0-9a-f]{32}\.mp3$/);
+  assert.ok(calls.some(c => typeof c === 'string' && c.includes('/sendFileByUrl/')));
+  const id = sent.urlFile.split('/').pop().replace('.mp3', '');
+  assert.ok(WBm.voiceFile(id)?.length > 0, 'le son est prêt pour Green API');
+  assert.equal(WBm.voiceFile(id, Date.now() + 11 * 60000), null, 'au bout de 10 minutes, le son n’est plus servi');
+  assert.equal(WBm.voiceFile('../../etc'), null);
+  // Les deux chemins échouent : le journal dit pourquoi.
+  const bad = await WBm.speakBack({...cfg, origin: ''}, AWA, 'Bonjour.', {}, fetchImpl);
+  assert.match(bad.voiceError, /Green API n’a pas pris la note vocale \(envoi : ENOTFOUND\)/);
+  assert.equal(WBm.number('Le deux.'), 2); assert.equal(WBm.number('Bouton trois'), 3); assert.equal(WBm.number('1'), 1); assert.equal(WBm.number('Un problème de box'), 0);
 });
 
 test('Numéro inconnu : aucune réponse, aucun compte lu ; même message reçu deux fois ou trop vieux : pas de seconde réponse', async () => {

@@ -148,6 +148,8 @@ function createGuardianServer(options={}){
     // Chaque message reçu laisse une ligne dans le journal du serveur (numéro masqué) : un silence de Guardian s'y explique.
     if(route==='/api/whatsapp/entrant'&&method==='POST'){if(!WB.allowed(bot,req.headers.authorization))waRefused(WB.refused(bot,req.headers.authorization));insist(WB.allowed(bot,req.headers.authorization),'Accès refusé.',401);const d=await body(req,65536);json(res,{ok:true});
      WB.handle(store,bot,d,{chat:journeyAction,photo:waPhoto,origin}).then(r=>{const line=WB.journal(bot,d,r);if(line)info(line);}).catch(e=>{if(e.code===466)WA.markFull(store,bot);options.onError?options.onError(e):console.warn(e.message);});return;}
+    // Note vocale de Guardian, que Green API vient chercher quand l'envoi direct échoue : adresse au hasard, 10 minutes.
+    if(route.startsWith('/api/whatsapp/voix/')&&method==='GET'){store.rate('wa-voix:'+ip(req),60,60000);const sound=WB.voiceFile(route.slice(19).replace(/\.mp3$/,''));insist(sound,'Introuvable.',404);res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':sound.length,'Cache-Control':'no-store'});res.end(sound);return;}
     // Webhook Jèko : sans session, la signature du corps brut prouve que l'appel vient de Jèko.
     if(route==='/api/jeko/webhook'&&method==='POST'){store.rate('jeko-hook',300,60000);let size=0;const parts=[];for await(const chunk of req){size+=chunk.length;insist(size<=65536,'Requête trop volumineuse.',413);parts.push(chunk);}return json(res,JK.webhook(store,jekoCfg,Buffer.concat(parts),req.headers['jeko-signature']));}
     // Vrai test de connexion (vrai-test.cjs) : lien personnel sans session, valable 30 minutes, mesuré sur l'appareil du client.
