@@ -50,7 +50,7 @@
     h('svg',{className:'rb-chevron',width:14,height:14,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2.4,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},h('path',{d:'m6 15 6-6 6 6'}))),
    h('div',{className:'rb-row',id:'rb-row'},data.roles.map(r=>h('button',{type:'button',key:r.key,className:'rb-role'+(r.current?' is-current':'')+(busy===r.key?' is-busy':''),
     'aria-current':r.current?'true':undefined,disabled:!r.ready||!!busy,title:(r.name?r.name+' · ':'')+HINT[r.key]+(r.locked?' · mot de passe demandé':''),onClick:()=>pick(r)},
-    h('span',{className:'rb-face'},h(Face,{name:r.name,label:r.label,look:LOOK[r.key]}),r.locked&&h(Lock)),h('span',{className:'rb-label'},r.label)))));
+    h('span',{className:'rb-face'},h(Face,{name:r.name,label:r.label,look:LOOK[r.key]}),r.locked&&h(Lock)),h('span',{className:'rb-label'},r.key==='technicien'&&r.name?'Tech. '+r.name.split(' ')[0]:r.label)))));
  }
 
  // Sous le formulaire de connexion : « Comptes de démo », comme dans Dabali.
