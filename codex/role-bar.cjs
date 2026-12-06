@@ -58,7 +58,9 @@ function account(s,r){const u=s.get('SELECT id,email,name FROM users WHERE email
 function list(s,secret,uid){
  const pass=valid(s,secret),accounts=enabled();
  if(!pass&&!accounts)return {active:false,accounts:false,pin:pinSet()};
- const roles=ROLES.map(r=>{const u=account(s,r);return {key:r.key,label:r.key==='technicien'&&u?.name?'Technicien · '+u.name.split(' ')[0]:r.label,name:u?.name||null,ready:!!u,current:!!u&&u.id===uid,locked:!pass&&!r.open,email:!r.open?r.email:undefined,login:r.login};});
+ // Un technicien de démo déjà connecté reste « le technicien » de la barre, même si un collègue reçoit une mission plus récente.
+ const me=uid&&s.get('SELECT u.id,u.email,u.name FROM noc_field_accounts f JOIN users u ON u.id=f.user_id WHERE f.user_id=?',uid);
+ const roles=ROLES.map(r=>{const u=r.key==='technicien'&&me&&/@demo\.fibre-guardian\.ci$/.test(me.email)?me:account(s,r);return {key:r.key,label:r.key==='technicien'&&u?.name?'Technicien · '+u.name.split(' ')[0]:r.label,name:u?.name||null,ready:!!u,current:!!u&&u.id===uid,locked:!pass&&!r.open,email:!r.open?r.email:undefined,login:r.login};});
  return {active:pass||roles.some(r=>r.current),accounts,pass,roles,pin:pinSet()};
 }
 // Choisir un rôle : ouvert à tous pour les rôles « open », sinon le passe de la direction est exigé.

@@ -19,7 +19,7 @@ test('Commande, dossier vérifié, rendez-vous, installation puis espace ouvert 
  assert.equal(r.order.step,'verification');assert.equal(r.order.deadline,now+24*3600000);
  assert.equal(JSON.stringify(r).includes('base64'),false,'le client ne reçoit jamais les photos en retour');
  const l=W.list(s,nadia,now);assert.equal(l.toCheck,1);assert.equal(l.items[0].client,'awa T.');assert.ok(l.items[0].photoUrls.id.startsWith('data:image'));
- W.operate(s,nadia,{id:r.order.id,action:'validate'},now);
+ W.operate(s,nadia,{id:r.order.id,action:'validate'},now); assert.equal(s.get('SELECT id_photo FROM fibre_welcome WHERE id=?',r.order.id).id_photo,null,'les photos sont effacées dès la décision du conseiller');
  r=W.state(s,awa,now);assert.equal(r.order.step,'rdv');assert.equal(r.order.slots.length,6);
  assert.throws(()=>W.act(s,awa,{action:'slot',at:now+1},now),/créneaux/);
  r=W.act(s,awa,{action:'slot',at:r.order.slots[0]},now);

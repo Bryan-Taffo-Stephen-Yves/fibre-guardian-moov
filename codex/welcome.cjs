@@ -124,7 +124,7 @@ function operate(s,uid,d,now=Date.now()){return s.transaction(()=>{
  const name=s.get('SELECT name FROM users WHERE id=?',uid)?.name||'Un conseiller';
  if(d.action==='validate'){
   insist(row.status==='verification','Ce dossier n’attend pas de vérification.',409);
-  s.run("UPDATE fibre_welcome SET status='rdv',checked_by=?,events=?,updated=? WHERE id=?",uid,log(row,'Dossier validé par '+shortName(name)+' : choisissez votre rendez-vous',now),now,row.id);
+  s.run("UPDATE fibre_welcome SET status='rdv',id_photo=NULL,home_photo=NULL,checked_by=?,events=?,updated=? WHERE id=?",uid,log(row,'Dossier validé par '+shortName(name)+' : choisissez votre rendez-vous',now),now,row.id);
   tell(s,row,'rdv','Dossier validé','Votre dossier fibre est accepté. Choisissez maintenant le jour de votre installation.',now);
  }else if(d.action==='ask'){
   insist(row.status==='verification','Ce dossier n’attend pas de vérification.',409);
