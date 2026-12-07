@@ -96,3 +96,15 @@ test('Échec annoncé par Jèko : la facture reste à payer',async()=>{
  assert.equal((await JK.status(s,cfg,uid,ref,NOW+15000)).status,'error');
  assert.equal(FL.state(s,uid,NOW).bill.paid,false);
 });
+
+test('Plan B : Jèko ferme l’API → Moov Money proposé, puis le vrai paiement revient tout seul',async()=>{
+ const {s,uid,cfg,month}=await setup();JK.resetPause();
+ JK.setTransport(async()=>({ok:false,status:503,json:async()=>({id:'partner_api_disabled',message:'The partner API is disabled'})}));
+ await assert.rejects(JK.start(s,cfg,uid,{method:'wave',phone:'0701020304',month},{origin:'o',now:NOW}),e=>e.status===503&&/Moov Money/.test(e.message));
+ assert.equal(JK.info(cfg,{amount:20000},NOW+1000),null);
+ assert.equal(await JK.probe(cfg,NOW),false);
+ JK.setTransport(async()=>({ok:false,status:404,json:async()=>({id:'not_found'})}));
+ assert.equal(await JK.probe(cfg,NOW),true);
+ assert.ok(JK.info(cfg,{amount:20000},NOW+1000));
+ JK.resetPause();
+});

@@ -71,6 +71,7 @@ function createGuardianServer(options={}){
  const FL=require('./fidelite.cjs');FL.migrate(store);
  // Vrai paiement de la facture par Wave, Orange, MTN ou Moov (jeko.cjs) : actif seulement avec les clés Jèko.
  const JK=require('./jeko.cjs');JK.migrate(store);const jekoCfg=JK.config(options.env||process.env);
+ if(JK.enabled(jekoCfg)&&!options.noJekoProbe){JK.probe(jekoCfg);const t=setInterval(()=>JK.probe(jekoCfg),5*60000);t.unref?.();}
  // Fibre Voice, centre des avis (thème 8) : notes après intervention ou installation, rappel sous 24 h si la note est basse (avis.cjs).
  const AV=require('./avis.cjs');AV.migrate(store);
  // Échange de box : demande du client, suivi par l'équipe Moov (echange-box.cjs).
