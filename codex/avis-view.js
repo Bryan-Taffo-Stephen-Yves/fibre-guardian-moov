@@ -76,7 +76,7 @@
   }
 
   function Block({api}) {
-    const [d, D] = S(null), [busy, B] = S(false), [error, X] = S(''), alive = R(true);
+    const [d, D] = S(null), [busy, B] = S(false), [error, X] = S(''), [more, M] = S(false), alive = R(true);
     const load = () => { if (!document.hidden) api('/noc/avis').then(x => alive.current && D(x)).catch(() => {}); };
     E(() => { alive.current = true; load(); const t = setInterval(load, 10000); return () => { alive.current = false; clearInterval(t); }; }, []);
     if (!d) return null;
@@ -92,18 +92,20 @@
           h('div', null, h('b', null, comma(d.average), h('small', null, '/5')), h('span', null, 'Note moyenne')),
           h('div', null, h('b', null, d.satisfied, h('small', null, '%')), h('span', null, 'Clients satisfaits')),
           h('div', null, h('b', null, d.count), h('span', null, 'Avis sur 30 jours'))),
-        h('ul', {className: 'av-dist', 'aria-label': 'Répartition des notes'}, d.stars.map(s => h('li', {key: s.stars}, h('span', null, s.stars + ' ★'), h('i', {'aria-hidden': true}, h('b', {className: 'is-' + s.stars, style: {width: (s.count ? Math.max(6, Math.round(s.count / top * 100)) : 0) + '%'}})), h('em', null, s.count))))),
+        more && h('ul', {className: 'av-dist', 'aria-label': 'Répartition des notes'}, d.stars.map(s => h('li', {key: s.stars}, h('span', null, s.stars + ' ★'), h('i', {'aria-hidden': true}, h('b', {className: 'is-' + s.stars, style: {width: (s.count ? Math.max(6, Math.round(s.count / top * 100)) : 0) + '%'}})), h('em', null, s.count))))),
       error && h('p', {className: 'fw-error', role: 'alert'}, error),
       h('div', {className: 'av-sub'}, h('h4', null, 'À rappeler sous 24 h'), h('small', null, 'Chaque note de 1 ou 2 sur 5')),
       d.open.length ? h('ul', {className: 'av-calls'}, d.open.map(c => h(Callback, {key: c.id, c, now, busy, onDone})))
         : h('p', {className: 'gs-empty'}, d.count ? 'Personne à rappeler : tous les clients mécontents ont eu leur appel.' : 'Personne à rappeler.'),
       d.done.length > 0 && h('ul', {className: 'av-done'}, d.done.map(c => h('li', {key: c.id}, h('b', null, c.name), ' · ' + c.outcome + ' · ' + hour(c.doneAt)))),
-      d.topics.length > 0 && h(React.Fragment, null,
+      // Page courte (7 décembre 2026) : les chiffres et les clients à rappeler d'abord ; le détail s'ouvre d'un toucher.
+      d.count > 0 && h('button', {type: 'button', className: 'gs-more', 'aria-expanded': more, onClick: () => M(!more)}, more ? 'Cacher le détail des avis' : 'Voir le détail des avis'),
+      more && d.topics.length > 0 && h(React.Fragment, null,
         h('div', {className: 'av-sub'}, h('h4', null, 'Ce qui revient dans les commentaires'), h('small', null, 'Pour orienter les améliorations')),
         h('ul', {className: 'av-topics'}, d.topics.map(t => h('li', {key: t.key, className: t.bad > t.good ? 'is-bad' : t.good > t.bad ? 'is-good' : 'is-mixed'},
           h('span', null, t.label), h('i', {'aria-hidden': true}, h('b', {style: {width: Math.max(8, Math.round(t.count / topic * 100)) + '%'}})),
           h('em', null, t.count), h('small', null, t.bad > t.good ? 'surtout des reproches' : t.good > t.bad ? 'surtout des compliments' : 'avis partagés'))))),
-      d.suivi && d.suivi.overall.some(x => x.count) && h(Suivi, {s: d.suivi}));
+      more && d.suivi && d.suivi.overall.some(x => x.count) && h(Suivi, {s: d.suivi}));
   }
 
   root.FGAvis = {Block};
