@@ -84,3 +84,16 @@ html.has-rolebar .tv-toast{bottom:calc(20px + var(--rb-h))!important}
 
 /* Audit du 2026-12-06 : la bande des rôles ne passe plus sur la carte de l'utilisateur en bas du menu. */
 @media (min-width:900px){html.has-rolebar .n-sidebar{height:calc(100dvh - 32px - var(--rb-h))}}
+
+/* Audit du 2026-12-06 : sur téléphone, le bouton « Rôle » se réduit au visage (44 px) pour ne plus passer sur les boutons du bas ; il s'ouvre au toucher comme avant. */
+@media (max-width:899px){
+ .rb-pill{padding:4px;gap:0}
+ .rb-pill-text,.rb-pill>svg,.rb-pill .rb-chevron{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+/* Sur ordinateur, la bulle Guardian de l'espace Moov se réduit à sa bille ; son nom apparaît au survol ou au clavier. */
+@media (min-width:900px){
+ .noc .n-copilot-launch{padding:6px!important;gap:0}
+ .noc .n-copilot-launch .n-copilot-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .noc .n-copilot-launch:hover,.noc .n-copilot-launch:focus-visible{padding:6px 16px 6px 6px!important;gap:10px}
+ .noc .n-copilot-launch:hover .n-copilot-label,.noc .n-copilot-launch:focus-visible .n-copilot-label{position:static;width:auto;height:auto;clip-path:none}
+}
