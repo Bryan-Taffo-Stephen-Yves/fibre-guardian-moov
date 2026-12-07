@@ -207,33 +207,35 @@ body:has(.journey[data-espace=client]),.journey[data-espace=client]{background:v
 /* Techniciens : des cartes-portraits */
 .journey[data-espace=client] .ac--epure .tq-card{border:0;border-radius:24px;background:var(--moov-surface);box-shadow:var(--ec-lift-2),var(--ec-rim)}
 
-/* ---------- La barre du bas du téléphone : une pilule bleu nuit qui flotte, Guardian en carré orange surélevé ---------- */
+/* ---------- La barre du bas du téléphone : une pilule bleu nuit, fine et centrée ; Guardian en carré orange surélevé ---------- */
 @media(max-width:760px){
  .journey[data-espace=client] .j-navigation:not([data-open=true]){
-  left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:8px 6px;border:0;border-radius:30px;overflow:visible;
-  background:radial-gradient(120% 140% at 50% -40%,color-mix(in oklab,var(--moov-primary-500) 45%,transparent),transparent 60%),linear-gradient(180deg,var(--moov-primary-800),var(--moov-primary-900));
-  box-shadow:0 22px 40px -14px color-mix(in srgb,var(--moov-primary-900) 80%,transparent),0 6px 14px -6px color-mix(in srgb,var(--moov-primary-800) 60%,transparent),inset 0 1px 0 color-mix(in srgb,var(--moov-white) 14%,transparent)}
- .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-group{align-items:center}
- .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button{min-height:56px;gap:3px;border-radius:22px;background:none;
-  color:color-mix(in srgb,var(--moov-white) 62%,transparent);--ico-accent:currentColor;--ico-fill:.1;transition:color .3s var(--ec-ease),background .3s var(--ec-ease)}
- .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button span{font-size:11.5px;font-weight:600;letter-spacing:.01em}
- .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button.active{color:var(--moov-white);background:color-mix(in srgb,var(--moov-white) 10%,transparent);--ico-accent:var(--moov-accent-500);--ico-fill:.3}
+  left:14px;right:14px;width:auto;max-width:440px;margin:0 auto;bottom:calc(12px + env(safe-area-inset-bottom));padding:6px 8px;border:0;border-radius:26px;overflow:visible;
+  background:linear-gradient(180deg,var(--moov-primary-800),var(--moov-primary-900));
+  box-shadow:0 18px 34px -14px color-mix(in srgb,var(--moov-primary-900) 80%,transparent),inset 0 1px 0 color-mix(in srgb,var(--moov-white) 12%,transparent)}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-group{align-items:center;gap:0}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button{min-height:50px;gap:2px;padding:4px 0;border-radius:18px;background:none;
+  color:color-mix(in srgb,var(--moov-white) 60%,transparent);--ico-accent:currentColor;--ico-fill:.1;transition:color .3s var(--ec-ease)}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button svg{width:22px;height:22px}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button span{font-size:11px;font-weight:600}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button.active{color:var(--moov-white);--ico-accent:var(--moov-accent-500);--ico-fill:.3}
  .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button.active svg{color:var(--moov-accent-200)}
  .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button.active span{font-weight:700}
- .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button.active::after{content:'';top:auto;bottom:3px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--moov-accent-500);box-shadow:0 0 8px var(--moov-accent-500)}
- /* Guardian : un carré orange Moov, bombé, qui sort de la barre */
- .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(3){background:none;color:var(--moov-white);--ico-accent:var(--moov-white);--ico-fill:.25}
- .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(3) svg{width:28px;height:28px;margin-top:-34px;padding:14px;border-radius:20px;color:var(--moov-white);
-  background:radial-gradient(90% 70% at 30% 10%,color-mix(in srgb,var(--moov-white) 40%,transparent) 0,transparent 55%),linear-gradient(160deg,var(--moov-accent-500),var(--moov-accent-600));
-  box-shadow:0 0 0 5px var(--moov-primary-900),0 14px 24px -8px color-mix(in srgb,var(--moov-accent-600) 85%,transparent),inset 0 -3px 0 color-mix(in srgb,var(--moov-accent-800) 35%,transparent);
-  animation:ec-guardian 3.6s 1.2s ease-in-out infinite}
- .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(3).active svg{box-shadow:0 0 0 5px var(--moov-primary-900),0 0 0 8px color-mix(in srgb,var(--moov-accent-500) 45%,transparent),0 14px 24px -8px color-mix(in srgb,var(--moov-accent-600) 85%,transparent)}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button.active::after{content:'';top:auto;bottom:0;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--moov-accent-500)}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(3){color:var(--moov-white);--ico-accent:var(--moov-white);--ico-fill:.25}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(3) svg{width:24px;height:24px;margin-top:-26px;padding:11px;border-radius:17px;color:var(--moov-white);
+  background:linear-gradient(160deg,var(--moov-accent-500),var(--moov-accent-600));
+  box-shadow:0 0 0 4px var(--moov-primary-900),0 10px 18px -8px color-mix(in srgb,var(--moov-accent-600) 85%,transparent);animation:none}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(3).active svg{box-shadow:0 0 0 4px var(--moov-primary-900),0 0 0 6px color-mix(in srgb,var(--moov-accent-500) 40%,transparent)}
  .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(3).active::after{display:none}
- .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(3) span{color:var(--moov-white)}
  .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:focus-visible{outline:2px solid var(--moov-accent-200);outline-offset:-2px}
+
+ /* Plus épuré : le dock des actions et les tuiles un peu moins gros */
+ .journey[data-espace=client] .ae-act-ico{width:50px;height:50px;border-radius:17px}
+ .journey[data-espace=client] .ae-act{font-size:12.5px;gap:6px}
+ .journey[data-espace=client] .ae-acts{padding:12px 6px 10px;margin-bottom:-56px}
+ .journey[data-espace=client] .ae-sheet{padding-top:58px}
 }
-@keyframes ec-guardian{50%{transform:translateY(-2px)}}
-@media(prefers-reduced-motion:reduce){.journey[data-espace=client] .j-navigation .j-nav-button svg{animation:none!important}}
 
 /* ---------- Bleu nuit : les ombres des blocs surélevés et quelques touches de contraste ---------- */
 .journey[data-espace=client]{
@@ -266,6 +268,20 @@ body:has(.journey[data-espace=client]),.journey[data-espace=client]{background:v
   background:color-mix(in oklab,var(--moov-primary-800) 70%,var(--moov-primary-900))}
  .ae-jour .fs-wrap::before{background:var(--moov-primary-700)}
 }
+/* ---------- Mon compte : deux cases par ligne, comme une page de réglages ---------- */
+.journey[data-espace=client] .ch-account .ch-group:not(.ch-pay):not(:has(.ch-theme)):not(:has(.ch-scam)):not(.fp-card){
+ grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0;background:none;box-shadow:none;border-radius:0}
+.journey[data-espace=client] .ch-account .ch-group:not(.ch-pay):not(:has(.ch-theme)):not(:has(.ch-scam)):not(.fp-card)>h2{grid-column:1/-1;margin:6px 2px 0}
+.journey[data-espace=client] .ch-account .ch-group:not(.ch-pay):not(:has(.ch-theme)):not(:has(.ch-scam)):not(.fp-card)>.ch-row{
+ grid-template-columns:1fr;align-content:start;justify-items:start;gap:10px;min-height:118px;padding:14px;border:0;border-radius:22px;
+ background:var(--moov-surface);box-shadow:var(--ec-lift-1),var(--ec-rim)}
+.journey[data-espace=client] .ch-account .ch-group:not(.ch-pay):not(:has(.ch-theme)):not(:has(.ch-scam)):not(.fp-card)>.ch-row>svg:last-child{display:none}
+.journey[data-espace=client] .ch-account .ch-group:not(.ch-pay):not(:has(.ch-theme)):not(:has(.ch-scam)):not(.fp-card)>.ch-row>span:not(.ch-row-icon){display:grid;gap:3px}
+.journey[data-espace=client] .ch-account .ch-group:not(.ch-pay):not(:has(.ch-theme)):not(:has(.ch-scam)):not(.fp-card)>.ch-row b{font-size:15px;line-height:1.2}
+.journey[data-espace=client] .ch-account .ch-group:not(.ch-pay):not(:has(.ch-theme)):not(:has(.ch-scam)):not(.fp-card)>.ch-row small{font-size:12.5px;line-height:1.35}
+.journey[data-espace=client] .ch-account .ch-group:not(.ch-pay):not(:has(.ch-theme)):not(:has(.ch-scam)):not(.fp-card)>.ch-row:last-of-type:nth-of-type(odd){grid-column:1/-1;min-height:0;grid-template-columns:auto 1fr;align-items:center}
+@media(hover:hover){.journey[data-espace=client] .ch-account .ch-group>.ch-row:hover{transform:translateY(-2px)}}
+
 /* ---------- Grand écran : le même soir, en bandeau. À gauche bonjour, débit et actions ; à droite la maison ---------- */
 @media(min-width:761px){
  .journey[data-espace=client] .ae-hero,.journey[data-espace=client] .ae-hero:is(.ae-ok,.ae-slow,.ae-wait,.ae-down){
