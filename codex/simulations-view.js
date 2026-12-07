@@ -62,7 +62,7 @@
   async function run(scene){if(busy||!client)return;B(scene);X('');OK('');try{const r=await api('/regie/simulation','POST',{scene,client});D(r);const who=r.clients?.find(c=>c.id===client)?.name||'Le client';OK(scene==='stop'?'Simulation arrêtée.':'C’est lancé. '+who+' reçoit le message de Guardian sur son téléphone.');document.getElementById('simulations')?.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){X(e.message);}finally{B('');}}
   const st=data?.status||{scene:null,blocked:[]};
   return h('section',{id:'simulations',className:'jy-card sim-panel'},
-   h('p',{className:'jy-kicker'},'SIMULATIONS'),h('h2',null,'Faire vivre une situation à un client'),
+   h('p',{className:'jy-kicker'},'EN PLUS · CHEZ UN CLIENT'),h('h2',null,'Faire vivre une situation à un client'),
    h('p',null,'Choisissez le client, puis lancez une situation. Son téléphone reçoit les messages de Guardian comme en vrai, et c’est lui qui répond.'),
    data?.clients?.length>0&&h('label',{className:'jy-field'},h('span',null,'Client'),h('select',{value:client,onChange:e=>C(e.currentTarget.value)},data.clients.map(c=>h('option',{key:c.id,value:c.id},c.name)))),
    done&&h('p',{className:'sim-note is-done',role:'status'},h(Icon,{name:'check',size:20}),h('span',null,done)),

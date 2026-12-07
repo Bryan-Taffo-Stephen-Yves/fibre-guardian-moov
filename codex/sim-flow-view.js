@@ -33,31 +33,37 @@
   // En démo (barre des rôles en bas), on dit comment passer au rôle qui a le droit d'agir.
   const demoHint = () => typeof document?.querySelector === 'function' && document.querySelector('.rb-bar') ? ' Pour le faire en démo, touchez « Superviseur » en bas de l’écran.' : '';
 
-  // Prochaine décision humaine. Chaque bouton passe par le serveur, qui vérifie les droits.
+  // Prochaine décision humaine : UNE étape à la fois, UN bouton qui avance. Chaque bouton passe par le serveur, qui vérifie les droits.
   function NextStep({incident, segment, data, now, run, busy}) {
-    const ready = now >= (F.agents(incident, segment, data.technicians, now).at(-1).end), dispatch = incident.plan?.dispatch;
-    const [tech, setTech] = useState(''), [safe, setSafe] = useState(false), [dry, setDry] = useState(false), suggested = F.nearest(incident.segment_id, data.technicians);
-    useEffect(() => { setTech(''); setSafe(false); setDry(false); }, [incident.id, incident.status]);
+    const end = F.agents(incident, segment, data.technicians, now).at(-1).end, ready = now >= end, dispatch = incident.plan?.dispatch;
+    const [tech, setTech] = useState(''), [dry, setDry] = useState(false), suggested = F.nearest(incident.segment_id, data.technicians);
+    useEffect(() => { setTech(''); setDry(false); }, [incident.id, incident.status]);
     const kind = F.kindOf(incident, segment), flood = kind === 'flood';
     // Action à distance (pas de déplacement) : ce que Guardian attend avant de clôturer, et le bouton qui le confirme.
     const remote = {olt: ['Guardian redémarre l’équipement central, puis vérifie les box de toute la commune avant de clôturer.', 'Redémarrer et vérifier'], power: ['Quand le courant CIE revient, Guardian vérifie les box puis clôture.', 'Le courant est revenu'], congestion: ['Quand la capacité est ajoutée, Guardian vérifie le débit puis clôture.', 'Ajouter la capacité et vérifier']}[kind];
     const who = (data.technicians || []).find(t => t.id === incident.technician), first = who ? who.name.split(' ')[0] : 'l’équipe';
     const base = {id: incident.id, version: incident.version};
+    // Où en est-on : « Étape 2 sur 6 » (2 étapes seulement quand personne ne se déplace).
+    const total = dispatch ? 6 : 2, at = dispatch ? ({proposed: 1, approved: 2, dispatched: 3, en_route: 4, on_site: 5, verifying: 6})[incident.status] : incident.status === 'proposed' ? 1 : 2;
+    const go = (label, onClick, off) => h('button', {key: 'b', type: 'button', className: 'sf-primary', disabled: busy || !!off, 'aria-busy': !!busy, onClick}, busy ? 'Un instant…' : label);
     let body = null;
-    if (!ready) body = h('p', {className: 'sf-wait'}, 'Guardian termine son analyse. La validation s’ouvre juste après.');
+    if (!ready) body = [h('p', {key: 'p', className: 'sf-wait'}, 'Guardian analyse la panne. Vous validez juste après.'), h('button', {key: 'b', type: 'button', className: 'sf-primary', disabled: true}, 'Valider le plan dans ' + Math.max(1, Math.ceil((end - now) / 1000)) + ' s')];
     else if (incident.status === 'proposed') body = data.canApprove
-      ? [h('p', {key: 'p'}, dispatch ? 'Guardian propose une intervention. Rien ne part sans votre accord.' : kind === 'olt' ? 'Guardian propose de redémarrer l’équipement central à distance. Rien ne se fait sans votre accord.' : 'Guardian propose une action à distance. Rien ne part sans votre accord.'), h('button', {key: 'b', type: 'button', className: 'sf-primary', disabled: busy, onClick: () => run({...base, type: 'approve', note: 'Plan validé depuis le simulateur.'})}, 'Valider le plan')]
+      ? [h('p', {key: 'p'}, dispatch ? 'Guardian propose une intervention. Rien ne part sans votre accord.' : kind === 'olt' ? 'Guardian propose de redémarrer l’équipement central à distance. Rien ne se fait sans votre accord.' : 'Guardian propose une action à distance. Rien ne part sans votre accord.'), go('Valider le plan', () => run({...base, type: 'approve', note: 'Plan validé depuis le simulateur.'}))]
       : h('p', null, 'C’est le superviseur qui valide le plan (ici ou sur WhatsApp).' + demoHint());
-    else if (incident.status === 'approved' && dispatch) body = data.canDispatch
-      ? [h('label', {key: 't', className: 'sf-field'}, 'Équipe à envoyer', h('select', {value: tech || suggested?.id || '', onChange: e => setTech(e.target.value)}, (data.technicians || []).filter(t => !t.busy).map(t => h('option', {key: t.id, value: t.id}, t.name + ' · ' + (t.id === suggested?.id ? 'la plus proche' : t.team))))),
-        flood && h('label', {key: 'w', className: 'sf-check'}, h('input', {type: 'checkbox', checked: dry, onChange: e => setDry(e.target.checked)}), 'L’eau s’est retirée (photo du gardien reçue)'),
-        h('label', {key: 's', className: 'sf-check'}, h('input', {type: 'checkbox', checked: safe, onChange: e => setSafe(e.target.checked)}), 'Consignes de sécurité vérifiées'),
-        h('button', {key: 'b', type: 'button', className: 'sf-primary', disabled: busy || !safe || (flood && !dry) || !(tech || suggested), onClick: () => run({...base, type: 'dispatch', technician: tech || suggested.id, safety: true, ...(flood ? {waterCleared: true} : {})})}, flood && !dry ? 'Attendre que l’eau se retire' : 'Envoyer l’équipe')]
-      : h('p', null, 'C’est le superviseur qui choisit et envoie le technicien.' + demoHint());
-    else if (['dispatched', 'en_route', 'on_site'].includes(incident.status)) body = h('button', {type: 'button', className: 'sf-primary', disabled: busy, onClick: () => run({...base, type: 'advance'})}, ({dispatched: 'Confirmer le départ ' + (/^[AEIOUYÉ]/i.test(first) ? 'd’' : 'de ') + first, en_route: first + ' est arrivé' + (/a$/.test(first) ? 'e' : '') + ' sur place', on_site: 'Réparation terminée'})[incident.status]);
-    else if (incident.status === 'verifying' || (incident.status === 'approved' && !dispatch)) body = [h('p', {key: 'p'}, incident.status === 'verifying' ? 'Guardian vérifie que toutes les box reviennent avant de clôturer.' : remote ? remote[0] : 'Quand le quartier est rétabli, Guardian vérifie les box puis clôture.'), h('button', {key: 'b', type: 'button', className: 'sf-primary', disabled: busy, onClick: () => run({...base, type: 'verify'}, {restore: segment.id})}, incident.status === 'approved' && remote ? remote[1] : 'Rétablir et vérifier')];
+    else if (incident.status === 'approved' && dispatch) {
+      const free = (data.technicians || []).filter(t => !t.busy), pick = free.find(t => t.id === tech) || suggested, name = pick ? pick.name.split(' ')[0] : '';
+      body = !data.canDispatch ? h('p', null, 'C’est le superviseur qui choisit et envoie le technicien.' + demoHint())
+        : flood && !dry ? [h('p', {key: 'p'}, 'L’armoire est encore sous l’eau. Personne ne part avant que l’eau se retire.'), go('L’eau s’est retirée, photo reçue', () => setDry(true))]
+        : [h('label', {key: 't', className: 'sf-field'}, 'Équipe à envoyer', h('select', {value: tech || suggested?.id || '', onChange: e => setTech(e.target.value)}, free.map(t => h('option', {key: t.id, value: t.id}, t.name + ' · ' + (t.id === suggested?.id ? 'la plus proche' : t.team))))),
+          h('p', {key: 'p', className: 'sf-wait'}, 'En envoyant l’équipe, vous confirmez que les consignes de sécurité sont vérifiées.'),
+          go(pick ? 'Consignes vérifiées, envoyer ' + name : 'Aucune équipe disponible', () => run({...base, type: 'dispatch', technician: pick.id, safety: true, ...(flood ? {waterCleared: true} : {})}), !pick)];
+    }
+    else if (['dispatched', 'en_route', 'on_site'].includes(incident.status)) body = [h('p', {key: 'p'}, ({dispatched: first + ' a reçu la mission sur son téléphone.', en_route: first + ' roule vers le quartier. Les clients suivent son trajet.', on_site: first + ' répare sur place.'})[incident.status]),
+      go(({dispatched: 'Confirmer le départ ' + (/^[AEIOUYÉ]/i.test(first) ? 'd’' : 'de ') + first, en_route: first + ' est arrivé' + (/a$/.test(first) ? 'e' : '') + ' sur place', on_site: 'Réparation terminée'})[incident.status], () => run({...base, type: 'advance'}))];
+    else if (incident.status === 'verifying' || (incident.status === 'approved' && !dispatch)) body = [h('p', {key: 'p'}, incident.status === 'verifying' ? 'Guardian vérifie que toutes les box reviennent avant de clôturer.' : remote ? remote[0] : 'Quand le quartier est rétabli, Guardian vérifie les box puis clôture.'), go(incident.status === 'approved' && remote ? remote[1] : 'Rétablir et vérifier', () => run({...base, type: 'verify'}, {restore: segment.id}))];
     if (!body) return null;
-    return h('section', {className: 'sf-next', 'aria-label': 'Étape suivante'}, h('b', null, 'À vous de jouer'), body);
+    return h('section', {className: 'sf-next', 'aria-label': 'Étape suivante'}, h('b', null, at ? 'Étape ' + at + ' sur ' + total + ' · à vous de jouer' : 'À vous de jouer'), body);
   }
 
   function Phone({incident, segment, data, now}) {
@@ -92,11 +98,13 @@
       open && h('dl', null, m.lines.map(([k, v]) => h('div', {key: k}, h('dt', null, k), h('dd', null, v)))));
   }
 
-  function Flow({incident, segment, data, run, busy}) {
+  // part « next » : seulement l'étape à valider (en haut du panneau) ; part « rest » : les agents et les messages, en dessous.
+  function Flow({incident, segment, data, run, busy, part}) {
     const now = useNow(250);
+    if (part === 'next') return h(NextStep, {incident, segment, data, now, run, busy});
     return h('div', {className: 'sf'},
       h(Agents, {incident, segment, technicians: data.technicians, now}),
-      h(NextStep, {incident, segment, data, now, run, busy}),
+      !part && h(NextStep, {incident, segment, data, now, run, busy}),
       h(Phone, {incident, segment, data, now}));
   }
 

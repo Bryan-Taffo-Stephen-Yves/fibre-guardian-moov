@@ -17,17 +17,22 @@
 .na-actions button:focus-visible{outline:3px solid var(--moov-white);outline-offset:2px}
 @keyframes na-in{from{opacity:0;transform:translateY(-10px) scale(.98)}}
 @keyframes na-ping{from{transform:scale(.45);opacity:.7}to{transform:scale(1.15);opacity:0}}
+.na-close-x,.na-count{display:none}
+/* Téléphone (audit du 2026-12-06) : une seule rangée compacte. Le quartier et le nombre de clients, « Voir le dossier », et une croix. */
 @media (max-width:640px){
-  .na-stack{position:relative;top:0}
-  .noc .na-lead{font-size:13px}
-  .na-banner{flex-wrap:wrap;gap:12px;padding:14px}
-  .na-beacon{width:30px;height:30px}
-  .na-beacon i:first-child{inset:9px}
-  .na-text{flex-basis:calc(100% - 50px)}
-  .noc .na-text strong{font-size:16px}
-  .na-actions{flex:1 1 100%}
-  .na-actions button{flex:1}
+  .na-stack{position:relative;top:0;margin:8px 0 12px}
+  .na-banner{gap:8px;padding:8px 8px 8px 14px;border-radius:16px;animation-name:na-fade}
+  .na-beacon,.na-who,.noc .na-lead,.noc .na-more{display:none}
+  .na-count{display:inline}
+  .noc .na-text small{font-size:12px}
+  .noc .na-text strong{font-size:14px;line-height:1.25}
+  .na-actions{gap:2px;align-items:center}
+  .na-actions button{min-height:44px;padding:0 12px;white-space:nowrap}
+  .na-close{width:44px;padding:0!important;border:0;font-size:22px;line-height:1}
+  .na-close-text{display:none}
+  .na-close-x{display:inline}
 }
+@keyframes na-fade{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.na-banner,.na-beacon i:last-child{animation:none}}
 .noc .na-stack{background:none;border:0;padding:0;box-shadow:none}
 .noc .na-more{margin:4px 0 0;font-size:13px;color:var(--moov-on-primary);opacity:.8}

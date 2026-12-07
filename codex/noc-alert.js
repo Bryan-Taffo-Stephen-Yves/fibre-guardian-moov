@@ -3,7 +3,7 @@
 // et l'avance prise sur le premier client qui se plaint.
 (function (root) {
   'use strict';
-  const h = (...a) => root.React.createElement(...a), {useState, useEffect, useRef} = root.React || {};
+  const h = (...a) => root.React.createElement(...a), {useState, useEffect, useLayoutEffect, useRef} = root.React || {};
   const KEY = 'fg-noc-alerts-seen', FRESH = 15 * 60000;
   const readSeen = () => { try { return new Set(JSON.parse(root.sessionStorage.getItem(KEY) || '[]')); } catch { return new Set(); } };
   const writeSeen = set => { try { root.sessionStorage.setItem(KEY, JSON.stringify([...set].slice(-50))); } catch { /* navigation privée : on garde en mémoire */ } };
@@ -54,15 +54,26 @@
       const base = document.title.replace(/^\(\d+\) /, '');
       document.title = live.length ? '(' + live.length + ') ' + base : base;
     }, [live.map(a => a.id).join()]);
+    // Une notification touchée ailleurs dans l'espace Moov (mission-ping.js) demande le dossier concerné : on l'ouvre ici.
+    const open = useRef(onOpen); open.current = onOpen;
+    useEffect(() => { const f = e => { if (!e.detail?.id || !open.current) return; e.preventDefault(); open.current(e.detail.id); }; root.addEventListener('fg-open-incident', f); return () => root.removeEventListener('fg-open-incident', f); }, []);
+    // Le bandeau arrive au-dessus de ce qu'on lit : on rattrape le défilement pour que rien ne bouge sous le doigt
+    // (les navigateurs qui savent le faire seuls s'en chargent).
+    const box = useRef(null), had = useRef(false);
+    useLayoutEffect(() => {
+      const el = box.current, was = had.current; had.current = !!el;
+      if (!el || was || root.CSS?.supports?.('overflow-anchor', 'auto')) return;
+      const r = el.getBoundingClientRect(); if (r.top < 0) root.scrollBy(0, r.height + parseFloat(root.getComputedStyle(el).marginBottom || 0));
+    }, [live.length > 0]);
     if (!live.length) return null;
     const close = id => { const next = new Set(seen); next.add(id); writeSeen(next); setSeen(next); };
     const others = live.length - 1;
-    return h('div', {className: 'na-stack', role: 'alert', 'aria-live': 'assertive'}, live.slice(0, 1).map(a => {
+    return h('div', {className: 'na-stack', ref: box, role: 'alert', 'aria-live': 'assertive'}, live.slice(0, 1).map(a => {
       const lead = a.firstReport ? a.firstReport - a.detectedAt : now - a.detectedAt;
       return h('section', {key: a.id, className: 'na-banner' + (a.cause === 'UPLINK_CONGESTION' ? ' is-warn' : '')},
         h('span', {className: 'na-beacon', 'aria-hidden': true}, h('i'), h('i')),
         h('div', {className: 'na-text'},
-          h('small', null, 'Guardian a repéré une panne · il y a ' + span(now - a.detectedAt)),
+          h('small', null, h('span', {className: 'na-who'}, 'Guardian a repéré une panne · '), 'il y a ' + span(now - a.detectedAt), others > 0 && h('span', {className: 'na-count'}, ' · + ' + others + ' autre' + (others > 1 ? 's' : ''))),
           h('strong', null, place(a.segment) + ' : ' + headline(a)),
           h('p', {className: 'na-lead' + (a.firstReport ? '' : ' is-ahead')}, a.firstReport
             ? 'Repérée ' + span(lead) + ' avant le premier client qui s’est plaint.'
@@ -70,7 +81,7 @@
           others > 0 && h('p', {className: 'na-more'}, '+ ' + others + ' autre' + (others > 1 ? 's pannes' : ' panne') + ' en cours')),
         h('div', {className: 'na-actions'},
           h('button', {type: 'button', className: 'na-open', onClick: () => { close(a.id); onOpen && onOpen(a.id); }}, 'Voir le dossier'),
-          h('button', {type: 'button', className: 'na-close', onClick: () => close(a.id), 'aria-label': 'Fermer l’alerte de ' + place(a.segment)}, 'Compris')));
+          h('button', {type: 'button', className: 'na-close', onClick: () => close(a.id), 'aria-label': 'Fermer l’alerte de ' + place(a.segment)}, h('span', {className: 'na-close-text'}, 'Compris'), h('span', {className: 'na-close-x', 'aria-hidden': true}, '×'))));
     }));
   }
 

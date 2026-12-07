@@ -14,6 +14,6 @@
 .mp-top small{font-size:11px;text-transform:none;letter-spacing:0}
 .mp-text strong{font-size:15px;line-height:1.3}
 .mp-body{font-size:14px;line-height:1.35;color:var(--moov-neutral-600);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.mp-close{flex:none;width:36px;border:0;background:none;color:var(--moov-neutral-500);font-size:20px;line-height:1;cursor:pointer;border-radius:0 20px 20px 0}
+.mp-close{flex:none;width:44px;min-height:44px;border:0;background:none;color:var(--moov-neutral-500);font-size:20px;line-height:1;cursor:pointer;border-radius:0 20px 20px 0}
 @keyframes mp-in{from{opacity:0;transform:translateY(-24px) scale(.96)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.mp-card{animation:none}}

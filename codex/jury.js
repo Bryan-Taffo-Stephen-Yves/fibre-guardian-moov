@@ -337,12 +337,13 @@ h(Header,{right:me&&h('span',{className:'jy-who',title:me.first||undefined},me.f
 
  function Regie(){
   const {api,csrf}=useApi();
-  const [user,U]=S(undefined),[data,D]=S(null),[busy,BZ]=S(''),[error,X]=S(''),[notice,N]=S(''),[confirm,CF]=S(false),[show,SH]=S(false),[about,AB]=S(false),[now,NOW]=S(Date.now()),[ssid,SS]=S('MOOV-FIBRE-DEMO'),[heavy,HV]=S(null);
+  const [user,U]=S(undefined),[data,D]=S(null),[busy,BZ]=S(''),[error,X]=S(''),[notice,N]=S(''),[confirm,CF]=S(false),[show,SH]=S(false),[about,AB]=S(false),[now,NOW]=S(Date.now()),[ssid,SS]=S('MOOV-FIBRE-DEMO'),[heavy,HV]=S(null),[where,WH]=S('scene');
   async function load(){try{D(await api('/regie'));X('');}catch(e){if(e.status===401)U(null);else if(e.status===403)D(null),X(e.message);else X(e.message);}}
   E(()=>{api('/session').then(r=>{U(r.user);if(r.user)csrf.current=r.user.csrf;}).catch(e=>{U(null);X(e.message);});},[]);
   E(()=>{if(!user||user.role!=='admin')return;load();const t=setInterval(()=>{load();NOW(Date.now());},2000);return()=>clearInterval(t);},[user?.id,user?.role]);
+  E(()=>{if(notice||error)document.querySelector('.jy-regie .jy-notice,.jy-regie .jy-error')?.scrollIntoView({block:'nearest',behavior:'smooth'});},[notice,error]);
   E(()=>{if(!show)return;const k=e=>{if(e.key==='Escape')SH(false);};document.addEventListener('keydown',k);return()=>document.removeEventListener('keydown',k);},[show]);
-  async function run(type,message,extra={}){if(busy)return;BZ(extra.fault?type+':'+extra.fault:extra.device?type+':'+extra.device:type);X('');N('');const start=performance.now();try{const r=await api('/regie','POST',type==='reset'?{type,confirm:true}:{type,...extra});if(r.user){U(r.user);csrf.current=r.user.csrf;}if(r.heavy)HV(r.heavy);D(r);N(typeof message==='function'?message(performance.now()-start):message);CF(false);}catch(e){X(e.message);if(e.status===401)U(null);}finally{BZ('');}}
+  async function run(type,message,extra={}){if(busy)return;WH(({open:'room',close:'room',reset:'reset',heavy:'watch'})[type]||'scene');BZ(extra.fault?type+':'+extra.fault:extra.device?type+':'+extra.device:type);X('');N('');const start=performance.now();try{const r=await api('/regie','POST',type==='reset'?{type,confirm:true}:{type,...extra});if(r.user){U(r.user);csrf.current=r.user.csrf;}if(r.heavy)HV(r.heavy);D(r);N(typeof message==='function'?message(performance.now()-start):message);CF(false);}catch(e){X(e.message);if(e.status===401)U(null);}finally{BZ('');}}
   async function login(e){e.preventDefault();const f=Object.fromEntries(new FormData(e.currentTarget));BZ('login');X('');try{const r=await api('/auth/login','POST',{email:f.email,password:f.password});U(r.user);}catch(err){X(err.message);}finally{BZ('');}}
   const header=h(Header,{right:h('span',{className:'jy-who'},'Régie'),onAbout:()=>AB(true),back:'?portal=moov&section=operations'});
   if(user===undefined)return h('div',{className:'jy jy--regie'},header,h('main',{className:'jy-main'},h('p',{className:'jy-loading',role:'status'},'Ouverture de la régie…')));
@@ -354,10 +355,15 @@ h(Header,{right:me&&h('span',{className:'jy-who',title:me.first||undefined},me.f
   const room=data?.room,scene=data?.scene,next=data?.next,network=room?.network||null,steps=stepsFor(network,scene),order=steps.map(s=>s[0]);
   const doneUpTo=!scene||['resolved','closed','rejected'].includes(scene.status)?(scene?.status==='resolved'?order.length:0):order.indexOf(next);
   const alert=data?.report?.alert;
+  // Audit du 2026-12-06 : la confirmation (ou l'erreur) s'affiche dans la carte où l'on vient d'agir, pas tout en bas de la page.
+  const said=card=>where===card&&(notice||error)?h('p',{className:error?'jy-error':'jy-notice',role:error?'alert':'status'},error||notice):null;
   return h('div',{className:'jy jy--regie'},header,h('main',{id:'main',className:'jy-main jy-regie'},
    h('section',{className:'jy-card jy-room'},
     h('div',{className:'jy-row'},h('div',null,h('p',{className:'jy-kicker'},'1 · SALLE DU JURY'),h('h2',null,room?room.jurors+' membre'+(room.jurors>1?'s':'')+' du jury connecté'+(room.jurors>1?'s':''):'Salle fermée')),room&&h('span',{className:'jy-code','aria-label':'Code de la salle'},room.code)),
     // Offre gratuite de Green API pleine ce mois-ci : WhatsApp en pause, l'alerte reste sur la page de chaque inscrit.
+    said('room'),
+    // Salle ouverte : un raccourci vers la carte 2, qui est plus bas sous le code QR.
+    room&&!data?.auto?.on&&(!scene||['resolved','closed'].includes(scene.status))&&B('Étape 2 : lancer la scène',()=>document.getElementById('jy-scene')?.scrollIntoView({behavior:'smooth',block:'start'}),{className:'jy-secondary jy-to-scene'}),
     data?.whatsapp==='full'&&h('p',{className:'jy-wa-off',role:'status'},h('b',null,'WhatsApp en pause jusqu’au 1er du mois.'),' L’offre gratuite de Green API (3 discussions) est pleine. Les inscrits reçoivent l’alerte sur leur page, comme d’habitude.'),
     room?h(React.Fragment,null,
      network&&h('p',{className:'jy-net-chip'},'Réseau ',h('b',null,network)),
@@ -371,11 +377,12 @@ h(Header,{right:me&&h('span',{className:'jy-who',title:me.first||undefined},me.f
        h('small',null,'Le nom de votre partage de connexion : il joue la box du quartier.')),
       h('button',{type:'submit',className:'jy-primary',disabled:!!busy||!ssid.trim()},busy==='open'?'Ouverture…':'Ouvrir la salle du jury'))),
    data?.network&&h(Network,{net:data.network,api,busy:!!busy}),
-   h('section',{className:'jy-card'},
+   h('section',{id:'jy-scene',className:'jy-card'},
     h('div',{className:'jy-row'},h('div',null,h('p',{className:'jy-kicker'},'2 · LA SCÈNE'),h('h2',null,scene?(scene.status==='resolved'&&scene.cause==='UPLINK_CONGESTION'?'Débit normal rétabli et vérifié':(network&&NET_STATUS[scene.status])||STATUS[scene.status]||scene.status):'Le réseau va bien')),scene&&!['resolved','closed'].includes(scene.status)&&h('span',{className:'jy-timer'},since(scene.created,now))),
     room&&h(Auto,{auto:data?.auto,network,busy,run,now}),
     !room&&h('p',{className:'jy-auto-need',role:'note'},'Ouvrez d’abord la salle du jury (carte 1, juste au-dessus). Le bouton « Lancer la démo automatique » apparaît ensuite ici.'),
-    h('ol',{className:'jy-steps'+(data?.auto?.on?' is-auto':'')},steps.map(([k,label,detail],n)=>{const isNext=room&&next===k,done=n<doneUpTo&&!isNext;if(k==='cut'&&isNext&&scene?.status==='resolved')label=network?'Rejouer : nouvelle panne sur '+network:'Rejouer : couper la fibre';if(k==='repair'&&scene?.hold){label='Contrôle ciblé et vérification';detail='Le technicien rétablit les derniers foyers, les mesures confirment le retour.';}
+    said('scene'),
+    room&&h('ol',{className:'jy-steps'+(data?.auto?.on?' is-auto':'')},steps.map(([k,label,detail],n)=>{const isNext=room&&next===k,done=n<doneUpTo&&!isNext;if(k==='cut'&&isNext&&scene?.status==='resolved')label=network?'Rejouer : nouvelle panne sur '+network:'Rejouer : couper la fibre';if(k==='repair'&&scene?.hold){label='Contrôle ciblé et vérification';detail='Le technicien rétablit les derniers foyers, les mesures confirment le retour.';}
      const message=k==='repair'&&REPAIR_DONE[scene?.cause]||STEP_DONE[k];
      // Réseau de démo : cinq pannes au choix, chacune jouée sur la copie du Wi-Fi.
      if(k==='cut'&&network&&isNext)return h('li',{key:k},h('div',{className:'jy-step is-next jy-step--choice'},
@@ -386,20 +393,8 @@ h(Header,{right:me&&h('span',{className:'jy-who',title:me.first||undefined},me.f
      return h('li',{key:k},h('button',{type:'button',className:'jy-step'+(isNext?' is-next':'')+(done?' is-done':''),disabled:!isNext||!!busy||!!data?.auto?.on,onClick:()=>run(k,message)},
       h('span',{className:'jy-step-n','aria-hidden':true},done?'✓':n+1),h('span',null,h('strong',null,busy===k?'En cours…':label),h('small',null,detail))));})),
     room&&next==='repair'&&!scene?.hold&&scene?.dispatch!==false&&h('div',{className:'jy-variant'},h('p',null,h('b',null,'Variante pour le jury : '),'la réparation principale est faite, mais 4 foyers restent coupés. Guardian doit refuser de clôturer.'),B(busy==='partial'?'En cours…':'Réparation partielle',()=>run('partial','Réparation partielle : 4 foyers restent coupés. Guardian garde le dossier ouvert.'),{className:'jy-secondary',disabled:!!busy||!!data?.auto?.on})),
-    scene?.hold&&h('p',{className:'jy-hint',role:'status'},'Guardian refuse la clôture : '+scene.hold.remaining+' foyers encore coupés. Étape 4 : contrôle ciblé, puis vérification.'),
-    !room&&h('p',{className:'jy-hint'},'Ouvrez d’abord la salle du jury.')),
-   // Surveillance du Wi-Fi : le nouvel appareil se montre en vrai (PC branché) ; la grosse consommation se joue ici,
-   // car seule la box connaît la consommation de chaque appareil (en vrai : Moov la lit à distance).
-   room&&h('section',{className:'jy-card jy-watch'},h('p',{className:'jy-kicker'},'WI-FI SURVEILLÉ PAR GUARDIAN'),
-    h('p',null,h('b',null,'Nouvel appareil, en vrai : '),'activez « Me prévenir sur WhatsApp » sur la page « Tester ma connexion » avec le PC branché, puis demandez à un membre du jury de se connecter à '+(network||'votre Wi-Fi')+'.'),
-    h('p',null,h('b',null,'Grosse consommation : '),data?.wifiDevices?.length?'choisissez l’appareil du Wi-Fi qui consomme. Son débit monte dans l’écran Appareils pendant 5 minutes, et Guardian prévient le propriétaire.':'Guardian prévient le propriétaire qu’un appareil utilise beaucoup plus de données que d’habitude.'),
-    // Les vrais appareils vus par le PC branché sur le Wi-Fi de la scène : la Régie en choisit un (sa consommation est jouée).
-    data?.wifiDevices?.length>0&&h('div',{className:'jy-choice-group jy-heavy-pick',role:'group','aria-label':'Appareil qui consomme beaucoup'},data.wifiDevices.map(d=>B(busy==='heavy:'+d.id?'En cours…':d.label+(d.hot?' · consomme':''),()=>run('heavy','Alerte « grosse consommation » envoyée pour « '+d.label+' » : sur WhatsApp à ceux qui l’ont confirmé, et dans l’écran Appareils.',{device:d.id}),{key:d.id,className:'jy-choice-btn',disabled:!!busy}))),
-    !data?.wifiDevices?.length&&B(busy==='heavy'?'En cours…':'Un appareil consomme beaucoup',()=>run('heavy','Alerte « grosse consommation » envoyée : sur WhatsApp à ceux qui l’ont confirmé, et dans l’écran Appareils.'),{className:'jy-secondary',disabled:!!busy}),
-    heavy&&h('p',{className:'jy-watch-sent',role:'status'},h('b',null,heavy.whatsapp?'Envoyé sur WhatsApp à '+heavy.whatsapp+' téléphone'+(heavy.whatsapp>1?'s':'')+' : ':'Message de Guardian : '),heavy.text.split('\n')[0])),
-   // Simulations : faire vivre une situation au téléphone d'un client (simulations-view.js), sans salle du jury.
-   window.FGSimulations&&h(FGSimulations.Panel,{api}),
-   data?.report&&h('section',{className:'jy-card jy-report'},h('p',{className:'jy-kicker'},'RAPPORT DE PREUVES'),h('h2',null,data.report.verified?'Service rétabli et vérifié':'Scène en cours'),
+    scene?.hold&&h('p',{className:'jy-hint',role:'status'},'Guardian refuse la clôture : '+scene.hold.remaining+' foyers encore coupés. Étape 4 : contrôle ciblé, puis vérification.')),
+   data?.report&&h('section',{className:'jy-card jy-report'},h('p',{className:'jy-kicker'},'3 · SUIVRE : LES PREUVES'),h('h2',null,data.report.verified?'Service rétabli et vérifié':'Scène en cours'),
     h('dl',null,data.report.rows.map(r=>h('div',{key:r.key},h('dt',null,r.label),h('dd',null,r.seconds==null?'—':dur(r.seconds)))),
      // Réseau saturé : rien n'est coupé, on montre les box en ligne (mais lentes) à la détection, puis à la vérification.
      data.report.slow?[
@@ -414,11 +409,22 @@ h(Header,{right:me&&h('span',{className:'jy-who',title:me.first||undefined},me.f
      h('div',null,h('dt',null,'Clients prévenus · ont lu'),h('dd',null,data.report.notified+' · '+data.report.read))),
     data.report.partial&&h('p',null,'Réparation partielle jouée : Guardian a refusé la clôture tant que des foyers restaient coupés.'),
     h('small',null,data.report.source+'. Rien n’est estimé ici ; les économies en francs sont des estimations, sur la page Impact.')),
-   h('section',{className:'jy-card jy-score'},h('p',{className:'jy-kicker'},'3 · AVIS DU JURY'),data?.ratings?.count?h('p',null,h('b',null,String(data.ratings.average).replace('.',',')+' / 5'),' · '+data.ratings.count+' avis'):h('p',null,'Les notes du jury apparaîtront ici après la réparation.')),
+   h('section',{className:'jy-card jy-score'},h('p',{className:'jy-kicker'},data?.report?'AVIS DU JURY':'3 · SUIVRE : AVIS DU JURY'),data?.ratings?.count?h('p',null,h('b',null,String(data.ratings.average).replace('.',',')+' / 5'),' · '+data.ratings.count+' avis'):h('p',null,'Les notes du jury apparaîtront ici après la réparation.')),
+   // Surveillance du Wi-Fi : le nouvel appareil se montre en vrai (PC branché) ; la grosse consommation se joue ici,
+   // car seule la box connaît la consommation de chaque appareil (en vrai : Moov la lit à distance).
+   room&&h('section',{className:'jy-card jy-watch'},h('p',{className:'jy-kicker'},'EN PLUS · WI-FI SURVEILLÉ PAR GUARDIAN'),
+    h('p',null,h('b',null,'Nouvel appareil, en vrai : '),'activez « Me prévenir sur WhatsApp » sur la page « Tester ma connexion » avec le PC branché, puis demandez à un membre du jury de se connecter à '+(network||'votre Wi-Fi')+'.'),
+    h('p',null,h('b',null,'Grosse consommation : '),data?.wifiDevices?.length?'choisissez l’appareil du Wi-Fi qui consomme. Son débit monte dans l’écran Appareils pendant 5 minutes, et Guardian prévient le propriétaire.':'Guardian prévient le propriétaire qu’un appareil utilise beaucoup plus de données que d’habitude.'),
+    // Les vrais appareils vus par le PC branché sur le Wi-Fi de la scène : la Régie en choisit un (sa consommation est jouée).
+    data?.wifiDevices?.length>0&&h('div',{className:'jy-choice-group jy-heavy-pick',role:'group','aria-label':'Appareil qui consomme beaucoup'},data.wifiDevices.map(d=>B(busy==='heavy:'+d.id?'En cours…':d.label+(d.hot?' · consomme':''),()=>run('heavy','Alerte « grosse consommation » envoyée pour « '+d.label+' » : sur WhatsApp à ceux qui l’ont confirmé, et dans l’écran Appareils.',{device:d.id}),{key:d.id,className:'jy-choice-btn',disabled:!!busy}))),
+    !data?.wifiDevices?.length&&B(busy==='heavy'?'En cours…':'Un appareil consomme beaucoup',()=>run('heavy','Alerte « grosse consommation » envoyée : sur WhatsApp à ceux qui l’ont confirmé, et dans l’écran Appareils.'),{className:'jy-secondary',disabled:!!busy}),
+    said('watch'),
+    heavy&&h('p',{className:'jy-watch-sent',role:'status'},h('b',null,heavy.whatsapp?'Envoyé sur WhatsApp à '+heavy.whatsapp+' téléphone'+(heavy.whatsapp>1?'s':'')+' : ':'Message de Guardian : '),heavy.text.split('\n')[0])),
+   // Simulations : faire vivre une situation au téléphone d'un client (simulations-view.js), sans salle du jury.
+   window.FGSimulations&&h(FGSimulations.Panel,{api}),
    h('section',{className:'jy-card jy-reset'},h('p',{className:'jy-kicker'},'REMISE À ZÉRO'),h('p',null,'Remet la démonstration dans son état de départ. Le jury et la régie restent connectés.'),
     confirm?h('div',{className:'jy-actions'},B(busy==='reset'?'Remise à zéro…':'Confirmer',()=>run('reset',ms=>'Tout est remis à zéro en '+(ms/1000).toFixed(1).replace('.',',')+' s. Le jury reste connecté.'),{className:'jy-danger',disabled:!!busy}),B('Annuler',()=>CF(false),{className:'jy-ghost',disabled:!!busy})):
-    B('Tout remettre à zéro',()=>CF(true),{className:'jy-danger-outline',disabled:!!busy})),
-   (notice||error)&&h('p',{className:error?'jy-error':'jy-notice',role:error?'alert':'status'},error||notice),
+    B('Tout remettre à zéro',()=>CF(true),{className:'jy-danger-outline',disabled:!!busy}),said('reset')),
    h('a',{className:'jy-link',href:'?portal=moov&section=overview'},'Ouvrir la console de l’équipe Moov')),
     // Beaucoup d'inscrits : le code QR à gauche, la liste à droite (grand écran), pour que tout tienne sans défiler.
     show&&room&&h('div',{className:'jy-project'+(data?.members?.length>8?' is-crowded':''),role:'dialog','aria-modal':true,'aria-label':'Code QR en grand',onClick:()=>SH(false)},

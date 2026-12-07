@@ -62,3 +62,7 @@
 @keyframes sf-pop{from{transform:scale(.6);opacity:0}}
 @keyframes sf-in{from{opacity:0;transform:translateY(8px)}}
 @media (prefers-reduced-motion:reduce){.sf-agent-icon,.sf-tabs em,.sf-msg,.sf-note,.sf-mail,.sf-next{animation:none}.sf-bar i{transition:none}.sf-thread{scroll-behavior:auto}}
+/* Audit du 2026-12-06 : le bouton de l'étape occupe toute la largeur et montre quand il attend. */
+.sf-primary{width:100%}
+.sf-primary:disabled{opacity:.55;cursor:not-allowed}
+.sf-next>b{letter-spacing:.01em}
