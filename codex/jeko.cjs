@@ -15,6 +15,14 @@ const METHODS={moov:'Moov Money',wave:'Wave',orange:'Orange Money',mtn:'MTN MoMo
 const PREFIX={moov:'01',mtn:'05',orange:'07'};
 const USSD=['moov','mtn'];
 const MAX_TRIES=6,GAP=15000,CHECK_GAP=10000;
+// Plan B : quand Jèko ferme l'API du compte (réponses ci-dessous), l'écran repasse au paiement Moov Money de l'application
+// au lieu d'afficher une erreur, puis revient tout seul au vrai paiement dès que Jèko rouvre (vérifié toutes les 5 minutes).
+const CLOSED=new Set(['partner_api_disabled','unauthorized','business_not_enabled_for_api_access','store_not_found']);
+const PAUSE=10*60000;
+let closedUntil=0;
+const isOpen=(now=Date.now())=>now>=closedUntil;
+function close(why,now=Date.now()){if(isOpen(now))console.warn('Jèko : paiement en ligne fermé ('+why+'), l’application propose Moov Money en attendant.');closedUntil=now+PAUSE;}
+function reopen(){if(!isOpen())console.warn('Jèko : paiement en ligne rouvert.');closedUntil=0;}
 
 let transport=(url,init)=>fetch(url,init);
 function setTransport(fn){transport=fn||((url,init)=>fetch(url,init));}
@@ -26,7 +34,7 @@ function config(env=process.env){
 }
 const enabled=c=>!!(c&&c.key&&c.keyId&&c.store&&c.secret);
 // Ce que l'écran a besoin de savoir : le paiement en ligne est-il ouvert, et quel montant sera prélevé.
-const info=(c,bill)=>enabled(c)?{methods:Object.entries(METHODS).map(([id,label])=>({id,label,prefix:PREFIX[id]||null,ussd:USSD.includes(id)})),amount:c.amount||bill.amount}:null;
+const info=(c,bill,now=Date.now())=>enabled(c)&&isOpen(now)?{methods:Object.entries(METHODS).map(([id,label])=>({id,label,prefix:PREFIX[id]||null,ussd:USSD.includes(id)})),amount:c.amount||bill.amount}:null;
 
 function migrate(s){s.db.exec(`
  CREATE TABLE IF NOT EXISTS jeko_paiements(ref TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,month TEXT NOT NULL,amount INTEGER NOT NULL,method TEXT NOT NULL,request_id TEXT,status TEXT NOT NULL DEFAULT 'pending',reason TEXT,created INTEGER NOT NULL,checked INTEGER,paid_at INTEGER);
@@ -72,6 +80,7 @@ async function start(s,c,uid,d,{origin,now=Date.now()}={}){
  if(!res||!res.ok||!data.id){
   const why=String(data?.id||(res?'http_'+res.status:'reseau')).slice(0,60);
   s.run("UPDATE jeko_paiements SET status='error',reason=? WHERE ref=?",why,ref);
+  if(CLOSED.has(why)){close(why,now);throw new Problem(503,'Le paiement par Wave, Orange et MTN est fermé pour le moment. Vous pouvez payer avec Moov Money ci-dessous.');}
   // Raison exacte dans les journaux du serveur (jamais la clé ni le numéro du client) : sinon une panne Jèko reste invisible.
   console.warn('Jèko : paiement refusé ('+ref+', '+METHODS[method]+', '+amount+' F) : HTTP '+(res?res.status:'aucune réponse')+' · '+why+(data?.message?' · '+String(data.message).slice(0,200):''));
   throw new Problem(502,friendly(data?.id));
@@ -125,4 +134,16 @@ function webhook(s,c,raw,sig,now=Date.now()){
  return {ok:true,result:confirm(s,ref,d.amount?.amount??null,now)};
 }
 
-module.exports={config,enabled,info,migrate,start,status,confirm,webhook,phoneOf,setTransport,METHODS};
+// Demande à Jèko si l'API répond encore (lecture d'un paiement qui n'existe pas : seul le code d'erreur compte).
+async function probe(c,now=Date.now()){
+ if(!enabled(c))return null;
+ try{
+  const res=await transport(API+'/payment_requests/sonde-fibre-guardian',{headers:headers(c),signal:AbortSignal.timeout(15000)});
+  const data=await res.json().catch(()=>({}));
+  if(CLOSED.has(data?.id)){close(data.id,now);return false;}
+  reopen();return true;
+ }catch{return null;}
+}
+function resetPause(){closedUntil=0;}
+
+module.exports={config,enabled,info,probe,resetPause,isOpen,migrate,start,status,confirm,webhook,phoneOf,setTransport,METHODS};
