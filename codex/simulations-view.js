@@ -54,7 +54,7 @@
  }
 
  function Panel({api}){
-  const [data,D]=S(null),[client,C]=S(''),[busy,B]=S(''),[error,X]=S(''),[done,OK]=S('');
+  const [data,D]=S(null),[client,C]=S(''),[busy,B]=S(''),[error,X]=S(''),[done,OK]=S(''),[all,ALL]=S(false);
   const alive=R(true);E(()=>()=>{alive.current=false;},[]);
   async function load(id=client){try{const r=await api('/regie/simulation'+(id?'?client='+encodeURIComponent(id):''));if(!alive.current)return;D(r);if(!id&&r.client)C(r.client);X('');}catch(e){if(alive.current)X(e.message);}}
   E(()=>{load(client);const t=setInterval(()=>load(client),2000);return()=>clearInterval(t);},[client]);
@@ -67,9 +67,11 @@
    data?.clients?.length>0&&h('label',{className:'jy-field'},h('span',null,'Client'),h('select',{value:client,onChange:e=>C(e.currentTarget.value)},data.clients.map(c=>h('option',{key:c.id,value:c.id},c.name)))),
    done&&h('p',{className:'sim-note is-done',role:'status'},h(Icon,{name:'check',size:20}),h('span',null,done)),
    st.scene&&h(Live,{st:{...st,client:data?.clients?.find(c=>c.id===client)?.name},busy:!!busy,stop:()=>run('stop')}),
-   h('ul',{className:'sim-grid'},SCENES.map(([k,title,text,icon,tone])=>h('li',{key:k},
+   h('ul',{className:'sim-grid'},SCENES.filter(([k],i)=>all||i<4||st.scene===k).map(([k,title,text,icon,tone])=>h('li',{key:k},
     h('button',{type:'button',className:'sim-card tone-'+tone+(st.scene===k?' is-on':''),disabled:!!busy||!client,'aria-pressed':st.scene===k,onClick:()=>run(k)},
      h('span',{className:'sim-ico'},h(Icon,{name:icon,size:24})),h('span',{className:'sim-txt'},h('strong',null,title),h('small',null,text)),h('span',{className:'sim-go'},busy===k?'En cours…':st.scene===k?'Rejouer':'Lancer'))))),
+   // Page rangée (7 décembre 2026) : 4 situations d'abord, les autres d'un toucher.
+   SCENES.length>4&&h('button',{type:'button',className:'sim-more','aria-expanded':all,onClick:()=>ALL(!all)},all?'Montrer moins de situations':'Voir les '+(SCENES.length-4)+' autres situations'),
    error&&h('p',{className:'jy-error',role:'alert'},error),
    h('small',null,'Pour les notifications application fermée, le client active « Alertes sur ce téléphone » dans Mon compte.'));
  }
