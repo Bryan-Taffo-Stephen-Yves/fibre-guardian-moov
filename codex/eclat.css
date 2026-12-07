@@ -391,3 +391,34 @@ body:has(.journey[data-espace=client]),.journey[data-espace=client]{background:v
  :root[data-mode=dark] .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:is(.active,:nth-of-type(3)){color:var(--ds-white)}
  :root[data-mode=dark] .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(3) svg{box-shadow:0 0 0 4px var(--dk-surface),0 12px 18px -8px color-mix(in srgb,var(--moov-accent-600) 60%,transparent)}
 }
+
+/* ---------- Mode sombre bleu nuit : le fond n'est plus presque noir, c'est la nuit d'Abidjan ----------
+   Les gris, pastels et surfaces du mode sombre sont tous calculés depuis ces trois teintes (design-system.css),
+   donc il suffit de les rendre plus bleues. Attention : en sombre --moov-primary-600 à 800 sont redéfinis en clair,
+   on ne part donc que de --moov-primary-500 et --moov-primary-900. */
+:root[data-mode=dark]:is(:has(.journey[data-espace=client]),:not([data-portail=moov]):has(#root>.loading-screen)){
+ --dk-base:var(--moov-primary-900);
+ --dk-page:color-mix(in srgb,var(--moov-primary-900) 90%,var(--moov-black));
+ --dk-surface:color-mix(in srgb,var(--moov-white) 4%,color-mix(in srgb,var(--moov-primary-500) 20%,var(--moov-primary-900)));
+}
+:root[data-mode=dark] .journey[data-espace=client]{
+ --ec-edge:0 0 0 1px color-mix(in srgb,var(--moov-white) 7%,transparent);
+ --ec-lift-1:var(--ec-edge),0 12px 22px -14px color-mix(in srgb,var(--moov-black) 70%,transparent);
+ --ec-lift-2:var(--ec-edge),0 22px 38px -22px color-mix(in srgb,var(--moov-black) 75%,transparent);
+ --ec-lift-3:var(--ec-edge),0 32px 52px -24px color-mix(in srgb,var(--moov-black) 80%,transparent);
+}
+/* En sombre, le ciel, l'en-tête de Mon compte et les tuiles des 4 actions gardent les vrais bleus profonds
+   (sinon --moov-primary-600 à 800, éclaircis pour le texte, délavent le ciel). Et le soir est toujours la nuit. */
+:root[data-mode=dark] .journey[data-espace=client] :is(.j-header,.ae-hero,.ae-acts,.ch-profile,.du-heading,.du-metric.featured,.ch-pay-more){
+ --moov-primary-600:color-mix(in srgb,var(--moov-primary-500) 82%,var(--moov-primary-900));
+ --moov-primary-700:color-mix(in srgb,var(--moov-primary-500) 58%,var(--moov-primary-900));
+ --moov-primary-800:color-mix(in srgb,var(--moov-primary-500) 32%,var(--moov-primary-900));
+ --ec-night:radial-gradient(70% 90% at 100% 100%,color-mix(in oklab,var(--moov-accent-500) 30%,transparent) 0,transparent 60%),
+  radial-gradient(60% 70% at 0% 0%,color-mix(in oklab,var(--moov-primary-500) 35%,transparent) 0,transparent 80%),
+  linear-gradient(175deg,var(--moov-primary-900),var(--moov-primary-700) 70%,var(--moov-primary-600))}
+/* Panne, en sombre : un ciel d'orage bleu nuit (les gris sont inversés en sombre) */
+:root[data-mode=dark] .journey[data-espace=client] .ae-hero.ae-down{background:
+  radial-gradient(90% 55% at 72% 100%,color-mix(in oklab,var(--moov-danger-500) 40%,transparent) 0,transparent 70%),
+  linear-gradient(180deg,var(--dk-page) 0%,var(--moov-primary-900) 50%,var(--moov-primary-800) 100%)}
+:root[data-mode=dark] .journey[data-espace=client] .ae-acts .ae-act-ico{color:var(--ds-white)}
+:root[data-mode=dark] .journey[data-espace=client] .j-main .du-metric.featured,:root[data-mode=dark] .journey[data-espace=client] .j-main .du-metric.featured :is(span,small,p,strong,b,h3,svg){color:var(--ds-white)}
