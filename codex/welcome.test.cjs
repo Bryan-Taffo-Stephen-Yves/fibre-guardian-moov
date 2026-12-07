@@ -119,3 +119,122 @@ test('Installation : le technicien désigné voit la mission, part, le client su
  W.act(s,client,{action:'rate',stars:5,comment:'Très pro'},now+N.TRIP_MS+3000);
  assert.equal(W.missions(s,yao,now+N.TRIP_MS+4000).items[0].rating,5,'le technicien voit sa note');
 });
+
+// Guardian vérifie les deux photos dès l'envoi : faux vérificateur, aucun appel réseau.
+const {afterEach}=require('node:test');
+afterEach(()=>{W.setVerifier(null);delete process.env.GUARDIAN_DOSSIER_AUTO;});
+const row=(s,id)=>s.get('SELECT * FROM fibre_welcome WHERE id=?',id);
+async function sent(verdict,opts){const f=await fixture();let calls=0;W.setVerifier(typeof verdict==='function'?(...a)=>{calls++;return verdict(...a);}:async()=>{calls++;return verdict;},opts);
+ const o=W.act(f.s,f.awa,{action:'order',plan:'demo-100',commune:'Cocody',quartier:'Riviera 3'},now).order;
+ const first=W.act(f.s,f.awa,{action:'photos',idPhoto:PNG,homePhoto:PNG},now);
+ return {...f,o,first,calls:()=>calls};}
+
+test('Guardian accepte le dossier : rendez-vous ouvert, photos effacées en base, client prévenu, trace « vérifié par Guardian »',async()=>{
+ let got;const {s,awa,koffi,nadia,o,first}=await sent(async(idp,home,ctx)=>{got={idp,home,uid:ctx.uid};return {verdict:'ok',photo:null,reason:'conforme'};});
+ journey.put(s,koffi,journey.seed());
+ assert.equal(first.order.status,'verification','la réponse au client n’attend pas le verdict');assert.equal(first.order.auto,true,'le client voit que Guardian regarde ses photos');assert.equal(first.guardian,true);
+ assert.match(first.order.events.at(-1).what,/Guardian regarde vos photos/);assert.equal(JSON.stringify(first).includes('base64'),false);
+ assert.match(W.list(s,nadia,now).items[0].guardian.advice,/Guardian regarde les photos/);assert.match(W.list(s,nadia,now+60000).items[0].guardian.advice,/n’a pas pu regarder/,'vérification interrompue (redémarrage) : le conseiller reprend');assert.equal(W.state(s,awa,now+60000).order.auto,false);
+ await W.idle();
+ assert.equal(got.idp,PNG);assert.equal(got.uid,awa,'les photos vérifiées sont celles du client qui les a envoyées');
+ const r=row(s,o.id);assert.equal(r.status,'rdv');assert.equal(r.id_photo,null,'pièce d’identité effacée');assert.equal(r.home_photo,null,'façade effacée');assert.equal(r.ai_state,'ok');assert.equal(r.checked_by,null,'aucun conseiller n’a décidé');assert.equal(r.ai_checks,1);
+ const st=W.state(s,awa).order;assert.equal(st.step,'rdv');assert.equal(st.slots.length,6);assert.equal(st.auto,false);assert.match(st.events.at(-1).what,/vérifiées par Guardian/);
+ const it=W.list(s,nadia).items.find(i=>i.id===o.id);assert.equal(it.guardian.checked,true,'pastille « Vérifié par Guardian » pour l’équipe');assert.equal(it.guardian.advice,'');
+ assert.equal(W.state(s,koffi).order,null,'le dossier d’un autre client n’est pas touché');
+ assert.throws(()=>W.photos(s,nadia,o.id),{status:404});
+});
+
+test('Guardian accepte : le client déjà inscrit reçoit « Dossier validé » dans ses messages, comme avec un conseiller',async()=>{
+ const f=await fixture();journey.put(f.s,f.awa,journey.seed());W.setVerifier(async()=>({verdict:'ok',photo:null,reason:'conforme'}));
+ W.act(f.s,f.awa,{action:'order',plan:'demo-100',commune:'Cocody',quartier:'Riviera 3'},now);W.act(f.s,f.awa,{action:'photos',idPhoto:PNG,homePhoto:PNG},now);await W.idle();
+ const n=journey.get(f.s,f.awa).notifications.find(x=>x.title==='Dossier validé');assert.ok(n);assert.equal(n.page,'bienvenue');
+});
+
+test('Guardian redemande une photo : une phrase écrite à l’avance par code, jamais le texte du vérificateur',async()=>{
+ const AI=require('./guardian-ai.cjs'),codes=[...AI.DOSSIER_REASONS.id.map(c=>['id',c]),...AI.DOSSIER_REASONS.home.map(c=>['home',c])];
+ assert.equal(codes.length,5);assert.deepEqual(codes.map(c=>c[1]).sort(),Object.keys(W.ASKS).sort(),'chaque code a sa phrase');
+ for(const [photo,reason]of codes){
+  const {s,awa,nadia,o}=await sent({verdict:'redo',photo,reason,note:'TEXTE LIBRE DU MODELE',name:'KOUASSI Awa'});journey.put(s,awa,journey.seed());W.setVerifier(async()=>({verdict:'redo',photo,reason,note:'TEXTE LIBRE DU MODELE'}));
+  await W.idle();
+  let r=row(s,o.id);assert.equal(r.status,'a_corriger',reason);assert.equal(r.note,W.ASKS[reason]);assert.equal(r.id_photo,null);assert.equal(r.home_photo,null);assert.equal(r.ai_state,'redo');
+  const st=W.state(s,awa).order;assert.equal(st.step,'dossier');assert.equal(st.note,W.ASKS[reason]);assert.equal(st.by,'guardian');
+  assert.equal(JSON.stringify([st,W.list(s,nadia),r]).includes('TEXTE LIBRE'),false,'aucun texte libre ne sort');assert.equal(JSON.stringify(r).includes('KOUASSI'),false);
+  // Le client renvoie ses photos : nouvelle vérification, et le message « photo à refaire » est arrivé dans ses messages.
+  W.act(s,awa,{action:'photos',idPhoto:PNG,homePhoto:PNG},now+1000);await W.idle();
+  const n=journey.get(s,awa).notifications.find(x=>x.title==='Une photo à refaire');assert.ok(n,'client prévenu');assert.equal(n.body,'Guardian vous demande : '+W.ASKS[reason]);
+ }
+});
+
+test('Guardian a un doute : le dossier reste au conseiller, avec un avis visible seulement par l’équipe',async()=>{
+ for(const [photo,avis]of [['id',/regardez la pièce d’identité/],['home',/regardez la photo de la façade/],[null,/regardez les deux photos/]]){
+  const {s,awa,nadia,o}=await sent({verdict:'doubt',photo,reason:'doute'});await W.idle();
+  const r=row(s,o.id);assert.equal(r.status,'verification');assert.equal(r.id_photo,PNG,'les photos restent pour le conseiller');assert.equal(r.ai_state,'doute');
+  const st=W.state(s,awa);assert.equal(st.order.auto,false);assert.equal(JSON.stringify(st).includes('pas sûr'),false,'le client ne voit pas l’avis');assert.match(st.order.events.at(-1).what,/Un conseiller Moov vérifie/);
+  const l=W.list(s,nadia);assert.equal(l.toCheck,1);assert.match(l.items[0].guardian.advice,/^Guardian n’est pas sûr/);assert.match(l.items[0].guardian.advice,avis);assert.equal(l.items[0].guardian.checked,false);
+  W.operate(s,nadia,{id:o.id,action:'validate'});assert.equal(W.list(s,nadia).items[0].guardian.checked,false,'validé par le conseiller : pas de pastille Guardian');assert.equal(row(s,o.id).checked_by,nadia);
+ }
+});
+
+test('Erreur, délai dépassé ou réponse mal formée : doute, un conseiller décide',async()=>{
+ const cases=[async()=>{throw new Error('panne');},()=>new Promise(()=>{}),async()=>null,async()=>'ok',async()=>({verdict:'ok'}),async()=>({verdict:'ok',photo:'id',reason:'conforme'}),async()=>({verdict:'redo',photo:'home',reason:'id_floue'}),async()=>({verdict:'redo',photo:'id',reason:'autre_chose'}),async()=>({verdict:'valide',photo:null,reason:'conforme'})];
+ for(const v of cases){
+  const {s,nadia,o}=await sent(v,{timeoutMs:40});await W.idle();
+  const r=row(s,o.id);assert.equal(r.status,'verification');assert.equal(r.id_photo,PNG);assert.ok(['doute','indisponible'].includes(r.ai_state));
+  assert.match(W.list(s,nadia).items[0].guardian.advice,/Guardian n’(est pas sûr|a pas pu regarder)/);
+ }
+});
+
+test('Sans clé de l’IA, avec GUARDIAN_DOSSIER_AUTO=off ou si le client a refusé l’IA : aucune vérification automatique',async()=>{
+ const a=await fixture();assert.equal(W.state(a.s,a.awa,now).guardian,false,'sans clé : inactif par défaut');
+ W.act(a.s,a.awa,{action:'order',plan:'demo-100',commune:'Cocody',quartier:'Riviera 3'},now);const r=W.act(a.s,a.awa,{action:'photos',idPhoto:PNG,homePhoto:PNG},now);await W.idle();
+ assert.equal(r.order.auto,false);assert.match(r.order.events.at(-1).what,/un conseiller le vérifie sous 24 h/);assert.equal(W.list(a.s,a.nadia,now).items[0].guardian.advice,'');
+ process.env.GUARDIAN_DOSSIER_AUTO='off';
+ const b=await sent({verdict:'ok',photo:null,reason:'conforme'});await W.idle();
+ assert.equal(b.calls(),0);assert.equal(row(b.s,b.o.id).status,'verification');assert.equal(b.first.guardian,false);
+ delete process.env.GUARDIAN_DOSSIER_AUTO;
+ const c=await fixture();require('./donnees.cjs').migrate(c.s);require('./donnees.cjs').choose(c.s,c.awa,{ia:false});let calls=0;W.setVerifier(async()=>{calls++;return {verdict:'ok',photo:null,reason:'conforme'};});
+ W.act(c.s,c.awa,{action:'order',plan:'demo-100',commune:'Cocody',quartier:'Riviera 3'},now);W.act(c.s,c.awa,{action:'photos',idPhoto:PNG,homePhoto:PNG},now);await W.idle();
+ assert.equal(calls,0,'les photos d’un client qui a refusé l’IA ne partent pas');assert.equal(W.state(c.s,c.awa,now).order.status,'verification');
+});
+
+test('Un conseiller décide avant le verdict : le verdict de Guardian n’écrase rien',async()=>{
+ for(const [action,verdict,status]of [['validate',{verdict:'redo',photo:'id',reason:'id_floue'},'rdv'],['ask',{verdict:'ok',photo:null,reason:'conforme'},'a_corriger'],['cancel',{verdict:'ok',photo:null,reason:'conforme'},'annule']]){
+  let release;const gate=new Promise(r=>{release=r;});
+  const {s,awa,nadia,o}=await sent(()=>gate.then(()=>verdict));
+  if(action==='cancel')W.act(s,awa,{action:'cancel'},now);else W.operate(s,nadia,{id:o.id,action,note:'La pièce d’identité est coupée : on doit voir les quatre coins.'},now);
+  const before=row(s,o.id);release();await W.idle();
+  assert.deepEqual(row(s,o.id),before,action+' : rien ne change après le verdict');assert.equal(before.status,status);
+  if(action==='validate')assert.equal(W.list(s,nadia).items[0].guardian.checked,false);
+ }
+ // Photos renvoyées entre-temps : l'ancien verdict ne vaut pas pour le nouvel envoi.
+ const gates=[],JPG='data:image/jpeg;base64,'+Buffer.from('autre photo').toString('base64');
+ const {s,awa,nadia,o}=await sent(()=>new Promise(r=>gates.push(r)));
+ W.operate(s,nadia,{id:o.id,action:'ask',note:'La pièce d’identité est floue : reprenez-la à la lumière, bien à plat.'},now);
+ W.act(s,awa,{action:'photos',idPhoto:JPG,homePhoto:JPG},now+1);await new Promise(r=>setImmediate(r));
+ assert.equal(gates.length,2);gates[0]({verdict:'ok',photo:null,reason:'conforme'});await new Promise(r=>setTimeout(r,10));
+ assert.equal(row(s,o.id).status,'verification','le premier verdict est ignoré');assert.equal(row(s,o.id).id_photo,JPG);
+ gates[1]({verdict:'doubt',photo:'id',reason:'doute'});await W.idle();assert.equal(row(s,o.id).ai_state,'doute');
+});
+
+test('Au plus une vérification par envoi et 3 par commande : ensuite un conseiller décide',async()=>{
+ let hold;const {s,awa,nadia,o,calls}=await sent(()=>new Promise(r=>{hold=r;}).then(()=>({verdict:'redo',photo:'id',reason:'id_floue'})));
+ await new Promise(r=>setImmediate(r));
+ assert.throws(()=>W.act(s,awa,{action:'photos',idPhoto:PNG,homePhoto:PNG},now),{status:409},'pas de second envoi pendant la vérification');assert.equal(calls(),1);
+ hold();await W.idle();W.setVerifier(async()=>{hold();return {verdict:'redo',photo:'id',reason:'id_floue'};});let extra=0;hold=()=>{extra++;};
+ for(let i=0;i<2;i++){assert.equal(row(s,o.id).status,'a_corriger');W.act(s,awa,{action:'photos',idPhoto:PNG,homePhoto:PNG},now+i+1);await W.idle();}
+ assert.equal(calls()+extra,3);assert.equal(row(s,o.id).status,'a_corriger');
+ const r=W.act(s,awa,{action:'photos',idPhoto:PNG,homePhoto:PNG},now+9);await W.idle();
+ assert.equal(calls()+extra,3,'pas de quatrième appel');assert.equal(r.order.auto,false);assert.equal(row(s,o.id).status,'verification');assert.equal(row(s,o.id).ai_checks,3);
+ assert.match(W.list(s,nadia,now+9).items[0].guardian.advice,/déjà regardé ce dossier 3 fois/);
+ W.operate(s,nadia,{id:o.id,action:'validate'},now+10);assert.equal(row(s,o.id).status,'rdv');
+});
+
+test('Migration : une base créée avant la vérification par Guardian reçoit les colonnes sans perdre ses dossiers',async()=>{
+ const s=new Store(':memory:');operator.migrate(s);journey.migrate(s);
+ const u=(await s.register({email:'ancien@example.test',name:'Ancien Client',password:'welcome-test-password'})).user;
+ s.db.exec("CREATE TABLE fibre_welcome(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,plan TEXT NOT NULL,commune TEXT NOT NULL,quartier TEXT NOT NULL,status TEXT NOT NULL,id_photo TEXT,home_photo TEXT,note TEXT,deadline INTEGER,slot INTEGER,tech TEXT,checked_by TEXT REFERENCES users(id),rating INTEGER,comment TEXT,events TEXT NOT NULL DEFAULT '[]',created INTEGER NOT NULL,updated INTEGER NOT NULL)");
+ s.run("INSERT INTO fibre_welcome(id,user_id,plan,commune,quartier,status,created,updated) VALUES('w1',?,'demo-100','Cocody','Riviera','dossier',?,?)",u.id,now,now);
+ W.migrate(s);W.migrate(s);
+ assert.equal(row(s,'w1').ai_checks,0);assert.equal(row(s,'w1').ai_state,null);
+ W.setVerifier(async()=>({verdict:'ok',photo:null,reason:'conforme'}));W.act(s,u.id,{action:'photos',idPhoto:PNG,homePhoto:PNG},now);await W.idle();assert.equal(row(s,'w1').status,'rdv');
+});

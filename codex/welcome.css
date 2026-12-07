@@ -138,3 +138,9 @@
 .fw-next li em{margin-left:auto;font-style:normal;font-size:12px;font-weight:700;color:var(--moov-primary);background:var(--moov-primary-50);padding:3px 9px;border-radius:99px}
 .fw-who-acts{margin:0;font-size:13px;color:var(--moov-neutral-600)}
 .fw-who-acts.is-you{color:var(--moov-accent-800);font-weight:700}
+
+/* Vérification des photos par Guardian : pastille sur un dossier accepté, avis sur un dossier laissé au conseiller. */
+.fw-chips{flex:none;display:grid;gap:4px;justify-items:end}
+.fw-chip.is-guardian{background:var(--moov-primary-50);color:var(--moov-primary-700)}
+.fw-advice{margin:0;padding:10px 12px;border-radius:12px;border:1px solid var(--moov-primary-100);background:var(--moov-surface);color:var(--moov-ink);font-size:14px;line-height:1.4}
+.fw-wait p{margin:0;font-size:15px;color:var(--moov-neutral-700)}
