@@ -60,11 +60,12 @@
         : h('p', {className: 'av-due'}, 'Un responsable doit répondre à ce client.'));
   }
 
-  function Block({api}) {
+  // onlyIfAny (Superviseur › Clients et offres) : le bloc ne s'affiche que s'il a quelque chose à montrer.
+  function Block({api, onlyIfAny}) {
     const [d, D] = S(null), [busy, B] = S(false), [error, X] = S(''), alive = R(true);
     const load = () => { if (!document.hidden) api('/noc/reclamations').then(x => alive.current && D(x)).catch(() => {}); };
     E(() => { alive.current = true; load(); const t = setInterval(load, 10000); return () => { alive.current = false; clearInterval(t); }; }, []);
-    if (!d) return null;
+    if (!d || (onlyIfAny && !d.open.length && !d.counts.late && !d.counts.high)) return null;
     async function onDone(id, outcome) {
       B(true); X('');
       try { await api('/noc/reclamations', 'POST', {id, outcome}); D(await api('/noc/reclamations')); } catch (e) { X(e.message); } finally { B(false); }

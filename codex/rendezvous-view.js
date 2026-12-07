@@ -38,11 +38,12 @@
   }
 
   // Côté Moov : rendez-vous à venir, les retards d'abord.
-  function Block({api}) {
+  // onlyIfAny (Superviseur › Clients et offres) : le bloc ne s'affiche que s'il a quelque chose à montrer.
+  function Block({api, onlyIfAny}) {
     const [d, D] = S(null), alive = R(true);
     const load = () => { if (!document.hidden) api('/noc/rendezvous').then(x => alive.current && D(x)).catch(() => {}); };
     E(() => { alive.current = true; load(); const t = setInterval(load, 10000); return () => { alive.current = false; clearInterval(t); }; }, []);
-    if (!d) return null;
+    if (!d || (onlyIfAny && !d.items.length)) return null;
     return h('section', {className: 'gs-block rv-block', 'aria-labelledby': 'rv-block-title'},
       h('div', {className: 'gs-block-head'}, h('h3', {id: 'rv-block-title'}, 'Rendez-vous chez les clients'), h('span', {className: 'gs-count' + (d.late ? ' av-alarm' : '')}, d.items.length)),
       d.items.length ? h('ul', {className: 'av-calls'}, d.items.slice(0, 8).map(r => h('li', {key: r.id, className: 'av-call' + (r.late ? ' is-late' : '')},

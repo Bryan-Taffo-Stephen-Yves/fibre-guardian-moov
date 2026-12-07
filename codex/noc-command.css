@@ -253,3 +253,39 @@
 .oc-command .oc-greeting{font-size:clamp(20px,2.2vw,26px);line-height:1.2}
 .oc-command .oc-welcome .oc-eyebrow,.oc-command .oc-welcome .oc-greeting+p{display:none}
 @media(max-width:760px){.oc-command .oc-greeting{display:none}.oc-command .oc-welcome{margin-block:0 6px}}
+/* Passe UX du 2026-12-06 : la file et le dossier ouvert d'abord ; un seul bouton principal ; état final net. */
+.oc-command .oc-welcome .oc-greeting+p.oc-todo{display:block;margin:4px 0 0;font-size:15px;color:var(--moov-neutral-700)}
+.oc-command .oc-board-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px}
+.oc-command .oc-board-head h2{margin:0;font-size:20px}
+.oc-command .oc-final{display:flex;gap:12px;align-items:flex-start;padding:16px;margin-bottom:16px;border-radius:14px;background:var(--moov-success-50,var(--moov-primary-50));border:1.5px solid var(--moov-success,var(--moov-primary-200))}
+.oc-command .oc-final-icon{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:var(--moov-success,var(--moov-primary-700));color:var(--moov-white)}
+.oc-command .oc-final strong{display:block;font-size:20px;line-height:1.2;color:var(--moov-ink);margin-bottom:4px}
+.oc-command .oc-final p{margin:2px 0 0;font-size:14px;line-height:1.45;color:var(--moov-neutral-700)}
+.oc-command .oc-composer--fold>summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-size:14px;font-weight:600;color:var(--moov-primary-700);list-style:none}
+.oc-command .oc-composer--fold>summary::-webkit-details-marker{display:none}
+.oc-command .oc-composer--fold>summary::after{content:'';margin-left:auto;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+.oc-command .oc-composer--fold[open]>summary::after{transform:rotate(-135deg)}
+.oc-command .oc-composer--fold[open]>summary{margin-bottom:10px}
+.oc-command .oc-net .oc-net-check{min-height:44px}
+.oc-command .oc-net .oc-net-check input{width:22px;height:22px;flex:none}
+.oc-command .oc-detail .oc-flow{margin-bottom:14px}
+@media(max-width:760px){
+ .oc-command .oc-welcome{display:none}
+ .oc-command .oc-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .oc-command .oc-metric{display:flex;flex-direction:row-reverse;align-items:center;justify-content:flex-end;gap:10px;min-height:52px;padding:8px 12px;border-radius:14px}
+ .oc-command .oc-metric>div{display:block;font-size:13px;line-height:1.25}
+ .oc-command .oc-metric>strong{font-size:26px;letter-spacing:-1px;margin:0;line-height:1;min-width:22px;text-align:center}
+ .oc-command .oc-metric .oc-metric-icon,.oc-command .oc-metric>.oc-delta,.oc-command .oc-metric>small{display:none}
+ .oc-command .oc-inbox .oc-section-title{margin-bottom:10px}
+ .oc-command .oc-inbox .oc-scope{display:none}
+ .oc-command .oc-filters{flex-wrap:nowrap;overflow-x:auto;margin:0 -19px 12px;padding:0 19px 4px;scrollbar-width:none}
+ .oc-command .oc-filters::-webkit-scrollbar{display:none}
+ .oc-command .oc-filters .oc-button{flex:none;white-space:nowrap}
+ .oc-command .oc-queue{max-height:none;overflow:visible}
+ .oc-command .oc-detail .oc-description{margin-bottom:10px}
+ .oc-command .oc-board-head .oc-header-tools{width:100%}
+}
+.oc-command .oc-topbar .oc-welcome{flex:1 1 320px;margin:0;padding:0}
+.oc-command .oc-inbox .oc-filters .oc-button,.oc-command .oc-detail .oc-action-modes .oc-button,.oc-command .oc-ai .oc-ai-chips button,.oc-command .oc-period select{min-height:44px}
+.oc-command .oc-ai .oc-ai-send{min-width:44px;min-height:44px}
+@media(max-width:760px){.oc-command .oc-inbox .oc-section-title .oc-sub{display:none}}
