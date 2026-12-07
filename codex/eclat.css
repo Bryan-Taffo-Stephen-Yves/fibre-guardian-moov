@@ -207,28 +207,27 @@ body:has(.journey[data-espace=client]),.journey[data-espace=client]{background:v
 /* Techniciens : des cartes-portraits */
 .journey[data-espace=client] .ac--epure .tq-card{border:0;border-radius:24px;background:var(--moov-surface);box-shadow:var(--ec-lift-2),var(--ec-rim)}
 
-/* ---------- La barre du bas du téléphone : une pilule bleu nuit, fine et centrée ; Guardian en carré orange surélevé ---------- */
+/* ---------- La barre du bas du téléphone : une pilule claire, fine et centrée, posée sur une ombre bleu nuit ; Guardian en carré orange surélevé ---------- */
 @media(max-width:760px){
  .journey[data-espace=client] .j-navigation:not([data-open=true]){
-  left:14px;right:14px;width:auto;max-width:440px;margin:0 auto;bottom:calc(12px + env(safe-area-inset-bottom));padding:6px 8px;border:0;border-radius:26px;overflow:visible;
-  background:linear-gradient(180deg,var(--moov-primary-800),var(--moov-primary-900));
-  box-shadow:0 18px 34px -14px color-mix(in srgb,var(--moov-primary-900) 80%,transparent),inset 0 1px 0 color-mix(in srgb,var(--moov-white) 12%,transparent)}
+  left:14px;right:14px;width:auto;max-width:440px;margin:0 auto;bottom:calc(12px + env(safe-area-inset-bottom));padding:6px 8px;border-radius:26px;overflow:visible;
+  border:1px solid color-mix(in srgb,var(--moov-primary-900) 10%,transparent);background:var(--moov-surface);
+  box-shadow:0 18px 32px -16px color-mix(in srgb,var(--moov-primary-900) 60%,transparent),0 4px 10px -6px color-mix(in srgb,var(--moov-primary-900) 30%,transparent)}
  .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-group{align-items:center;gap:0}
  .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button{min-height:50px;gap:2px;padding:4px 0;border-radius:18px;background:none;
-  color:color-mix(in srgb,var(--moov-white) 60%,transparent);--ico-accent:currentColor;--ico-fill:.1;transition:color .3s var(--ec-ease)}
+  color:color-mix(in srgb,var(--moov-primary-900) 55%,transparent);--ico-accent:currentColor;--ico-fill:.1;transition:color .3s var(--ec-ease)}
  .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button svg{width:22px;height:22px}
  .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button span{font-size:11px;font-weight:600}
- .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button.active{color:var(--moov-white);--ico-accent:var(--moov-accent-500);--ico-fill:.3}
- .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button.active svg{color:var(--moov-accent-200)}
- .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button.active span{font-weight:700}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button.active{color:var(--moov-primary-800);--ico-accent:var(--moov-accent-500);--ico-fill:.22}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button.active span{font-weight:750}
  .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button.active::after{content:'';top:auto;bottom:0;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--moov-accent-500)}
- .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(3){color:var(--moov-white);--ico-accent:var(--moov-white);--ico-fill:.25}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(3){color:var(--moov-primary-900);--ico-accent:var(--moov-white);--ico-fill:.25}
  .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(3) svg{width:24px;height:24px;margin-top:-26px;padding:11px;border-radius:17px;color:var(--moov-white);
   background:linear-gradient(160deg,var(--moov-accent-500),var(--moov-accent-600));
-  box-shadow:0 0 0 4px var(--moov-primary-900),0 10px 18px -8px color-mix(in srgb,var(--moov-accent-600) 85%,transparent);animation:none}
- .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(3).active svg{box-shadow:0 0 0 4px var(--moov-primary-900),0 0 0 6px color-mix(in srgb,var(--moov-accent-500) 40%,transparent)}
+  box-shadow:0 0 0 4px var(--moov-surface),0 12px 18px -8px color-mix(in srgb,var(--moov-primary-900) 55%,transparent);animation:none}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(3).active svg{box-shadow:0 0 0 4px var(--moov-surface),0 0 0 6px color-mix(in srgb,var(--moov-accent-500) 35%,transparent),0 12px 18px -8px color-mix(in srgb,var(--moov-primary-900) 55%,transparent)}
  .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(3).active::after{display:none}
- .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:focus-visible{outline:2px solid var(--moov-accent-200);outline-offset:-2px}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:focus-visible{outline:2px solid var(--moov-primary-500);outline-offset:-2px}
 
  /* Plus épuré : le dock des actions et les tuiles un peu moins gros */
  .journey[data-espace=client] .ae-act-ico{width:50px;height:50px;border-radius:17px}
@@ -240,9 +239,10 @@ body:has(.journey[data-espace=client]),.journey[data-espace=client]{background:v
 /* ---------- Bleu nuit : les ombres des blocs surélevés et quelques touches de contraste ---------- */
 .journey[data-espace=client]{
  --ec-ink:var(--moov-primary-900);
- --ec-lift-1:0 1px 1px color-mix(in srgb,var(--moov-primary-900) 8%,transparent),0 12px 22px -14px color-mix(in srgb,var(--moov-primary-800) 45%,transparent);
- --ec-lift-2:0 1px 2px color-mix(in srgb,var(--moov-primary-900) 8%,transparent),0 24px 40px -22px color-mix(in srgb,var(--moov-primary-800) 58%,transparent);
- --ec-lift-3:0 2px 4px color-mix(in srgb,var(--moov-primary-900) 10%,transparent),0 34px 54px -24px color-mix(in srgb,var(--moov-primary-800) 75%,transparent),0 14px 24px -16px color-mix(in srgb,var(--moov-primary-900) 55%,transparent);
+ --ec-edge:0 0 0 1px color-mix(in srgb,var(--moov-primary-900) 8%,transparent);
+ --ec-lift-1:var(--ec-edge),0 2px 4px -2px color-mix(in srgb,var(--moov-primary-900) 18%,transparent),0 14px 24px -14px color-mix(in srgb,var(--moov-primary-800) 60%,transparent);
+ --ec-lift-2:var(--ec-edge),0 3px 6px -3px color-mix(in srgb,var(--moov-primary-900) 20%,transparent),0 24px 40px -22px color-mix(in srgb,var(--moov-primary-800) 70%,transparent);
+ --ec-lift-3:var(--ec-edge),0 4px 8px -4px color-mix(in srgb,var(--moov-primary-900) 22%,transparent),0 34px 54px -24px color-mix(in srgb,var(--moov-primary-800) 80%,transparent),0 14px 24px -16px color-mix(in srgb,var(--moov-primary-900) 60%,transparent);
 }
 /* Le dock des 4 actions et l'en-tête de Mon compte : une ombre franche, bleu nuit */
 .journey[data-espace=client] .ae-acts{box-shadow:var(--ec-lift-3),var(--ec-rim)}
@@ -373,3 +373,21 @@ body:has(.journey[data-espace=client]),.journey[data-espace=client]{background:v
 :root[data-mode=dark] .journey[data-espace=client] .ac .ac-svc{background:var(--dk-surface)}
 :root[data-mode=dark] .journey[data-espace=client] .ac--epure .j-zone-news::before{opacity:.18}
 :root[data-mode=dark] .journey[data-espace=client] .ac--epure .j-zone-news small{background:transparent}
+
+/* ---------- Les 4 actions : des tuiles bleu nuit, trait blanc et détail orange ; Guardian se détache en orange ---------- */
+.journey[data-espace=client] .ae-acts .ae-act-ico,.journey[data-espace=client] .ae-acts .ae-act:nth-child(n) .ae-act-ico{
+ --t:var(--moov-primary-800);color:var(--moov-white);--ico-accent:var(--moov-accent-500);--ico-fill:.16;
+ background:radial-gradient(120% 90% at 30% 0%,color-mix(in oklab,var(--moov-primary-500) 55%,transparent),transparent 60%),linear-gradient(165deg,var(--moov-primary-800),var(--moov-primary-900));
+ box-shadow:inset 0 1px 0 color-mix(in srgb,var(--moov-white) 22%,transparent),inset 0 -2px 0 color-mix(in srgb,var(--moov-primary-900) 60%,transparent),0 10px 16px -10px color-mix(in srgb,var(--moov-primary-900) 90%,transparent)}
+.journey[data-espace=client] .ae-acts .ae-act:nth-child(2) .ae-act-ico{--t:var(--moov-accent-600);--ico-accent:var(--moov-white);--ico-fill:.22;
+ background:radial-gradient(120% 90% at 30% 0%,color-mix(in oklab,var(--moov-accent-200) 60%,transparent),transparent 60%),linear-gradient(165deg,var(--moov-accent-500),var(--moov-accent-600));
+ box-shadow:inset 0 1px 0 color-mix(in srgb,var(--moov-white) 35%,transparent),inset 0 -2px 0 color-mix(in srgb,var(--moov-accent-800) 35%,transparent),0 10px 16px -10px color-mix(in srgb,var(--moov-primary-900) 80%,transparent)}
+@media(hover:hover){.journey[data-espace=client] .ae-acts .ae-act:hover .ae-act-ico{transform:translateY(-3px)}}
+.journey[data-espace=client] .ae-acts .ae-act-ico .fgi{filter:drop-shadow(0 1px 1px color-mix(in srgb,var(--moov-primary-900) 40%,transparent))}
+/* Mode sombre : la barre claire devient la surface sombre, ses icônes restent lisibles */
+@media(max-width:760px){
+ :root[data-mode=dark] .journey[data-espace=client] .j-navigation:not([data-open=true]){border-color:color-mix(in srgb,var(--moov-white) 8%,transparent);background:var(--dk-surface)}
+ :root[data-mode=dark] .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button{color:color-mix(in srgb,var(--moov-white) 60%,transparent)}
+ :root[data-mode=dark] .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:is(.active,:nth-of-type(3)){color:var(--ds-white)}
+ :root[data-mode=dark] .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(3) svg{box-shadow:0 0 0 4px var(--dk-surface),0 12px 18px -8px color-mix(in srgb,var(--moov-accent-600) 60%,transparent)}
+}
