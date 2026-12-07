@@ -35,6 +35,8 @@
    const text={dispatched:(tech?tech+(/a$/.test(tech)?', technicienne Moov,':', technicien Moov,'):'Une équipe Moov')+' va partir chez vous.',en_route:(tech||'Le technicien')+' est en route vers votre quartier.',on_site:(tech||'L’équipe')+' est sur place et répare la fibre.',verifying:'C’est réparé. Moov vérifie que tout revient.'}[inc.status]||'Moov l’a vue et s’en occupe. Vous n’avez rien à faire.';
    // La box s'est signalée toute seule (veille-wifi.cjs) : ce n'est pas le quartier, c'est la box du client.
    if(inc.source==='box'){const wait=['reported','proposed','approved'].includes(inc.status);return {tone:'down',icon:P.down,title:wait?'Votre box ne répond plus':'Moov s’occupe de votre box',text:wait?'Guardian a ouvert un dossier pour vous. Pas besoin d’appeler.':text.replace('votre quartier','chez vous').replace('répare la fibre','répare votre ligne'),action:'track',actionLabel:'Suivre le dossier'};}
+   // Audit du 2026-12-06 : un problème signalé dans la rue (poteau, câble, coffret) n'est pas une coupure chez le client. Tant que sa box répond, on n'affiche pas « 0 Mb/s ».
+   if(inc.source==='customer_report'&&m.latency!==null&&m.latency!==undefined)return {tone:'slow',icon:P.truck,title:fault?'Moov s’occupe de votre signalement':'Un problème est signalé dans votre quartier',text:text.replace('va partir chez vous','va partir sur place').replace('répare la fibre','répare'),action:'track',actionLabel:'Suivre la réparation'};
    return {tone:'down',icon:P.down,title:'Panne dans votre quartier',text,action:'track',actionLabel:'Suivre la réparation'};}
   // Simulations de la Régie (simulations.cjs) : panne jouée et quartier saturé ont leur propre message, avec retour vers la page.
   if(fault?.sim)return {tone:'down',icon:P.down,title:'Panne dans votre quartier',text:'Guardian l’a détectée. '+(fault.technician?first(fault.technician.name)+' s’en occupe.':'Un technicien va être choisi.'),action:'bell',actionLabel:'Voir les étapes'};
@@ -84,14 +86,15 @@
   const KEY='fg-favoris:'+user.id;
   const [fav,setFav]=React.useState(()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(v)?v.slice(0,4):[];}catch{return [];}});
   // Services de la grille (le dossier de la fibre n'existe que pour un nouvel abonné) : un favori qui n'est plus proposé ne garde pas sa place.
-  const offered=['Voir le réseau','Changer de forfait','Sans internet','Suivi technicien','Mes avantages','Mes données','Mon compte'].concat(order?['Dossier de ma fibre']:[]);
+  // Une seule entrée par besoin (audit du 2026-12-06) : « Mon compte » est l'onglet du bas ; pendant une panne, le suivi s'ouvre depuis la carte d'alerte.
+  const offered=['Voir le réseau','Changer de forfait','Sans internet','Suivi technicien','Mes avantages','Mes données'].concat(order?['Dossier de ma fibre']:[]);
   const live=fav.filter(id=>offered.includes(id));
   const toggle=id=>{const next=live.includes(id)?live.filter(x=>x!==id):live.length<4?live.concat(id):live;try{localStorage.setItem(KEY,JSON.stringify(next));}catch{}setFav(next);};
   // « Dossier de ma fibre » seulement s'il existe un dossier d'installation (nouvel abonné), ou un message du dossier à lire.
   // Rechargé à chaque nouveau message du dossier : l'étape affichée suit l'avancée.
   React.useEffect(()=>{let alive=true;fetch('/api/welcome',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(r=>{if(alive)setOrder(r&&r.order&&r.order.status!=='annule'?r.order:false);}).catch(()=>{});return()=>{alive=false;};},[user.id,badges.dossier]);
   const run=k=>({bell:on.bell,track:on.track,guardian:on.guardian,reboot:on.reboot,devices:on.devices})[k];
-  const shown=(cards||[]).filter(Boolean),cut=s.tone==='down',got=cut?0:Math.round(m.capacity||0);
+  const tracking=s.action==='track',shown=(cards||[]).filter(c=>c&&!(tracking&&c.key==='trip')),cut=s.tone==='down',got=cut?0:Math.round(m.capacity||0);
   const go=k=>on.go?()=>on.go(k):undefined;
   const nDossier=badges.dossier||0,nGuardian=badges.guardian||0,nDevices=badges.appareils||0,hasDossier=!!order||nDossier>0;
   // Installation en cours : une carte-ligne en haut de la feuille dit où en est le dossier.
@@ -105,10 +108,9 @@
    tile('map','Voir le réseau',go('ville'),{tone:'sky'}),
    tile('up','Changer de forfait',go('forfait'),{tone:'orange'}),
    tile('sms','Sans internet',on.survie,{tone:'sky',aria:'Sans internet : composez *144#'}),
-   tile('truck','Suivi technicien',on.track,{tone:'green',aria:'Suivre mon technicien'}),
+   !tracking&&tile('truck','Suivi technicien',on.track,{tone:'green',aria:'Suivre mon technicien'}),
    tile('gift','Mes avantages',go('fidelite'),{tone:'orange'}),
-   tile('shield','Mes données',go('donnees'),{tone:'green'}),
-   tile('user','Mon compte',go('compte'),{tone:'blue'})].filter(Boolean);
+   tile('shield','Mes données',go('donnees'),{tone:'green'})].filter(Boolean);
   // Les favoris passent devant ; la grille garde 8 cases, le reste va dans « Voir tout ».
   // Une tuile avec une pastille rouge reste toujours visible, comme « Sans internet » (celle d'une coupure).
   const pins=live.map(id=>pool.find(t=>t.key===id)).filter(Boolean),ordered=pins.concat(pool.filter(t=>!live.includes(t.key)));
@@ -116,7 +118,6 @@
   for(const k of KEEP){const i=rest.findIndex(t=>t.key===k);if(i<0)continue;let j=top.length-1;while(j>=0&&(KEEP.includes(top[j].key)||live.includes(top[j].key)))j--;if(j<0)continue;rest.splice(i,1,top[j]);top.splice(j,1);top.push(pool.find(t=>t.key===k));}
   // « Appeler » remplit la 8e case quand il reste de la place, sinon il attend dans « Voir tout ».
   const grid=edit?ordered:top.concat(withCall?[call]:[]),more=edit?[]:(!cut&&call&&!withCall?[call]:[]).concat(rest);
-  const promo=s.tone==='ok'&&!fault&&!state.sharedIncident&&plan<500&&on.go;
   // Tout marche mais des appareils inconnus sont sur le Wi-Fi : le bandeau le dit en toutes lettres.
   const a=s.tone==='ok'&&extra?{tone:'slow',icon:P.devices,title:extra+' appareil'+(extra>1?'s':'')+' inconnu'+(extra>1?'s':'')+' sur votre Wi-Fi',text:'Vérifiez que vous les connaissez. Vous pouvez les bloquer en un geste.',action:'devices',actionLabel:'Voir mes appareils'}:s;
   const hi=hello(),testOff=busy||!on.test||s.tone==='wait';
@@ -177,10 +178,6 @@
        !edit&&more.length>0&&h('button',{type:'button',className:'ac-more','aria-expanded':all,'aria-controls':'ac-svc-grid',onClick:()=>setAll(v=>!v)},all?'Moins':'Voir tout',h(Icon,{d:S.chevron,size:16})))),
      edit&&h('p',{className:'ac-svc-hint',role:'status'},'Touchez jusqu’à 4 services pour les mettre en premier. '+live.length+' sur 4 choisis'+(live.length>=4?' : touchez une étoile pour en changer.':'.')),
      h('div',{className:'ac-svc-grid',id:'ac-svc-grid'},grid,all&&more)),
-    promo&&h('button',{type:'button',className:'ae-row ae-row--dark',onClick:go('forfait')},
-     h('span',{className:'ae-row-ico','aria-hidden':true},h(Ico,{name:'up',size:26})),
-     h('span',{className:'ae-row-txt'},h('strong',null,'Plus de débit ? Changez de forfait'),h('small',null,'Vous payez juste la différence, au jour près')),
-     h(Icon,{d:S.chevron,size:20,stroke:2.2})),
     // Des visages : l'équipe Moov de la commune du client (techniciens.js).
     window.FGTechniciens&&h(FGTechniciens.Strip,{zone:state.homeZone?.zone,onReport:on.report,onGuardian:on.voice}))));
  }

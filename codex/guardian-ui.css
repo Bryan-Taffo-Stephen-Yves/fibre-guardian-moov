@@ -32,3 +32,8 @@ body:has(.journey),body:has(.noc){padding:0;background:var(--moov-neutral-50)}.j
 .j-inbox-steps li::before{content:'';position:absolute;left:-19px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--moov-neutral-300)}
 .j-inbox-steps li.now::before{background:var(--moov-primary)}.j-inbox-steps li.now{color:var(--moov-ink);font-weight:600}
 .j-inbox-steps time{color:var(--moov-neutral-600);font-variant-numeric:tabular-nums}
+
+/* Erreur d'un champ de formulaire, espace client : sous le champ, et elle reste tant que le champ n'est pas corrigé (journey.js). */
+.j-field-error{display:block;margin:6px 0 0;padding:0;border:0;background:none;font:600 14px/1.4 var(--fg-font,inherit);color:var(--moov-danger-700);text-align:left}
+.journey [aria-invalid=true]:not([type=checkbox]):not([type=radio]){border-color:var(--moov-danger-500);box-shadow:0 0 0 3px var(--moov-danger-100)}
+.journey input[type=checkbox][aria-invalid=true]{outline:2px solid var(--moov-danger-500);outline-offset:2px}

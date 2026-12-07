@@ -40,36 +40,63 @@ function TrackingSteps({incident:i}){
  if(index<0)return null;
  return h('ol',{className:'n-tracking-steps','aria-label':'Étapes de l’intervention'},stages.map((v,k)=>h('li',{key:v,className:k<=index?'done':'','aria-current':v===i.status?'step':undefined},h('span',null,k<index||(k===index&&restorationVerified(i))?'✓':k+1),labels[v])));
 }
-function ClientIncident({api,incident:i,onSaved}){
- // Affecté, en route ou sur place : suivi du technicien en direct (live-trip.js).
- const closed=i.status==='closed',verified=restorationVerified(i),live=!!window.FGLiveTrip&&['dispatched','en_route','on_site'].includes(i.status)&&!!i.technician;
- const nextStep={
-  reported:['Votre signalement est reçu','Le support doit examiner le dossier avant toute affectation.'],
-  proposed:['Notre équipe prépare l’intervention','Un responsable la valide, puis un technicien part chez vous.'],
-  approved:['Le plan est approuvé',i.technician?'L’équipe prépare son intervention.':'Le support organise la prochaine étape. Aucune équipe n’est encore en route.'],
-  rejected:['Le dossier est réexaminé','Le plan doit être corrigé avant une nouvelle décision.'],
-  dispatched:['Une équipe est affectée','Le départ n’a pas encore été confirmé. L’estimation d’arrivée apparaîtra pendant le trajet.'],
-  en_route:['Votre équipe est en route','Suivez son approche ci-dessous.'],
-  on_site:['L’équipe est sur place','L’intervention est en cours. Sa position n’est plus partagée pendant les travaux.'],
-  verifying:['La réparation est en vérification','Le dossier ne sera marqué résolu qu’après contrôle du retour du service.'],
-  resolved:verified?['Le rétablissement est vérifié','Votre connexion est revenue, nos mesures le confirment. Vous pouvez maintenant donner votre avis.']:['Vérification à confirmer','Aucune preuve de rétablissement n’est disponible dans ce dossier.'],
-  closed:['Dossier clôturé, connexion non vérifiée','Il s’agit d’une clôture administrative du support, pas d’une confirmation de réparation. Si le problème persiste, contactez le support.']
- }[i.status]||['Le support suit votre dossier','Consultez la chronologie pour connaître la dernière décision.'];
- return h('article',{className:'n-client-incident'+(closed?' n-client-incident--closed':'')+(live?' n-client-incident--live':''),'data-status':i.status},
-  h('div',{className:'n-row'},h('span',{className:'n-badge'},({reported:'Signalement reçu',proposed:'Intervention en préparation'})[i.status]||labels[i.status]||i.status),h('small',null,(i.zone||i.segment||'Votre signalement')+' · '+(i.mode==='demo'?'Incident de zone':'Dossier support'))),
-  h('h3',null,i.title),
-  h('div',{className:'n-client-next'},h('h4',null,nextStep[0]),h('p',null,nextStep[1])),
-  window.FGAppel&&!closed&&h(window.FGAppel.Restore,{restore:i.restore}),
-  window.FGRendezvous&&h(window.FGRendezvous.Card,{api,incident:i,onSaved}),
-  window.FGReclamation&&h(window.FGReclamation.Card,{api,incident:i,onSaved}),
-  live&&h(window.FGLiveTrip.Card,{incident:i,api,hero:true}),
-  !closed&&!live&&h(TrackingSteps,{incident:i}),
-  !closed&&!live&&i.status!=='en_route'&&i.technician&&h('div',{className:'n-technician-profile'},h('span',{className:'n-user'},i.technician.name[0]),h('div',null,h('strong',null,i.technician.name),h('p',null,i.technician.team+' · '+labels[i.status]))),
-  verified&&h(Feedback,{api,incident:i,onSaved}),
-  h('details',null,h('summary',null,'Chronologie du dossier · '+(n=>n+' événement'+(n>1?'s':''))(i.events?.length||0)),h('ol',{className:'n-timeline'},(i.events||[]).map(e=>h('li',{key:e.id},h('small',null,time(e.at)),e.public_text))))
- );
+// ——— Espace client, « Ma réparation » (audit du 2026-12-06) ———
+// En haut, en un écran : où en est la réparation, qui vient, quand Internet revient, un bouton pour appeler.
+// Le reste (étapes, historique) est replié derrière « Voir le détail ». Aucun mot interne, aucune mesure, aucun numéro de dossier.
+const CLIENT_STATUS={reported:'Signalement reçu',proposed:'Réparation en préparation',approved:'Réparation validée',rejected:'Dossier revu par Moov',dispatched:'Technicien choisi',en_route:'Technicien en route',on_site:'Technicien sur place',verifying:'Vérification',resolved:'Internet est revenu',closed:'Dossier fermé'};
+const CLIENT_STAGES=['Signalé','Technicien choisi','En route','Sur place','Réparé'];
+const stageOf=i=>({dispatched:1,en_route:2,on_site:3,verifying:4,resolved:4})[i.status]||0;
+const firstName=n=>String(n||'').trim().split(/\s+/)[0]||'';
+const lastAt=i=>{const e=i.events||[];return e.length?e[e.length-1].at:0;};
+const dayTime=v=>v?new Date(v).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' à '+time(v).replace(':',' h '):'';
+// Un problème signalé dans la rue (poteau, câble) : le technicien va « sur place », pas « chez vous ». Même critère que l'accueil.
+const placeOf=i=>i.source==='customer_report'?'sur place':i.source==='box'?'chez vous':'dans votre quartier';
+function clientWords(i){
+ const t=firstName(i.technician?.name),who=t||'Le technicien',place=placeOf(i),verified=restorationVerified(i);
+ return ({
+  reported:['Votre signalement est bien arrivé','Moov le regarde. Vous n’avez rien à faire.'],
+  proposed:['Moov prépare la réparation','Un responsable Moov valide, puis un technicien part '+place+'.'],
+  approved:['La réparation est validée',t?t+' se prépare à partir.':'Moov choisit le technicien le plus proche.'],
+  rejected:['Moov revoit votre dossier','On vous prévient dès que la réparation est lancée.'],
+  dispatched:[who+' va partir '+place,'Vous verrez son trajet dès son départ.'],
+  en_route:[who+' est en route','Suivez son trajet sur la carte.'],
+  on_site:[who+' est sur place','La réparation est en cours.'],
+  verifying:['C’est réparé, Moov vérifie','On contrôle que Internet est bien revenu '+(place==='sur place'?'dans votre quartier':place)+'.'],
+  resolved:verified?['Internet est revenu','La réparation est terminée et vérifiée.']:['Vérification en cours','Moov n’a pas encore vérifié que Internet est revenu.'],
+  closed:['Dossier fermé','Moov a fermé ce dossier : il ne s’agit pas d’une confirmation de réparation. Si le problème continue, signalez-le.']
+ })[i.status]||['Moov suit votre dossier','On vous prévient à chaque étape.'];
 }
-function ClientFeed({api,onReport}){
+function ClientFace({name}){return window.FGAvatar?h(window.FGAvatar.Face,{name,size:44,role:'tech'}):window.FGRideMap?.Portrait?h(window.FGRideMap.Portrait,{name,size:44}):h('span',{className:'n-user'},String(name||'T')[0]);}
+function ClientIncident({api,incident:i,onSaved,call,past=false}){
+ // Affecté, en route ou sur place : suivi du technicien en direct (live-trip.js).
+ const closed=i.status==='closed',verified=restorationVerified(i),done=isTerminal(i),live=!past&&!!window.FGLiveTrip&&['dispatched','en_route','on_site'].includes(i.status)&&!!i.technician;
+ const [title,sub]=clientWords(i),stage=stageOf(i),street=i.source==='customer_report',events=i.events||[],where=i.zone||'';
+ const detail=h('details',{className:'fg-pli fg-pli--nu mr-detail'},h('summary',null,h('span',{className:'fg-pli-t'},h('b',null,'Voir le détail'),h('small',null,'Les étapes, une par une'))),h('div',{className:'fg-pli-corps'},
+  !closed&&h('ol',{className:'mr-steps','aria-label':'Étapes de la réparation'},CLIENT_STAGES.map((label,k)=>{const ok=k<stage||verified,now=k===stage&&!verified;return h('li',{key:label,className:ok?'is-done':now?'is-now':'','aria-current':now?'step':undefined},h('i',{'aria-hidden':true},ok?'✓':k+1),h('span',null,label,now&&h('em',null,' · en ce moment')));})),
+  !!events.length&&h('ol',{className:'n-timeline mr-timeline','aria-label':'Ce que Moov a fait'},events.map(e=>h('li',{key:e.id},h('small',null,time(e.at)),e.public_text)))));
+ if(past)return h('article',{className:'mr-past','data-status':i.status},
+  h('div',{className:'mr-past-head'},h('span',{className:'mr-past-ico'+(verified?' is-ok':''),'aria-hidden':true},verified?'✓':'·'),h('div',null,h('b',null,title),h('small',null,[dayTime(lastAt(i)),where,i.technician?.name&&'avec '+firstName(i.technician.name)].filter(Boolean).join(' · ')))),
+  !verified&&h('p',{className:'mr-sub'},sub),
+  window.FGReclamation&&h(window.FGReclamation.Card,{api,incident:i,onSaved}),
+  verified&&h(Feedback,{api,incident:i,onSaved}),
+  detail);
+ return h('article',{className:'mr-card'+(live?' mr-card--live':'')+(closed?' mr-card--closed':'')+(verified?' mr-card--ok':''),'data-status':i.status},
+  h('header',{className:'mr-head'},
+   h('span',{className:'mr-where'},[i.title&&!/^signalement/i.test(i.title)?i.title:street?'Votre signalement':'',where].filter(Boolean).join(' · ')||'Votre signalement'),
+   h('h2',{role:'status','aria-live':'polite'},title),
+   h('p',{className:'mr-sub'},sub),
+   !done&&h('div',{className:'mr-progress',role:'img','aria-label':'Étape '+(stage+1)+' sur '+CLIENT_STAGES.length+' : '+CLIENT_STAGES[stage]},CLIENT_STAGES.map((s,k)=>h('i',{key:s,className:k<=stage?'on':''})),h('span',null,'Étape '+(stage+1)+' sur '+CLIENT_STAGES.length+' · '+CLIENT_STAGES[stage]))),
+  window.FGAppel&&!done&&h(window.FGAppel.Restore,{restore:i.restore}),
+  live&&h(window.FGLiveTrip.Card,{incident:i,api,hero:true,street,noSteps:true}),
+  !live&&!done&&i.technician&&h('div',{className:'mr-who'},h(ClientFace,{name:i.technician.name}),h('div',null,h('strong',null,i.technician.name),h('small',null,(/a$/.test(firstName(i.technician.name))?'Technicienne':'Technicien')+' Moov'))),
+  !live&&!done&&call&&h('div',{className:'mr-call'},call),
+  // Un problème de rue signalé par un client ne demande pas de créneau à domicile.
+  !street&&window.FGRendezvous&&h(window.FGRendezvous.Card,{api,incident:i,onSaved}),
+  verified&&h(Feedback,{api,incident:i,onSaved}),
+  window.FGReclamation&&h(window.FGReclamation.Card,{api,incident:i,onSaved}),
+  detail);
+}
+function ClientFeed({api,onReport,call}){
  const [data,D]=S(null),[error,X]=S(''),[busy,BZ]=S(false),[loading,L]=S(true),[updatedAt,U]=S(null),[joinOpen,JO]=S(false);
  const mounted=React.useRef(true),flight=React.useRef(null);
  function load(){
@@ -80,25 +107,25 @@ function ClientFeed({api,onReport}){
  }
  E(()=>{mounted.current=true;load();const timer=setInterval(load,5000);return()=>{mounted.current=false;clearInterval(timer);};},[]);
  const incidents=data?.incidents||[],active=incidents.filter(i=>!isTerminal(i)),history=incidents.filter(isTerminal);
- return h('section',{className:'j-card n-client-feed','aria-busy':loading},
-  h('div',{className:'n-row'},h('div',null,h('h2',null,'Votre réparation')),B(loading?'Mise à jour…':'Mettre à jour',()=>load(),{disabled:loading})),
-  h('p',null,'Ici, vous voyez qui vient chez vous et quand.'),
-  h('small',{className:'n-feed-update'},(updatedAt?'Mis à jour à '+time(updatedAt):'Chargement…')),
+ // Une réparation qui vient de finir reste en haut quelques heures : le client voit « Internet est revenu » et peut donner son avis.
+ const fresh=!active.length&&history.find(i=>restorationVerified(i)&&Date.now()-lastAt(i)<6*3600e3),mains=active.length?active:fresh?[fresh]:[],pastList=history.filter(i=>i!==fresh);
+ return h('section',{className:'j-card n-client-feed mr-feed','aria-busy':loading},
+  error&&h('div',{className:'j-error',role:'alert'},h('strong',null,'Impossible d’actualiser le suivi'),h('p',null,error),data&&h('p',null,'Les informations ci-dessous sont les dernières reçues ; elles peuvent ne plus être à jour.'),B('Réessayer le chargement',()=>load(),{disabled:loading})),
+  !data&&loading&&!error&&h('div',{className:'n-empty',role:'status'},h('h3',null,'Nous recherchons votre dossier…'),h('p',null,'Votre réparation va apparaître ici.')),
+  data&&!mains.length&&h('div',{className:'n-empty n-client-empty'},h('h3',null,'Aucune intervention en cours'),h('p',null,'Rien à réparer en ce moment. Si quelque chose ne marche pas, signalez-le : la réparation apparaîtra ici.'),h('div',{className:'n-actions'},onReport&&B('Signaler un problème',onReport),LAB&&B('Tester un suivi de quartier',()=>JO(true)))),
+  mains.map(i=>h(ClientIncident,{api,incident:i,onSaved:load,call,key:i.id})),
   window.FGService&&h(window.FGService.Card,{api}),
   window.FGEchange&&h(window.FGEchange.Card,{api}),
-  error&&h('div',{className:'j-error',role:'alert'},h('strong',null,'Impossible d’actualiser le suivi'),h('p',null,error),data&&h('p',null,'Les informations ci-dessous sont les dernières reçues ; elles peuvent ne plus être à jour.'),B('Réessayer le chargement',()=>load(),{disabled:loading})),
-  !data&&loading&&!error&&h('div',{className:'n-empty',role:'status'},h('h3',null,'Nous recherchons votre dossier…'),h('p',null,'Vos incidents et les décisions du support vont apparaître ici.')),
-  data&&!active.length&&h('div',{className:'n-empty n-client-empty'},h('h3',null,'Aucune intervention en cours'),h('p',null,history.length?'Rien à réparer chez vous en ce moment. Vos anciennes réparations sont juste en dessous.':'Rien à réparer chez vous en ce moment. Si quelque chose ne marche pas, signalez-le : il apparaîtra ici.'),h('div',{className:'n-actions'},onReport&&B('Signaler un problème',onReport),LAB&&B('Tester un suivi de quartier',()=>JO(true)))),
-  active.map(i=>h(ClientIncident,{api,incident:i,onSaved:load,key:i.id})),
-  !!history.length&&h('section',{className:'n-client-history'},h('h3',null,'Réparations terminées · '+history.length),history.map(i=>h(ClientIncident,{api,incident:i,onSaved:load,key:i.id}))),
+  !!pastList.length&&h('details',{className:'fg-pli mr-history'},h('summary',null,h('span',{className:'fg-pli-t'},h('b',null,'Réparations terminées · '+pastList.length),h('small',null,'Vos anciennes réparations'))),h('div',{className:'fg-pli-corps'},pastList.map(i=>h(ClientIncident,{api,incident:i,onSaved:load,past:true,key:i.id})))),
   h('details',{className:'n-zone-pick',open:joinOpen||(!!data&&!data.segment),onToggle:e=>JO(e.currentTarget.open)},h('summary',null,data?.zone?'Mon quartier : '+data.zone:'Choisir mon quartier'),
-   h('p',null,'Vous recevez seulement les alertes de votre quartier. Si un équipement central tombe, toute la commune est prévenue.'),
+   h('p',null,'Vous recevez seulement les alertes de votre quartier. Si une grosse panne touche toute la commune, vous êtes prévenu aussi.'),
    h('form',{onSubmit:async e=>{e.preventDefault();if(busy)return;const f=Object.fromEntries(new FormData(e.currentTarget));BZ(true);X('');try{await api('/noc/join','POST',{segment:f.segment,consent:f.consent==='on'});if(flight.current)await flight.current;await load();JO(false);}catch(err){X(err.message);}finally{BZ(false);}}},
     h('label',null,'Votre quartier',h('select',{name:'segment',key:data?.segment||'none',defaultValue:data?.segment||'YOP-07',disabled:busy},(data?.zones||[{id:'YOP-07',zone:'Yopougon · Niangon'}]).map(z=>h('option',{key:z.id,value:z.id},z.zone)))),
-    h('label',{className:'j-check'},h('input',{type:'checkbox',name:'consent',required:true,disabled:busy}),'J’accepte de recevoir les alertes et le suivi des interventions de ce quartier.'),
+    h('label',{className:'j-check'},h('input',{type:'checkbox',name:'consent',required:true,disabled:busy}),'J’accepte de recevoir les alertes et le suivi des réparations de ce quartier.'),
     h('button',{className:'j-button',disabled:busy},busy?'Enregistrement…':data?.segment?'Changer de quartier':'Recevoir les alertes de ce quartier')
    )
-  )
+  ),
+  h('small',{className:'n-feed-update mr-update',role:'status'},updatedAt?'Cette page se met à jour toute seule · '+time(updatedAt).replace(':',' h '):'Chargement…')
  );
 }
 function App({api,user,onClient,onLogout}){const [data,D]=S(null),[error,X]=S(''),[busy,BZ]=S(false),[selected,SI]=S(null),[zone,Z]=S('YOP-07'),[screen,V]=S(()=>user.role==='technician'?'operations':readScreen()),[note,N]=S(''),[confirm,CF]=S(null),[notice,NN]=S(''),[query,SQ]=S(''),[status,SS]=S('all'),[copilotSignal,CS]=S(0),[navOpen,NAV]=S(false),[workItem,WK]=S(null),[about,AB]=S(false);

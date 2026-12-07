@@ -207,12 +207,12 @@
   }
 
   // Qui recevra les alertes de ce poteau : seulement les clients du quartier (toute la commune si l'équipement central tombe).
-  function Reach({incident, segment, segments}) {
+  function Reach({incident, segment, segments, city, live}) {
     const r = root.FGSimFlow ? root.FGSimFlow.reach(incident, segment, segments) : {count: 0};
     return h('div', {className: 'sm-clients'},
       h('svg', {viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true}, h('path', {d: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 3.5a4 4 0 0 1 0 7.5M22 21v-1a6 6 0 0 0-4-5.6'})),
-      h('p', null, r.count ? ['Alertes envoyées à ', h('b', {key: 'b'}, r.who)] : 'Aucun client rattaché à ce quartier pour l’instant.',
-        r.count > 0 && h('small', null, r.wide ? 'Toute la commune de ' + r.commune + ' est prévenue.' : 'Les autres quartiers ne reçoivent rien.')));
+      h('p', null, r.count ? [live ? 'Alertes envoyées à ' : 'Clients prévenus en cas de panne : ', h('b', {key: 'b'}, r.who)] : 'Aucun client rattaché à ce quartier pour l’instant.',
+        r.count > 0 && h('small', null, city ? 'Tous les autres clients sont prévenus aussi.' : r.wide ? 'Toute la commune de ' + r.commune + ' est prévenue.' : 'Les autres quartiers ne reçoivent rien.')));
   }
 
   function Panel({segment, incidents, data, busy, error, onSimulate, onRestore, onStep, onClose, onOpenIncident, onPick}) {
@@ -221,7 +221,7 @@
     const i = st.incident, step = i ? ORDER[i.status] ?? 0 : -1, skipVisit = i && i.plan && i.plan.dispatch === false, live = i && !['resolved', 'closed'].includes(i.status);
     // Quartier coupé par l'équipement central de sa commune : il revient avec lui, on agit sur le poteau qui porte la panne.
     const central = segment.alarm === 'UPSTREAM' && (data?.segments || []).find(g => g.alarm === 'OLT_DOWN' && G.SEGMENTS[g.id]?.commune === info?.commune);
-    const locked = live || segment.alarm === 'UPSTREAM';
+    const locked = live || segment.alarm === 'UPSTREAM', chosen = FAULTS.find(f => f.id === fault) || FAULTS[0];
     return h('aside', {className: 'sm-panel', 'aria-labelledby': 'sm-panel-title'},
       h('header', {className: 'sm-panel-head'},
         h('div', null, h('small', null, (commune?.name || '') + ' · ' + segment.id), h('h2', {id: 'sm-panel-title'}, 'Poteau ' + NAMES[segment.id])),
@@ -229,23 +229,28 @@
       h('div', {className: 'sm-meter is-' + st.tone},
         h('strong', null, segment.online, h('small', null, ' / ' + segment.total)), h('span', null, 'box en ligne'),
         h('em', null, ({down: 'Panne en cours', warn: 'Débit en baisse', ok: 'Réparé', calm: 'Tout va bien'})[st.tone])),
-      h(Reach, {incident: i, segment, segments: data?.segments}),
-      i && root.FGSimFlowView && h(root.FGSimFlowView.Flow, {key: i.id, incident: i, segment, data, run: onStep, busy: !!busy}),
-      i && h('ol', {className: 'sm-steps', 'aria-label': 'Avancement de l’intervention'}, STEPS.filter(([k]) => !(skipVisit && ['dispatched', 'en_route', 'on_site'].includes(k))).map(([k, label]) => h('li', {key: k, className: ORDER[k] < step || (k === 'resolved' && step === 5) ? 'is-done' : ORDER[k] === step ? 'is-now' : ''}, label))),
-      i && h('button', {type: 'button', className: 'sm-link', onClick: () => onOpenIncident(i.id)}, 'Ouvrir le dossier de la panne'),
+      // En haut du panneau, toujours au même endroit : LE bouton qui fait avancer (lancer la panne, puis chaque étape).
+      live && root.FGSimFlowView && h(root.FGSimFlowView.Flow, {key: 'n' + i.id, part: 'next', incident: i, segment, data, run: onStep, busy: !!busy}),
+      !locked && h('section', {className: 'sm-launch', 'aria-label': 'Lancer une panne'},
+        st.tone === 'ok' && h('p', {className: 'sm-done', role: 'status'}, 'C’est réparé : internet est revenu dans le quartier.'),
+        h('p', {className: 'sm-chosen'}, h('small', null, 'Panne choisie'), h('b', null, chosen.title), h('span', null, chosen.text)),
+        h('button', {type: 'button', className: 'sm-go', disabled: !!busy, 'aria-busy': busy === 'simulate', onClick: () => onSimulate(segment.id, fault)}, busy === 'simulate' ? 'La panne démarre…' : 'Simuler la panne')),
+      error && h('p', {className: 'sm-error', role: 'alert'}, error),
       segment.alarm === 'UPSTREAM' && h('div', {className: 'sm-upstream'},
         h('p', null, 'Ce quartier dépend de l’équipement central de ' + (commune?.name || 'la commune') + ', en panne. Il reviendra en même temps que lui.'),
         central && h('button', {type: 'button', className: 'sm-link', onClick: () => onPick(central.id)}, 'Voir le poteau ' + NAMES[central.id])),
-      !locked && h('fieldset', {className: 'sm-faults', disabled: busy},
-        h('legend', null, 'Choisir une panne'),
+      !locked && h('fieldset', {className: 'sm-faults', disabled: !!busy},
+        h('legend', null, 'Changer de panne'),
         FAULTS.map(f => h('label', {key: f.id, className: 'sm-fault' + (fault === f.id ? ' is-on' : '')},
           h('input', {type: 'radio', name: 'sm-fault', value: f.id, checked: fault === f.id, onChange: () => setFault(f.id)}),
-          h('svg', {viewBox: '0 0 24 24', width: 22, height: 22, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true}, h('path', {d: f.icon})),
-          h('span', null, h('b', null, f.title), h('small', null, f.text))))),
-      error && h('p', {className: 'sm-error', role: 'alert'}, error),
-      segment.alarm !== 'UPSTREAM' && h('div', {className: 'sm-actions' + (live ? ' is-single' : '')},
-        !live && h('button', {type: 'button', className: 'sm-go', disabled: busy, onClick: () => onSimulate(segment.id, fault)}, busy === 'simulate' ? 'Panne en cours de création…' : 'Simuler la panne'),
-        h('button', {type: 'button', className: 'sm-restore', disabled: busy || (st.tone === 'calm' && segment.online === segment.total), onClick: () => onRestore(segment.id)}, busy === 'restore' ? 'Rétablissement…' : live ? (segment.alarm === 'OLT_DOWN' ? 'Remettre la commune en état' : 'Remettre le quartier en état') : 'Rétablir')));
+          h('svg', {viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true}, h('path', {d: f.icon})),
+          h('b', null, f.title)))),
+      h(Reach, {incident: i, segment, segments: data?.segments, city: !!data?.settings?.whole_city, live}),
+      i && root.FGSimFlowView && h(root.FGSimFlowView.Flow, {key: i.id, part: 'rest', incident: i, segment, data, run: onStep, busy: !!busy}),
+      i && h('ol', {className: 'sm-steps', 'aria-label': 'Avancement de l’intervention'}, STEPS.filter(([k]) => !(skipVisit && ['dispatched', 'en_route', 'on_site'].includes(k))).map(([k, label]) => h('li', {key: k, className: ORDER[k] < step || (k === 'resolved' && step === 5) ? 'is-done' : ORDER[k] === step ? 'is-now' : ''}, label))),
+      i && h('button', {type: 'button', className: 'sm-link', onClick: () => onOpenIncident(i.id)}, 'Ouvrir le dossier de la panne'),
+      // Raccourci discret : tout remettre en état d'un coup (seulement quand il y a quelque chose à remettre).
+      segment.alarm !== 'UPSTREAM' && (live || st.tone === 'warn' || segment.online < segment.total) && h('button', {type: 'button', className: 'sm-restore', disabled: !!busy, onClick: () => onRestore(segment.id)}, busy === 'restore' ? 'Remise en état…' : segment.alarm === 'OLT_DOWN' ? 'Remettre la commune en état' : 'Remettre le quartier en état'));
   }
 
   function View({data, api: call, onChanged, onOpenIncident}) {
@@ -256,7 +261,7 @@
     const seg = segments.find(s => s.id === selected);
     async function run(kind, segment, scenario) {
       setBusy(kind); setError('');
-      try { await call('/noc/action', 'POST', {type: 'simulate', segment, scenario, close: kind === 'restore'}); await onChanged?.(); if (narrow) card.current?.scrollIntoView({behavior: 'smooth', block: 'start'}); }
+      try { await call('/noc/action', 'POST', {type: 'simulate', segment, scenario, close: kind === 'restore'}); await onChanged?.(); if (narrow) (kind === 'simulate' && root.document?.querySelector('.sm-panel') || card.current)?.scrollIntoView({behavior: 'smooth', block: 'start'}); }
       catch (e) { setError(e.message || 'L’action n’a pas abouti.'); }
       finally { setBusy(''); }
     }
@@ -284,19 +289,20 @@
     return h('div', {className: 'sm' + (seg ? ' has-panel' : '')},
       h('section', {className: 'sm-card', ref: card},
         h('header', {className: 'sm-head'},
-          h('div', null, h('h2', null, 'Abidjan, quartier par quartier'), h('p', null, touched ? touched + ' quartier' + (touched > 1 ? 's' : '') + ' en alerte. Touchez un poteau pour agir.' : 'Touchez un poteau pour simuler une panne dans son quartier.'),
-            data?.role === 'admin' && h('label', {className: 'sm-city'}, h('input', {type: 'checkbox', checked: cityOn ?? !!data?.settings?.whole_city, disabled: !!busy, onChange: e => city(e.target.checked)}),
-              h('span', null, h('b', null, 'Prévenir tous les clients'), h('small', null, 'Pour la démo : chaque panne de quartier arrive sur le téléphone de tout le monde, avec le trajet du technicien.')))),
+          h('div', null, h('h2', null, 'Abidjan, quartier par quartier'), h('p', null, (touched ? touched + ' quartier' + (touched > 1 ? 's' : '') + ' en alerte. ' : '') + (narrow ? 'Touchez un quartier, puis « Simuler la panne ».' : 'Cliquez sur un poteau, puis sur « Simuler la panne ».'))),
           h('div', {className: 'sm-tools', role: 'group', 'aria-label': 'Orientation de la maquette'},
             h('button', {type: 'button', onClick: () => setRot(r => r - 30), 'aria-label': 'Tourner à gauche'}, '↺'),
             h('button', {type: 'button', onClick: () => setRot(r => r + 30), 'aria-label': 'Tourner à droite'}, '↻'),
             h('button', {type: 'button', onClick: () => setZoom(v => Math.min(3, v * 1.25)), 'aria-label': 'Zoomer'}, '+'),
             h('button', {type: 'button', onClick: () => setZoom(v => Math.max(.7, v / 1.25)), 'aria-label': 'Dézoomer'}, '−'),
             h('button', {type: 'button', onClick: () => { setRot(-18); setZoom(1); setPan([0, 0]); }, 'aria-label': 'Revenir à la vue de départ'}, '⌂'))),
+        // Sur téléphone : les quartiers en gros boutons, juste sous le titre (plus faciles à viser que les poteaux).
+        narrow && h('div', {className: 'sm-chips', role: 'group', 'aria-label': 'Choisir un quartier'}, Object.keys(NAMES).map(id => { const tone = stateOf(segments.find(x => x.id === id) || {}, incidents).tone; return h('button', {key: id, type: 'button', className: 'sm-chip is-' + tone + (selected === id ? ' is-selected' : ''), 'aria-pressed': selected === id, onClick: () => pick(id)}, h('i', {'aria-hidden': true}), NAMES[id], tone === 'down' && h('span', {className: 'sm-chip-state'}, 'en panne'), tone === 'warn' && h('span', {className: 'sm-chip-state'}, 'ralenti')); })),
         h('div', {className: 'sm-viewport', onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up},
           h(Scene, {segments, incidents, rotation, zoom: z, pan, ratio, selected, onPick: pick, compact: narrow})),
-        narrow && h('div', {className: 'sm-chips', role: 'group', 'aria-label': 'Choisir un poteau'}, Object.keys(NAMES).map(id => { const tone = stateOf(segments.find(x => x.id === id) || {}, incidents).tone; return h('button', {key: id, type: 'button', className: 'sm-chip is-' + tone + (selected === id ? ' is-selected' : ''), 'aria-pressed': selected === id, onClick: () => pick(id)}, h('i', {'aria-hidden': true}), NAMES[id]); })),
-        h('ul', {className: 'sm-legend'}, [['calm', 'Tout va bien'], ['warn', 'Débit en baisse'], ['down', 'Panne en cours'], ['ok', 'Réparé'], ['data', 'Données qui circulent']].map(([k, t]) => h('li', {key: k}, h('i', {className: 'is-' + k, 'aria-hidden': true}), t)))),
+        h('ul', {className: 'sm-legend'}, [['calm', 'Tout va bien'], ['warn', 'Débit en baisse'], ['down', 'Panne en cours'], ['ok', 'Réparé'], ['data', 'Données qui circulent']].map(([k, t]) => h('li', {key: k}, h('i', {className: 'is-' + k, 'aria-hidden': true}), t))),
+        data?.role === 'admin' && h('label', {className: 'sm-city'}, h('input', {type: 'checkbox', checked: cityOn ?? !!data?.settings?.whole_city, disabled: !!busy, onChange: e => city(e.target.checked)}),
+          h('span', null, h('b', null, 'Prévenir tous les clients'), h('small', null, cityOn != null ? 'Un instant…' : (data?.settings?.whole_city ? 'Activé : ' : '') + 'Chaque panne de quartier arrive sur tous les téléphones, avec le trajet du technicien.')))),
       seg && h(Panel, {segment: seg, incidents, data, busy, error, onStep: step, onSimulate: (id, f) => run('simulate', id, f), onRestore: id => run('restore', id, 'normal'), onClose: () => setSelected(null), onOpenIncident, onPick: setSelected}));
   }
 

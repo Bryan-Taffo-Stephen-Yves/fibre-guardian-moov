@@ -42,13 +42,25 @@ function open(s,uid,now=Date.now()){
  return {secret,maxAge:HOURS*3600};
 }
 function close(s,secret){if(secret&&secret.length<=100){migrate(s);s.run('DELETE FROM demo_passes WHERE token=?',hash(secret));}return {ok:true};}
-function account(s,r){const u=s.get('SELECT id,email,name FROM users WHERE email=?',r.email);return u&&workspace.sessionRole(s,u.id)===r.role?u:null;}
+// Le technicien de la démo est celui qui a une mission en cours (installation ou réparation), le plus récent d'abord ;
+// sinon le technicien par défaut. Ainsi « Technicien » ouvre directement le compte de celui qui vient chez le client.
+function busyTech(s){
+ const q=(sql)=>{try{return s.get(sql);}catch{return null;}};
+ const w=q("SELECT json_extract(tech,'$.id') AS id,updated AS at FROM fibre_welcome WHERE status IN ('planifie','en_route') ORDER BY updated DESC LIMIT 1");
+ const n=q("SELECT technician AS id,updated AS at FROM noc_incidents WHERE technician IS NOT NULL AND status IN ('dispatched','en_route','on_site','verifying') ORDER BY updated DESC LIMIT 1");
+ const best=[w,n].filter(x=>x&&x.id).sort((a,b)=>b.at-a.at)[0];
+ return best?s.get('SELECT u.email FROM noc_field_accounts f JOIN users u ON u.id=f.user_id WHERE f.technician_id=?',best.id)?.email||null:null;
+}
+const emailOf=(s,r)=>r.key==='technicien'&&busyTech(s)||r.email;
+function account(s,r){const u=s.get('SELECT id,email,name FROM users WHERE email=?',emailOf(s,r));return u&&workspace.sessionRole(s,u.id)===r.role?u:null;}
 // Ce que la page de connexion et la barre affichent.
 // La barre apparaît avec le passe, ou pour une session ouverte sur un compte de démo (pas pour un juré inscrit avec son numéro).
 function list(s,secret,uid){
  const pass=valid(s,secret),accounts=enabled();
  if(!pass&&!accounts)return {active:false,accounts:false,pin:pinSet()};
- const roles=ROLES.map(r=>{const u=account(s,r);return {key:r.key,label:r.label,name:u?.name||null,ready:!!u,current:!!u&&u.id===uid,locked:!pass&&!r.open,email:!r.open?r.email:undefined,login:r.login};});
+ // Un technicien de démo déjà connecté reste « le technicien » de la barre, même si un collègue reçoit une mission plus récente.
+ const me=uid&&s.get('SELECT u.id,u.email,u.name FROM noc_field_accounts f JOIN users u ON u.id=f.user_id WHERE f.user_id=?',uid);
+ const roles=ROLES.map(r=>{const u=r.key==='technicien'&&me&&/@demo\.fibre-guardian\.ci$/.test(me.email)?me:account(s,r);return {key:r.key,label:r.key==='technicien'&&u?.name?'Technicien · '+u.name.split(' ')[0]:r.label,name:u?.name||null,ready:!!u,current:!!u&&u.id===uid,locked:!pass&&!r.open,email:!r.open?r.email:undefined,login:r.login};});
  return {active:pass||roles.some(r=>r.current),accounts,pass,roles,pin:pinSet()};
 }
 // Choisir un rôle : ouvert à tous pour les rôles « open », sinon le passe de la direction est exigé.
@@ -70,4 +82,4 @@ function pick(s,secret,key){
  s.event(null,u.id,'demo.rolebar.switch','Entrée par les comptes de démo : '+r.label+(pass?' (barre de la direction)':''));
  return {user:u,page:r.page,role:r.key};
 }
-module.exports={migrate,open,close,list,pick,pin,valid,ROLES,TTL};
+module.exports={busyTech,migrate,open,close,list,pick,pin,valid,ROLES,TTL};

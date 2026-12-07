@@ -88,3 +88,17 @@
 .sim-panel>h2,.sim-panel>p{margin:0}
 .sim-panel select{width:100%;min-height:44px;margin-top:6px;padding:0 12px;border:1px solid var(--moov-line);border-radius:var(--ds-r-sm,14px);background:var(--moov-surface);color:var(--moov-ink);font:inherit;font-size:16px}
 .sim-panel>small{color:var(--moov-text-muted)}
+
+/* Audit du 2026-12-06 : « Lancer » est un vrai bouton plein (il avait l'air éteint), et sur téléphone chaque situation tient sur une ligne. */
+.sim-go{min-height:44px;padding:0 16px;background:var(--tint);color:var(--ds-white,var(--moov-white))}
+:root[data-mode=dark] .sim-go{color:var(--ds-deep)}
+.sim-panel>.sim-note{scroll-margin-top:90px}
+@media (max-width:640px){
+ .sim-grid{gap:8px}
+ .sim-card{grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:10px 10px 10px 12px;border-radius:var(--ds-r-md,18px)}
+ .sim-ico{grid-row:auto;width:40px;height:40px}
+ .sim-txt strong{font-size:15px}
+ .sim-txt small{display:none}
+ .sim-card.is-on .sim-txt small{display:block;font-size:13px}
+ .sim-go{justify-self:end;padding:0 14px}
+}

@@ -20,7 +20,56 @@ function migrate(s){s.db.exec(`
  CREATE INDEX IF NOT EXISTS fibre_welcome_user ON fibre_welcome(user_id,created);
  `);
  // Heure de départ du technicien : le client suit son trajet sur la carte, comme pour une réparation.
- try{s.db.exec('ALTER TABLE fibre_welcome ADD COLUMN departed INTEGER');}catch{}}
+ try{s.db.exec('ALTER TABLE fibre_welcome ADD COLUMN departed INTEGER');}catch{}
+ // Vérification des photos par Guardian : nombre de vérifications de la commande, où en est la dernière, et la photo qui le fait hésiter.
+ for(const col of ['ai_checks INTEGER NOT NULL DEFAULT 0','ai_state TEXT','ai_photo TEXT'])try{s.db.exec('ALTER TABLE fibre_welcome ADD COLUMN '+col);}catch{}}
+
+// Guardian vérifie les deux photos dès leur envoi (guardian-ai.checkDossier) : il accepte, redemande une photo, ou laisse le dossier
+// à un conseiller au moindre doute. Il ne juge que la netteté et le cadrage, jamais si la pièce est vraie.
+// Actif seulement si la clé de l'IA est présente ; GUARDIAN_DOSSIER_AUTO=off le coupe. Au plus une vérification par envoi et 3 par commande.
+const MAX_AI=3,VERIFY_MS=12000,PENDING_MS=30000;
+// Phrases écrites à l'avance, choisies d'après le code du verdict : aucun texte de l'IA n'est montré au client.
+const ASKS={id_floue:'La pièce d’identité est floue : reprenez-la à la lumière, bien à plat.',id_coupee:'La pièce d’identité est coupée : on doit voir les quatre coins.',
+ id_pas_une_piece:'La première photo ne montre pas une pièce d’identité : prenez votre carte d’identité, votre passeport ou votre permis.',
+ facade_absente:'On ne voit pas l’entrée du logement : reprenez la façade avec la porte.',facade_floue:'La photo de la façade est floue : reprenez-la de jour, sans bouger.'};
+// Avis court pour l'équipe Moov seulement.
+const ADVICE={pending:'Guardian regarde les photos. Vous pouvez aussi décider tout de suite.',doute:{id:'Guardian n’est pas sûr : regardez la pièce d’identité.',home:'Guardian n’est pas sûr : regardez la photo de la façade.',null:'Guardian n’est pas sûr : regardez les deux photos.'},
+ indisponible:'Guardian n’a pas pu regarder ces photos : à vous de vérifier.',limit:'Guardian a déjà regardé ce dossier '+MAX_AI+' fois : à vous de décider.'};
+const AI=()=>require('./guardian-ai.cjs');
+// Le vérificateur se remplace pour les tests (aucun réseau) : setVerifier(fonction), puis setVerifier(null) pour revenir à Guardian.
+let verifier=null,verifyMs=VERIFY_MS;const running=new Set();
+function setVerifier(fn,{timeoutMs}={}){verifier=typeof fn==='function'?fn:null;verifyMs=verifier&&timeoutMs>0?timeoutMs:VERIFY_MS;}
+const idle=()=>Promise.all([...running]);
+function auto(s,uid){if(process.env.GUARDIAN_DOSSIER_AUTO==='off')return false;
+ // Le client a refusé les services d'IA dans « Mes données » : ses photos ne partent pas, un conseiller vérifie.
+ try{if(!require('./donnees.cjs').iaAllowed(s,uid))return false;}catch{return false;}
+ return !!verifier||AI().available();}
+const quiet=message=>console.warn(message);
+function launch(s,job){
+ const check=verifier||((idp,home,ctx)=>AI().checkDossier(idp,home,ctx));let timer;
+ const p=(async()=>{let v=null;
+  try{v=await Promise.race([new Promise(done=>{timer=setTimeout(()=>done(null),verifyMs);}),Promise.resolve().then(()=>check(job.idp,job.home,{store:s,uid:job.uid,log:quiet}))]);}catch{v=null;}finally{clearTimeout(timer);}
+  try{settle(s,job,v);}catch{quiet('Guardian : la vérification d’un dossier n’a pas pu être enregistrée, un conseiller décide.');}
+ })();
+ running.add(p);p.finally(()=>running.delete(p));}
+// Le verdict arrive : on relit le dossier, et on n'agit que s'il attend toujours CE verdict (même envoi, mêmes photos, aucun conseiller passé entre-temps).
+function settle(s,job,raw,now=Date.now()){return s.transaction(()=>{
+ const row=s.get('SELECT * FROM fibre_welcome WHERE id=?',job.id);
+ if(!row||row.user_id!==job.uid||row.status!=='verification'||row.ai_state!=='pending'||row.ai_checks!==job.n||row.id_photo!==job.idp||row.home_photo!==job.home)return false;
+ const v=AI().dossierVerdict(raw);
+ if(v.verdict==='ok'){
+  s.run("UPDATE fibre_welcome SET status='rdv',id_photo=NULL,home_photo=NULL,ai_state='ok',ai_photo=NULL,events=?,updated=? WHERE id=?",log(row,'Photos vérifiées par Guardian : choisissez votre rendez-vous',now),now,row.id);
+  tell(s,row,'rdv','Dossier validé','Votre dossier fibre est accepté. Choisissez maintenant le jour de votre installation.',now);
+ }else if(v.verdict==='redo'&&ASKS[v.reason]){
+  s.run("UPDATE fibre_welcome SET status='a_corriger',note=?,id_photo=NULL,home_photo=NULL,ai_state='redo',ai_photo=?,events=?,updated=? WHERE id=?",ASKS[v.reason],v.photo,log(row,'Guardian demande une nouvelle photo',now),now,row.id);
+  tell(s,row,'photo:'+now,'Une photo à refaire','Guardian vous demande : '+ASKS[v.reason],now);
+ }else s.run('UPDATE fibre_welcome SET ai_state=?,ai_photo=?,events=?,updated=? WHERE id=?',v.reason==='doute'?'doute':'indisponible',v.verdict==='doubt'?v.photo:null,log(row,'Un conseiller Moov vérifie votre dossier sous 24 h',now),now,row.id);
+ return true;
+});}
+function advice(row,now){if(row.status!=='verification')return '';const a=row.ai_state;
+ if(a==='pending')return now-row.updated<PENDING_MS?ADVICE.pending:ADVICE.indisponible;
+ if(a==='doute')return ADVICE.doute[row.ai_photo]||ADVICE.doute.null;
+ return a==='indisponible'||a==='limit'?ADVICE[a]:'';}
 
 const plans=()=>require('./journey-store.cjs').PLANS;
 const text=(v,label,max)=>{insist(typeof v==='string'&&v.trim().length>=2&&v.trim().length<=max&&!/[\u0000-\u001f<>]/.test(v),label+' à préciser.');return v.trim();};
@@ -44,15 +93,21 @@ function view(row,now=Date.now()){
  return {id:row.id,status:row.status,step,steps:STEPS.map(([id,label])=>({id,label})),plan,commune:row.commune,quartier:row.quartier,
   photos:{id:!!row.id_photo,home:!!row.home_photo},note:row.note||'',deadline:row.deadline,late:row.status==='verification'&&now>row.deadline,
   slot:row.slot,tech:row.tech?JSON.parse(row.tech):null,rating:row.rating,events:JSON.parse(row.events||'[]'),created:row.created,
-  slots:row.status==='rdv'?slots(now):[],trip:trip(row,now)};
+  slots:row.status==='rdv'?slots(now):[],trip:trip(row,now),
+  // auto : Guardian regarde les photos en ce moment. by : la dernière décision sur les photos vient de Guardian (et non d'un conseiller).
+  auto:row.status==='verification'&&row.ai_state==='pending'&&now-row.updated<PENDING_MS,by:row.ai_state==='ok'||row.ai_state==='redo'?'guardian':''};
 }
+
+// Nouvel abonné dont la fibre n'est pas encore en service : son accueil ne montre que son installation (journey-store.snapshotFor).
+function pending(s,uid){let row;try{row=current(s,uid);}catch{return false;}if(!row||row.status==='annule')return false;const st=require('./journey-store.cjs').get(s,uid);return !st||st.welcomeId!==row.id;}
 
 // Côté client.
 // La zone suit les communes ouvertes depuis par un responsable (eligibilite.cjs) ; « other » : où la fibre n'arrive pas encore.
 const EL=()=>require('./eligibilite.cjs');
-function state(s,uid,now=Date.now()){return {order:view(current(s,uid),now),plans:plans(),zone:EL().zone(s),other:EL().others(s),alerte:EL().state(s,uid,now).mine};}
+// guardian : les photos de ce client seront regardées par Guardian dès l'envoi (sinon, par un conseiller).
+function state(s,uid,now=Date.now()){return {order:view(current(s,uid),now),guardian:auto(s,uid),plans:plans(),zone:EL().zone(s),other:EL().others(s),alerte:EL().state(s,uid,now).mine};}
 
-function act(s,uid,d,now=Date.now()){return s.transaction(()=>{
+function act(s,uid,d,now=Date.now()){let job=null;const result=s.transaction(()=>{
  insist(d&&typeof d.action==='string','Action manquante.');
  const row=current(s,uid),open=row&&OPEN.includes(row.status);
  if(d.action==='order'){
@@ -67,7 +122,10 @@ function act(s,uid,d,now=Date.now()){return s.transaction(()=>{
  if(d.action==='photos'){
   insist(['dossier','a_corriger'].includes(row.status),'Votre dossier est déjà envoyé.',409);
   const idp=photo(d.idPhoto),home=photo(d.homePhoto);
-  s.run("UPDATE fibre_welcome SET id_photo=?,home_photo=?,note=NULL,status='verification',deadline=?,events=?,updated=? WHERE id=?",idp,home,now+CHECK,log(row,'Dossier envoyé : un conseiller le vérifie sous 24 h',now),now,row.id);
+  // Guardian regarde les photos tout de suite, sans faire attendre la réponse. Après 3 vérifications, un conseiller décide.
+  const n=row.ai_checks||0,guardian=auto(s,uid),go=guardian&&n<MAX_AI;
+  s.run("UPDATE fibre_welcome SET id_photo=?,home_photo=?,note=NULL,status='verification',deadline=?,ai_state=?,ai_photo=NULL,ai_checks=?,events=?,updated=? WHERE id=?",idp,home,now+CHECK,go?'pending':guardian?'limit':null,go?n+1:n,log(row,go?'Dossier envoyé : Guardian regarde vos photos':'Dossier envoyé : un conseiller le vérifie sous 24 h',now),now,row.id);
+  if(go)job={id:row.id,uid,idp,home,n:n+1};
  }else if(d.action==='slot'){
   insist(row.status==='rdv','Le rendez-vous se choisit après la vérification du dossier.',409);
   insist(slots(now).includes(d.at),'Choisissez un des créneaux proposés.');
@@ -85,7 +143,9 @@ function act(s,uid,d,now=Date.now()){return s.transaction(()=>{
   s.run('UPDATE fibre_welcome SET rating=?,comment=?,events=?,updated=? WHERE id=?',d.stars,comment,log(row,'Installation notée '+d.stars+'/5',now),now,row.id);
  }else insist(false,'Action inconnue.');
  return state(s,uid,now);
-});}
+});
+ if(job)launch(s,job);
+ return result;}
 
 // Le nouvel abonné ouvre son espace : Guardian démarre avec le forfait commandé.
 // Un client inscrit avec son numéro a déjà un espace (forfait 100 Mb/s par défaut) : on y met le forfait commandé, une seule fois par installation.
@@ -113,9 +173,13 @@ function tellTech(s,row,key,title,body){const t=JSON.parse(row.tech||'null');if(
 function list(s,uid,now=Date.now()){
  const role=O.requireOperator(s,uid);
  const rows=s.all("SELECT w.*,u.name FROM fibre_welcome w JOIN users u ON u.id=w.user_id WHERE w.status IN ('verification','a_corriger','rdv','planifie','en_route') OR (w.status='installe' AND w.updated>=?) ORDER BY CASE w.status WHEN 'verification' THEN 0 WHEN 'en_route' THEN 1 WHEN 'planifie' THEN 2 ELSE 3 END,w.updated DESC LIMIT 30",now-7*DAY);
- const items=rows.map(r=>({...view(r,now),slots:[],client:shortName(r.name),photoUrls:r.status==='verification'?{id:r.id_photo,home:r.home_photo}:null,comment:r.comment||''}));
- return {role,toCheck:items.filter(i=>i.status==='verification').length,items};
+ const items=rows.map(r=>({...view(r,now),slots:[],client:shortName(r.name),toCheckPhotos:r.status==='verification'&&!!r.id_photo&&!!r.home_photo,comment:r.comment||'',
+  // Pour l'équipe seulement : dossier accepté par Guardian, ou son avis sur un dossier laissé au conseiller.
+  guardian:{checked:r.ai_state==='ok'&&r.status!=='verification',advice:advice(r,now)}}));
+ return {role,toCheck:items.filter(i=>i.status==='verification').length,items,asks:Object.values(ASKS)};
 }
+// Les deux photos d'un dossier à vérifier : envoyées seulement quand un conseiller ouvre ce dossier, pas à chaque actualisation de la liste (audit du 2026-12-06).
+function photos(s,uid,id){O.requireOperator(s,uid);const r=s.get("SELECT id_photo,home_photo FROM fibre_welcome WHERE id=? AND status='verification'",String(id||''));insist(r&&r.id_photo&&r.home_photo,'Photos indisponibles.',404);return {id:r.id_photo,home:r.home_photo};}
 
 function operate(s,uid,d,now=Date.now()){return s.transaction(()=>{
  O.requireOperator(s,uid);
@@ -124,12 +188,12 @@ function operate(s,uid,d,now=Date.now()){return s.transaction(()=>{
  const name=s.get('SELECT name FROM users WHERE id=?',uid)?.name||'Un conseiller';
  if(d.action==='validate'){
   insist(row.status==='verification','Ce dossier n’attend pas de vérification.',409);
-  s.run("UPDATE fibre_welcome SET status='rdv',checked_by=?,events=?,updated=? WHERE id=?",uid,log(row,'Dossier validé par '+shortName(name)+' : choisissez votre rendez-vous',now),now,row.id);
+  s.run("UPDATE fibre_welcome SET status='rdv',id_photo=NULL,home_photo=NULL,ai_state=NULL,ai_photo=NULL,checked_by=?,events=?,updated=? WHERE id=?",uid,log(row,'Dossier validé par '+shortName(name)+' : choisissez votre rendez-vous',now),now,row.id);
   tell(s,row,'rdv','Dossier validé','Votre dossier fibre est accepté. Choisissez maintenant le jour de votre installation.',now);
  }else if(d.action==='ask'){
   insist(row.status==='verification','Ce dossier n’attend pas de vérification.',409);
   const note=text(d.note,'Ce qu’il faut refaire',200);
-  s.run("UPDATE fibre_welcome SET status='a_corriger',note=?,id_photo=NULL,home_photo=NULL,checked_by=?,events=?,updated=? WHERE id=?",note,uid,log(row,'Le conseiller demande une nouvelle photo',now),now,row.id);
+  s.run("UPDATE fibre_welcome SET status='a_corriger',note=?,id_photo=NULL,home_photo=NULL,ai_state=NULL,ai_photo=NULL,checked_by=?,events=?,updated=? WHERE id=?",note,uid,log(row,'Le conseiller demande une nouvelle photo',now),now,row.id);
   tell(s,row,'photo:'+now,'Une photo à refaire','Le conseiller vous demande : '+note,now);
  }else if(d.action==='depart'||d.action==='done')advance(s,row,d.action,now);
  else insist(false,'Action inconnue.');
@@ -169,4 +233,4 @@ function fieldAct(s,uid,d,now=Date.now()){return s.transaction(()=>{
  return missions(s,uid,now);
 });}
 
-module.exports={migrate,STEPS,ZONE,slots,techFor,view,state,act,activate,list,operate,missions,fieldAct};
+module.exports={migrate,setVerifier,idle,ASKS,MAX_AI,pending,photos,STEPS,ZONE,slots,techFor,view,state,act,activate,list,operate,missions,fieldAct};

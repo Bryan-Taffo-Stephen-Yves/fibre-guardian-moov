@@ -219,3 +219,14 @@
 .gs-rm-note.is-ok{background:var(--gs-ok-bg);color:var(--gs-ok-ink)}
 .gs-rm-note.is-bad{background:var(--gs-bad-bg);color:var(--gs-bad-ink)}
 .gs-rm-send{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%}
+/* Audit du 6 décembre : mesures repliées, bloc de surveillance replié, phrase unique quand rien n'est à traiter. */
+.gs-measures>summary,.gs-fold>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;cursor:pointer;font-size:14px;font-weight:600;color:var(--moov-primary-700);list-style:none}
+.gs-measures>summary::-webkit-details-marker,.gs-fold>summary::-webkit-details-marker{display:none}
+.gs-measures>summary::after,.gs-fold>summary::after{content:'';flex:none;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s}
+.gs-measures[open]>summary::after,.gs-fold[open]>summary::after{transform:rotate(-135deg)}
+.gs-measures>summary{justify-content:flex-start}
+.gs-measures .gs-facts{margin-top:6px}
+.gs-fold>summary{color:var(--moov-ink)}
+.gs-fold>summary small{margin-left:auto;font-size:13px;font-weight:500;color:var(--moov-text-muted)}
+.gs-fold-title{font-size:16px;font-weight:650}
+.gs-nothing{grid-column:1/-1;margin:0;text-align:center}

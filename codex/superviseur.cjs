@@ -16,7 +16,7 @@ const LEVELS=['critique','majeure','attention','info'];
 const STATUS={reported:'détecté, analyse en cours',proposed:'plan prêt, il attend la validation d’un responsable',approved:'plan validé, équipe à affecter',dispatched:'équipe affectée, départ à confirmer',en_route:'technicien en route',on_site:'technicien sur place',verifying:'réparation déclarée, retour des mesures à vérifier',rejected:'plan refusé, nouvelle analyse à faire'};
 // Cause probable et conseil, pour chaque alarme du réseau (mêmes causes que l'analyse des pannes de noc-store.cjs).
 const CAUSES={
- LOS:['Fibre coupée entre l’armoire de rue et les poteaux','Envoyer une équipe fibre avec un réflectomètre pour trouver l’endroit exact de la coupure.'],
+ LOS:['Fibre coupée entre l’armoire de rue et les poteaux','Envoyer une équipe fibre avec un appareil de mesure pour trouver l’endroit exact de la coupure.'],
  LOS_WORKS:['Câble arraché par un chantier','Envoyer une équipe fibre et faire un constat avec l’entreprise du chantier pour se faire rembourser.'],
  DYING_GASP:['Coupure de courant dans le quartier, la fibre est intacte','Prévenir les clients et attendre le retour du courant : inutile d’envoyer un technicien.'],
  UPLINK_HIGH:['Liaison saturée par le trafic, ce n’est pas une coupure','Transmettre au responsable capacité et surveiller le retour de la latence.'],
@@ -95,7 +95,7 @@ function findings(s,{ports,incidents,technicians,forecasts,olts,now,signals}){
   if(o.cpu>=80||o.uplink>=90)out.push({key:'centrale:'+o.commune,level:'majeure',segment:null,zone:o.commune,title:'Centrale de '+o.commune+' très chargée',cause:o.uplink>=90?'Trafic de la commune au maximum de la liaison':'Processeur de la centrale très sollicité',facts:[{label:'Processeur',value:o.cpu+' %'},{label:'Liaison',value:String(o.uplink).replace('.',',')+' %'},{label:'Température',value:String(o.temperature).replace('.',',')+' °C'}],advice:'Surveiller la centrale et prévenir le responsable capacité si la charge reste haute.',go:{page:'labo',label:'Voir la centrale dans le Labo',segment:ports.find(p=>p.commune===o.commune)?.id||null},since:now});
  }
  for(const p of ports)for(const o of p.flagged){
-  const [cause,advice]=FLAWS[o.flaw]||['Fibre fatiguée ou soudure abîmée','Prévoir une mesure au réflectomètre sur cette branche.'];
+  const [cause,advice]=FLAWS[o.flaw]||['Fibre fatiguée ou soudure abîmée','Prévoir une mesure de la fibre sur cette branche.'];
   const weak=o.status==='weak';
   out.push({key:'signal:'+p.id+':'+o.n,level:weak?'attention':'info',segment:p.id,zone:plainZone(p.zone),title:(weak?'Signal trop faible':'Signal proche du seuil')+' sur la box '+o.n+' à '+plainZone(p.zone),cause:cause+' (probable)',
    facts:[{label:'Signal reçu par la box',value:light(o.rx)},{label:'Seuil d’alarme',value:dbm(L.THRESHOLDS.RX_ALARM)},{label:'Erreurs corrigées',value:o.fec+' par seconde'}],

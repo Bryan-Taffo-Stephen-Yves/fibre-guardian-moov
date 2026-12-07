@@ -51,11 +51,12 @@
   }
 
   // Côté Moov : les idées des clients, les plus demandées d'abord.
-  function Block({api}) {
+  // onlyIfAny (Superviseur › Clients et offres) : le bloc ne s'affiche que s'il a quelque chose à montrer.
+  function Block({api, onlyIfAny}) {
     const [d, D] = S(null), [busy, B] = S(false), [error, X] = S(''), [pick, P] = S(null), [answer, A] = S(''), alive = R(true);
     const load = () => { if (!document.hidden) api('/noc/idees').then(x => alive.current && D(x)).catch(() => {}); };
     E(() => { alive.current = true; load(); const t = setInterval(load, 15000); return () => { alive.current = false; clearInterval(t); }; }, []);
-    if (!d) return null;
+    if (!d || (onlyIfAny && !d.items.length)) return null;
     async function decide(i, status) { B(true); X(''); try { D(await api('/noc/idees', 'POST', {id: i.id, status, answer})); P(null); A(''); } catch (e) { X(e.message); } finally { B(false); } }
     return h('section', {className: 'gs-block id-block', 'aria-labelledby': 'id-block-title'},
       h('div', {className: 'gs-block-head'}, h('h3', {id: 'id-block-title'}, 'Idées des clients'), h('span', {className: 'gs-count'}, d.counts.open)),

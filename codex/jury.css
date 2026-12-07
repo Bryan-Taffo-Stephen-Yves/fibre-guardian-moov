@@ -305,3 +305,7 @@ body:has(.jy){padding:0;margin:0;background:var(--moov-page)}
 .jy-steps.is-auto .jy-step:disabled{opacity:.75}
 @keyframes jy-auto-pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--moov-success-700) 45%,transparent)}50%{box-shadow:0 0 0 7px transparent}}
 @media (prefers-reduced-motion:reduce){.jy-auto.is-on .jy-auto-dot{animation:none}}
+.jy-auto-need{margin:0;padding:12px 14px;border-radius:14px;background:var(--moov-accent-100);color:var(--moov-accent-800);font-size:14px}
+/* Audit du 2026-12-06 : la confirmation d'une action reste visible sous l'en-tête quand la page se place dessus. */
+.jy-regie .jy-notice,.jy-regie .jy-error{scroll-margin:90px 0 96px}
+#jy-scene{scroll-margin-top:76px}

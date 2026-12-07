@@ -87,7 +87,7 @@
 
  /* incident : { id, status, segment|segment_id, position, technician, events }.
     compact : version réduite (console Moov). api : permet de créer un lien de suivi à partager. */
- function Card({incident:i,compact,api,shareUrl,hero,job}){
+ function Card({incident:i,compact,api,shareUrl,hero,job,noSteps}){
   const {p,get,remaining}=useProgress(i);
   const [call,C]=S(false),[chat,CH]=S(false),[details,D]=S(false),[mode,MD]=S(()=>store.get('fg-ride-mode')||'3d'),[shared,SH]=S('');
   const at=kind=>(i.events||[]).filter(e=>e.kind===kind).map(e=>e.at).pop()||null;
@@ -96,8 +96,8 @@
   const pos=i.position||{},src=i.technician||{};
   const tech={name:pos.technician||src.name||'Votre technicien',team:pos.team||src.team||'',phone:pos.phone||src.phone||'',rating:pos.rating||src.rating||null,missions:pos.missions||src.missions||null,vehicle:pos.vehicle||src.vehicle||''};
   const first=firstName(tech.name),segment=i.segment||i.segment_id,km=pos.distanceKm||0,pct=Math.round(p*100),now=Date.now();
-  const big=i.status==='dispatched'?'Départ imminent':arrived?first+' est arrivé':etaMin(remaining);
-  const title=i.status==='dispatched'?first+' se prépare à partir':arrived?'Votre technicien est devant chez vous':'Arrivée de '+first;
+  const big=i.status==='dispatched'?'Départ imminent':arrived?first+(/a$/.test(first)?' est arrivée':' est arrivé'):etaMin(remaining);
+  const title=i.status==='dispatched'?first+' se prépare à partir':arrived?(i.source==='box'||job==='installation'?'Votre technicien est devant chez vous':'Votre technicien est sur place'):'Arrivée de '+first;
   const sub=job==='installation'&&arrived?'L’installation commence.':i.status==='dispatched'?'Départ de l’'+(FGRideMap.place(segment).base)+'. Vous serez prévenu.':arrived?'L’intervention commence.':'Vers '+hm(now+remaining)+' · encore '+km1(km*(1-p))+' km';
   const steps=[
    {k:'dispatched',t:'Technicien affecté',at:at('dispatched'),s:tech.team},
@@ -132,7 +132,7 @@
      h('button',{type:'button',className:'lt-act lt-act--primary',onClick:()=>C(true),disabled:!tech.phone},h('span',{className:'lt-act-ico'},h(Icon,{d:I.phone})),h('span',null,'Appeler')),
      h('button',{type:'button',className:'lt-act',onClick:()=>CH(true)},h('span',{className:'lt-act-ico'},h(Icon,{d:I.chat})),h('span',null,'Message')),
      (api||shareUrl)&&!compact&&h('button',{type:'button',className:'lt-act',onClick:share},h('span',{className:'lt-act-ico'},h(Icon,{d:I.share})),h('span',null,'Partager')),
-     h('button',{type:'button',className:'lt-act',onClick:()=>D(!details),'aria-expanded':details},h('span',{className:'lt-act-ico'},h(Icon,{d:I.route})),h('span',null,'Étapes'))),
+     !noSteps&&h('button',{type:'button',className:'lt-act',onClick:()=>D(!details),'aria-expanded':details},h('span',{className:'lt-act-ico'},h(Icon,{d:I.route})),h('span',null,'Étapes'))),
     shared&&h('p',{className:'lt-toast',role:'status'},h(Icon,{d:I.check,size:16}),shared),
     details&&h('ol',{className:'lt-steps','aria-label':'Étapes de l’intervention'},steps.map((s,k)=>{const state=s.done?'done':k===current?'now':'next';
      return h('li',{key:s.k,className:'lt-step '+state,'aria-current':state==='now'?'step':undefined},

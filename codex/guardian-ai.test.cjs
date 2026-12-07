@@ -131,3 +131,63 @@ test('Langues locales : une traduction qui invente un chiffre est écartée, la 
  assert.equal(L.frenchish('Hi, my internet is not working'),false);
  assert.equal(L.frenchish('Mon wifi est slow'),true,'du français mélangé reste du français');
 });
+
+// Dossier d'installation : Guardian regarde les deux photos et rend un verdict fermé {verdict, photo, reason}.
+const IMG='data:image/jpeg;base64,'+Buffer.from('photo de test').toString('base64');
+const DOUBT={verdict:'doubt',photo:null,reason:'indisponible'};
+test('Dossier : sans clé, photo illisible ou IA coupée : « doubt », sans aucun appel',async()=>{
+ let calls=0;ai.setTransport(async()=>{calls++;throw new Error('ne doit pas être appelé');});
+ assert.deepEqual(await ai.checkDossier(IMG,IMG),DOUBT,'sans clé');
+ process.env.ANTHROPIC_API_KEY=KEY;
+ assert.deepEqual(await ai.checkDossier('pas une photo',IMG),DOUBT);assert.deepEqual(await ai.checkDossier(IMG,null),DOUBT);
+ process.env.GUARDIAN_AI='0';try{assert.deepEqual(await ai.checkDossier(IMG,IMG),DOUBT);}finally{delete process.env.GUARDIAN_AI;}
+ assert.equal(calls,0);
+});
+
+test('Dossier : les deux photos partent avec la consigne de ne rien lire de la pièce ; verdicts ok et redo (chaque code)',async()=>{
+ process.env.ANTHROPIC_API_KEY=KEY;let sent;const answer=o=>{ai.setTransport(async(url,init)=>{sent={url,init,body:JSON.parse(init.body)};return reply(JSON.stringify(o))();});};
+ answer({verdict:'ok',photo:'aucune',reason:'conforme'});
+ assert.deepEqual(await ai.checkDossier(IMG,IMG),{verdict:'ok',photo:null,reason:'conforme'});
+ assert.equal(sent.url,'https://api.anthropic.com/v1/messages');assert.equal(sent.body.model,'claude-opus-5-5');assert.equal(sent.body.fallbacks,'default');assert.equal(sent.init.headers['x-api-key'],KEY);
+ assert.equal(sent.body.messages[0].content.filter(b=>b.type==='image').length,2);assert.equal(sent.body.messages[0].content.find(b=>b.type==='image').source.media_type,'image/jpeg');
+ assert.deepEqual(sent.body.output_config.format.schema.properties.verdict.enum,['ok','redo','doubt']);assert.equal(sent.body.output_config.format.schema.additionalProperties,false);
+ assert.match(sent.body.system,/ne lis pas, ne recopie pas et ne renvoie jamais le nom, le numéro/);assert.match(sent.body.system,/Ne juge pas si la pièce est vraie ou fausse/);assert.match(sent.body.system,/au moindre doute/);
+ for(const [photo,codes]of [['id',ai.DOSSIER_REASONS.id],['home',ai.DOSSIER_REASONS.home]])for(const reason of codes){
+  answer({verdict:'redo',photo,reason});assert.deepEqual(await ai.checkDossier(IMG,IMG),{verdict:'redo',photo,reason});}
+ assert.deepEqual([...ai.DOSSIER_REASONS.id,...ai.DOSSIER_REASONS.home],['id_floue','id_coupee','id_pas_une_piece','facade_floue','facade_absente']);
+ answer({verdict:'doubt',photo:'id',reason:'doute'});assert.deepEqual(await ai.checkDossier(IMG,IMG),{verdict:'doubt',photo:'id',reason:'doute'});
+});
+
+test('Dossier : réponse mal formée, incohérente, refus, erreur ou délai dépassé : « doubt » ; rien des photos ni de la réponse dans les journaux',async()=>{
+ process.env.ANTHROPIC_API_KEY=KEY;const logs=[],log=m=>logs.push(m),SECRET='KOUASSI Awa C0012345678';
+ const cases=[
+  reply('Les photos sont bonnes. Nom : '+SECRET),
+  reply(JSON.stringify({verdict:'ok',photo:'aucune',reason:'conforme',nom:SECRET})),
+  reply(JSON.stringify({verdict:'ok',photo:'id',reason:'conforme'})),
+  reply(JSON.stringify({verdict:'ok',photo:'aucune',reason:'id_floue'})),
+  reply(JSON.stringify({verdict:'redo',photo:'home',reason:'id_coupee'})),
+  reply(JSON.stringify({verdict:'redo',photo:'aucune',reason:'id_floue'})),
+  reply(JSON.stringify({verdict:'redo',photo:'id',reason:SECRET})),
+  reply(JSON.stringify({verdict:'vraie_piece',photo:'aucune',reason:'conforme'})),
+  reply(JSON.stringify([{verdict:'ok'}])),
+  async()=>({ok:true,json:async()=>({stop_reason:'refusal',content:[]})}),
+  async()=>({ok:false,status:529,json:async()=>({error:SECRET})}),
+  async()=>{const e=new Error('délai');e.name='TimeoutError';throw e;},
+  ()=>new Promise(()=>{})
+ ];
+ for(const [i,transport]of cases.entries()){
+  ai.setTransport(transport);const r=await ai.checkDossier(IMG,IMG,{log,timeoutMs:60});
+  if(i===1){assert.deepEqual(r,{verdict:'ok',photo:null,reason:'conforme'},'un champ en trop est jeté, jamais renvoyé');continue;}
+  assert.equal(r.verdict,'doubt','cas '+i);assert.deepEqual(Object.keys(r),['verdict','photo','reason']);assert.ok(['doute','indisponible'].includes(r.reason));
+ }
+ const all=logs.join('\n');assert.ok(logs.length>0);assert.equal(all.includes(SECRET),false);assert.equal(all.includes('base64'),false);assert.equal(all.includes(IMG.slice(-12)),false);
+ assert.equal(ai.DOSSIER.includes('simul'),false);
+});
+
+test('Dossier : le client qui a refusé l’IA dans « Mes données » n’envoie pas ses photos',async()=>{
+ process.env.ANTHROPIC_API_KEY=KEY;let calls=0;ai.setTransport(async()=>{calls++;return reply(JSON.stringify({verdict:'ok',photo:'aucune',reason:'conforme'}))();});
+ const {Store}=require('./pilot-store.cjs'),D=require('./donnees.cjs'),s=new Store(':memory:');D.migrate(s);
+ const u=(await s.register({email:'refus@example.test',name:'Refus IA',password:'dossier-test-password'})).user;
+ assert.equal((await ai.checkDossier(IMG,IMG,{store:s,uid:u.id})).verdict,'ok');
+ D.choose(s,u.id,{ia:false});assert.deepEqual(await ai.checkDossier(IMG,IMG,{store:s,uid:u.id}),DOUBT);assert.equal(calls,1);
+});

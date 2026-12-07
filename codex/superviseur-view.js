@@ -19,15 +19,31 @@
   const TONE_WORD = {ok: 'En forme', warn: 'À regarder', bad: 'Problème', info: 'En veille'};
   const SUGGESTIONS = ['Quel quartier va le plus mal ?', 'Fais-moi le point pour le directeur', 'Où sont les techniciens ?', 'Combien d’appels évités ?'];
   const short = zone => String(zone).split(' · ').pop();
+  const several = (n, one, many) => n > 1 ? n + ' ' + many : one;
+  // Tant qu'une panne est ouverte, on ne dit jamais « le réseau va bien » : on dit combien de box sont coupées et où.
+  function headlineOf(b) {
+    const n = b.numbers, tone = b.headline.tone;
+    if (!n.open || tone === 'bad' || tone === 'warn') return b.headline;
+    const cut = b.quartiers.filter(q => q.online < q.total), down = cut.reduce((a, q) => a + q.total - q.online, 0);
+    const where = cut.slice(0, 2).map(q => short(q.zone)).join(' et ') + (cut.length > 2 ? ' et ' + several(cut.length - 2, 'un autre quartier', 'autres quartiers') : '');
+    return {tone: 'warn', text: down
+      ? several(n.open, 'Une panne en cours', 'pannes en cours') + ' : ' + several(down, 'une box coupée', 'box coupées') + ' à ' + where + '.'
+      : several(n.open, 'Une panne est encore ouverte', 'pannes sont encore ouvertes') + '. Toutes les box sont revenues : il reste à vérifier et à fermer ' + (n.open > 1 ? 'les dossiers' : 'le dossier') + '.'};
+  }
+  // Mots simples : les mesures (dBm, erreurs par seconde, seuils) restent derrière « Voir les mesures ».
+  const MEASURE = /dBm|par seconde/;
+  const isMeasure = x => MEASURE.test(String(x.value)) || /^Seuil/.test(x.label);
+  const plain = text => String(text || '').replace(/ avec un réflectomètre/g, '').replace(/une mesure au réflectomètre/g, 'une mesure de la fibre');
+  const labMode = () => { try { return new URLSearchParams(location.search).get('mode') === 'lab'; } catch (e) { return false; } };
 
   function Bulletin({b, error, onAsk}) {
-    const n = b.numbers;
-    return h('section', {className: 'gs-bulletin is-' + b.headline.tone, 'aria-labelledby': 'gs-title'},
+    const n = b.numbers, head = headlineOf(b);
+    return h('section', {className: 'gs-bulletin is-' + head.tone, 'aria-labelledby': 'gs-title'},
       h('div', {className: 'gs-who'},
         h('span', {className: 'gs-avatar', 'aria-hidden': true}, h(Icon, {name: 'eye', size: 22})),
         h('div', null, h('h2', {id: 'gs-title'}, 'Guardian Superviseur'), h('p', null, 'Je regarde tout le réseau et toutes les équipes pour vous.')),
         h('span', {className: 'gs-live' + (error ? ' is-stale' : ''), role: 'status'}, h('i', {'aria-hidden': true}), error ? 'Nouvel essai…' : 'En direct', h('b', null, seconds(b.at)))),
-      h('p', {className: 'gs-headline', 'aria-live': 'polite'}, b.headline.text),
+      h('p', {className: 'gs-headline', 'aria-live': 'polite'}, head.text),
       h('ul', {className: 'gs-quartiers', 'aria-label': 'Les quartiers en un coup d’œil'},
         b.quartiers.map(q => h('li', {key: q.id}, h('button', {type: 'button', className: 'gs-q is-' + q.tone, onClick: () => onAsk('Comment va ' + short(q.zone) + ' ?'), title: q.zone + ' : ' + q.online + ' box sur ' + q.total + ' en ligne'},
           h('span', null, short(q.zone)), h('small', null, q.online + '/' + q.total),
@@ -64,19 +80,22 @@
   }
 
   function Finding({f, open, onToggle, onGo, onSignal, busy}) {
+    const facts = f.facts.filter(x => !/^Seuil/.test(x.label) && (!MEASURE.test(String(x.value)) || /\(/.test(String(x.value)))).map(x => MEASURE.test(String(x.value)) ? {label: x.label, value: String(x.value).split(' (')[0]} : x);
+    const measures = f.facts.filter(isMeasure), go = f.go.page !== 'labo' || labMode();
     return h('li', {className: 'gs-f is-' + f.level + (open ? ' is-open' : '')},
       h('button', {type: 'button', className: 'gs-f-head', onClick: onToggle, 'aria-expanded': open},
         h('span', {className: 'gs-level'}, LEVEL[f.level]),
         h('span', {className: 'gs-f-title'}, f.title),
         h('small', null, f.zone)),
       open && h('div', {className: 'gs-f-body'},
-        h('p', {className: 'gs-cause'}, h('b', null, 'Cause probable · '), f.cause),
-        h('dl', {className: 'gs-facts'}, f.facts.map(x => h('div', {key: x.label}, h('dt', null, x.label), h('dd', null, x.value)))),
-        h('p', {className: 'gs-advice'}, h('b', null, 'Mon conseil'), f.advice),
+        h('p', {className: 'gs-cause'}, h('b', null, 'Cause probable · '), plain(f.cause)),
+        facts.length > 0 && h('dl', {className: 'gs-facts'}, facts.map(x => h('div', {key: x.label}, h('dt', null, x.label), h('dd', null, x.value)))),
+        h('p', {className: 'gs-advice'}, h('b', null, 'Mon conseil'), plain(f.advice)),
+        measures.length > 0 && h('details', {className: 'gs-measures'}, h('summary', null, 'Voir les mesures'), h('dl', {className: 'gs-facts'}, measures.map(x => h('div', {key: x.label}, h('dt', null, x.label), h('dd', null, x.value))))),
         h('div', {className: 'gs-f-actions'},
-          h('button', {type: 'button', className: 'gs-btn is-primary', onClick: () => onGo(f)}, f.go.label, h(Icon, {name: 'arrow', size: 16})),
+          go && h('button', {type: 'button', className: 'gs-btn is-primary', onClick: () => onGo(f)}, f.go.label, h(Icon, {name: 'arrow', size: 16})),
           f.signaled ? h('span', {className: 'gs-signaled'}, h(Icon, {name: 'flag', size: 15}), 'Transmis par ' + f.signaled.by + ' à ' + clock(f.signaled.at) + (f.ref ? ' · dans le dossier n° ' + f.ref + ', en attente de décision' : ''))
-            : h('button', {type: 'button', className: 'gs-btn', onClick: () => onSignal(f), disabled: busy}, h(Icon, {name: 'flag', size: 16}), 'Transmettre au responsable'))));
+            : h('button', {type: 'button', className: 'gs-btn' + (go ? '' : ' is-primary'), onClick: () => onSignal(f), disabled: busy}, h(Icon, {name: 'flag', size: 16}), 'Transmettre au responsable'))));
   }
 
   function Findings({b, api, onBilan, onNavigate}) {
@@ -161,14 +180,15 @@
       h('div', {className: 'gs-rm-foot'},
         h('p', {className: 'gs-rm-status'}, m.ready
           ? (last ? (last.ok ? 'Dernier envoi ' : 'Dernier essai sans succès ') + day(last.at) + ' à ' + clock(last.at) + '. ' : '') + 'Chaque jour à ' + m.hour + ' vers ' + m.to.join(', ') + '.'
-          : 'Le mail partira chaque matin dès que l’adresse de la Direction sera enregistrée.'),
+          : 'Pour recevoir ce mail chaque matin, la Direction enregistre d’abord son adresse.'),
         note && h('p', {className: 'gs-rm-note ' + (note.ok ? 'is-ok' : 'is-bad'), role: note.ok ? 'status' : 'alert'}, note.text),
         h('button', {type: 'button', className: 'gs-ret-btn is-main gs-rm-send', disabled: busy || !m.ready, onClick: send}, h(Icon, {name: 'send', size: 16}), busy ? 'Envoi…' : 'Envoyer maintenant')));
   }
 
   function Agents({b}) {
-    return h('section', {className: 'gs-block', 'aria-labelledby': 'gs-a-title'},
-      h('div', {className: 'gs-block-head'}, h('h3', {id: 'gs-a-title'}, 'Les agents que je supervise'), h('span', {className: 'gs-count'}, b.agents.length)),
+    const watch = b.agents.filter(a => a.tone === 'warn' || a.tone === 'bad').length;
+    return h('details', {className: 'gs-block gs-fold'},
+      h('summary', null, h('span', {className: 'gs-fold-title'}, 'Ce que Guardian surveille'), h('small', null, watch ? several(watch, 'Un point à regarder', 'points à regarder') : 'Tout est en forme')),
       h('ul', {className: 'gs-agents'}, b.agents.map(a => h('li', {key: a.key, className: 'is-' + a.tone},
         h('span', {className: 'gs-agent-icon', 'aria-hidden': true}, h(Icon, {name: a.icon})),
         h('div', null, h('strong', null, a.name), h('p', null, a.text)),
@@ -184,7 +204,7 @@
 
   // Parrainage (thème 5) : combien de clients partagent leur code, combien de filleuls, les derniers arrivés.
   function Parrainage({b}) {
-    const p = b.parrainage; if (!p) return null;
+    const p = b.parrainage; if (!p || (!p.filleuls && !p.recent.length)) return null;
     const day = at => new Date(at).toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'});
     return h('section', {className: 'gs-block', 'aria-labelledby': 'gs-p-title'},
       h('div', {className: 'gs-block-head'}, h('h3', {id: 'gs-p-title'}, 'Parrainages'), h('span', {className: 'gs-count'}, p.filleuls)),
@@ -196,7 +216,9 @@
   function View({api, onNavigate}) {
     const [b, setB] = S(null), [error, setError] = S(''), [request, setRequest] = S(null);
     const [tab, setTab] = S(() => { try { return new URLSearchParams(location.search).get('vue') === 'clients' ? 'clients' : 'reseau'; } catch (e) { return 'reseau'; } });
-    const flight = R(false);
+    const flight = R(false), panel = R(null), [nothing, setNothing] = S(false);
+    // « Clients et offres » : chaque bloc se cache s'il n'a rien à montrer ; si tout est vide, une seule phrase.
+    E(() => { if (tab !== 'clients' || !panel.current) return; const check = () => setNothing(!panel.current?.querySelector('.gs-block')); const t = setInterval(check, 1500); return () => clearInterval(t); }, [tab, !b]);
     async function load() {
       if (flight.current || document.hidden) return; flight.current = true;
       try { setB(await api('/noc/superviseur')); setError(''); }
@@ -213,9 +235,10 @@
     return h('div', {className: 'gs'},
       h('div', {className: 'gs-tabs', role: 'tablist', 'aria-label': 'Ce que je regarde'}, tabs.map(([key, label, n]) => h('button', {key, type: 'button', role: 'tab', id: 'gs-tab-' + key, 'aria-selected': tab === key, 'aria-controls': 'gs-panel', className: tab === key ? 'is-on' : '', onClick: () => pick(key)}, label, n > 0 && h('em', {'aria-label': n + ' à regarder'}, n)))),
       tab === 'clients'
-        ? h('div', {className: 'gs-grid gs-clients', id: 'gs-panel', role: 'tabpanel', 'aria-labelledby': 'gs-tab-clients'},
-          h('div', {className: 'gs-main'}, root.FGReclamation && h(root.FGReclamation.Block, {api}), root.FGEchange && h(root.FGEchange.Block, {api}), root.FGRendezvous && h(root.FGRendezvous.Block, {api}), root.FGEligibilite && h(root.FGEligibilite.Block, {api}), root.FGIdees && h(root.FGIdees.Block, {api}), h(Retention, {api}), root.FGAvis && h(root.FGAvis.Block, {api}), root.FGWelcome && h(root.FGWelcome.Block, {api})),
-          h('div', {className: 'gs-side'}, root.FGFidelite && h(root.FGFidelite.Block, {api}), h(Parrainage, {b}), root.FGAcces && h(root.FGAcces.Block, {api}), root.FGFibrePlus && h(root.FGFibrePlus.Block, {api}), root.FGFibreVoice && h(root.FGFibreVoice.Block, {api}), root.FGDonnees && h(root.FGDonnees.Journal, {api})))
+        ? h('div', {className: 'gs-grid gs-clients', id: 'gs-panel', ref: panel, role: 'tabpanel', 'aria-labelledby': 'gs-tab-clients'},
+          nothing && h('p', {className: 'gs-empty gs-nothing', role: 'status'}, 'Rien à traiter pour l’instant.'),
+          h('div', {className: 'gs-main'}, root.FGWelcome && h(root.FGWelcome.Block, {api, onlyIfAny: true}), root.FGReclamation && h(root.FGReclamation.Block, {api, onlyIfAny: true}), root.FGEchange && h(root.FGEchange.Block, {api, onlyIfAny: true}), root.FGRendezvous && h(root.FGRendezvous.Block, {api, onlyIfAny: true}), root.FGEligibilite && h(root.FGEligibilite.Block, {api, onlyIfAny: true}), root.FGIdees && h(root.FGIdees.Block, {api, onlyIfAny: true}), h(Retention, {api}), root.FGAvis && h(root.FGAvis.Block, {api})),
+          h('div', {className: 'gs-side'}, root.FGFidelite && h(root.FGFidelite.Block, {api}), h(Parrainage, {b}), root.FGAcces && h(root.FGAcces.Block, {api}), root.FGFibrePlus && h(root.FGFibrePlus.Block, {api}), root.FGFibreVoice && h(root.FGFibreVoice.Block, {api, onlyIfAny: true}), root.FGDonnees && h(root.FGDonnees.Journal, {api})))
         : h('div', {className: 'gs-reseau', id: 'gs-panel', role: 'tabpanel', 'aria-labelledby': 'gs-tab-reseau'},
           h(Bulletin, {b, error, onAsk: askAbout}),
           h('div', {className: 'gs-grid'},

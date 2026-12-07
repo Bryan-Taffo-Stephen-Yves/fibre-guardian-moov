@@ -74,7 +74,8 @@
 
   function Queue({api}) {
     const [d, D] = useLoad(api, '/noc/service-client', 8000), [busy, B] = S(false), [error, X] = S('');
-    if (!d) return null;
+    // Audit du 2026-12-06 : personne à rappeler = pas de bloc vide au-dessus de la file des dossiers.
+    if (!d || (!d.counts.open && !d.counts.late && !error)) return null;
     async function act(body) { B(true); X(''); try { D(await api('/noc/service-client', 'POST', body)); } catch (e) { X(e.message); } finally { B(false); } }
     const st = d.stats;
     return h('section', {className: 'gs-block sc-queue', 'aria-labelledby': 'sc-queue-title'},

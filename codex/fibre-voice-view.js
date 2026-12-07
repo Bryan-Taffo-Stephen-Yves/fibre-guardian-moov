@@ -105,10 +105,11 @@
 
   // Côté Moov (Superviseur) : ce que les clients demandent quand ils parlent, sur 7 jours. Ni son ni phrase : le sujet et la langue.
   const LANG_NAME = {fr: 'Français', nouchi: 'Nouchi', dioula: 'Dioula', baoule: 'Baoulé', agni: 'Agni', en: 'Anglais', autre: 'Autre'};
-  function Block({api}) {
+  // onlyIfAny (Superviseur › Clients et offres) : le bloc ne s'affiche que s'il a quelque chose à montrer.
+  function Block({api, onlyIfAny}) {
     const [d, D] = S(null), alive = R(true);
     E(() => { alive.current = true; const load = () => { if (!document.hidden) api('/noc/voix').then(x => alive.current && D(x)).catch(() => {}); }; load(); const t = setInterval(load, 10000); return () => { alive.current = false; clearInterval(t); }; }, []);
-    if (!d) return null;
+    if (!d || (onlyIfAny && !d.total)) return null;
     const top = d.subjects[0] ? d.subjects[0].count : 1;
     return h('section', {className: 'gs-block fv-block', 'aria-labelledby': 'fv-title'},
       h('div', {className: 'gs-block-head'}, h('h3', {id: 'fv-title'}, 'Ce que les clients demandent à la voix'), h('span', {className: 'gs-count'}, d.today)),
