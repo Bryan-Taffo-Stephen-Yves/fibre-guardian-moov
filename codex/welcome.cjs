@@ -26,7 +26,8 @@ function migrate(s){s.db.exec(`
 
 // Guardian vérifie les deux photos dès leur envoi (guardian-ai.checkDossier) : il accepte, redemande une photo, ou laisse le dossier
 // à un conseiller au moindre doute. Il ne juge que la netteté et le cadrage, jamais si la pièce est vraie.
-// Actif seulement si la clé de l'IA est présente ; GUARDIAN_DOSSIER_AUTO=off le coupe. Au plus une vérification par envoi et 3 par commande.
+// ÉTEINT par défaut (décision du 7 décembre 2026 : un conseiller valide chaque dossier). Pour le rallumer : GUARDIAN_DOSSIER_AUTO=on, avec la clé de l'IA,
+// et remettre dans « À propos de la démo » (demo.js) et « Mes données » (donnees-view.js, donnees.cjs) la phrase qui dit que Guardian lit ces deux photos. Au plus une vérification par envoi et 3 par commande.
 const MAX_AI=3,VERIFY_MS=12000,PENDING_MS=30000;
 // Phrases écrites à l'avance, choisies d'après le code du verdict : aucun texte de l'IA n'est montré au client.
 const ASKS={id_floue:'La pièce d’identité est floue : reprenez-la à la lumière, bien à plat.',id_coupee:'La pièce d’identité est coupée : on doit voir les quatre coins.',
@@ -40,7 +41,7 @@ const AI=()=>require('./guardian-ai.cjs');
 let verifier=null,verifyMs=VERIFY_MS;const running=new Set();
 function setVerifier(fn,{timeoutMs}={}){verifier=typeof fn==='function'?fn:null;verifyMs=verifier&&timeoutMs>0?timeoutMs:VERIFY_MS;}
 const idle=()=>Promise.all([...running]);
-function auto(s,uid){if(process.env.GUARDIAN_DOSSIER_AUTO==='off')return false;
+function auto(s,uid){if(process.env.GUARDIAN_DOSSIER_AUTO!=='on')return false;
  // Le client a refusé les services d'IA dans « Mes données » : ses photos ne partent pas, un conseiller vérifie.
  try{if(!require('./donnees.cjs').iaAllowed(s,uid))return false;}catch{return false;}
  return !!verifier||AI().available();}

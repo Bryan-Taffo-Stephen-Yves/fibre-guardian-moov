@@ -122,6 +122,9 @@ test('Installation : le technicien désigné voit la mission, part, le client su
 
 // Guardian vérifie les deux photos dès l'envoi : faux vérificateur, aucun appel réseau.
 const {afterEach}=require('node:test');
+const {beforeEach}=require('node:test');
+// La vérification par Guardian est éteinte par défaut : ces tests l'allument.
+beforeEach(()=>{process.env.GUARDIAN_DOSSIER_AUTO='on';});
 afterEach(()=>{W.setVerifier(null);delete process.env.GUARDIAN_DOSSIER_AUTO;});
 const row=(s,id)=>s.get('SELECT * FROM fibre_welcome WHERE id=?',id);
 async function sent(verdict,opts){const f=await fixture();let calls=0;W.setVerifier(typeof verdict==='function'?(...a)=>{calls++;return verdict(...a);}:async()=>{calls++;return verdict;},opts);
@@ -184,14 +187,17 @@ test('Erreur, délai dépassé ou réponse mal formée : doute, un conseiller d�
  }
 });
 
-test('Sans clé de l’IA, avec GUARDIAN_DOSSIER_AUTO=off ou si le client a refusé l’IA : aucune vérification automatique',async()=>{
+test('Sans clé de l’IA, sans GUARDIAN_DOSSIER_AUTO=on ou si le client a refusé l’IA : aucune vérification automatique',async()=>{
  const a=await fixture();assert.equal(W.state(a.s,a.awa,now).guardian,false,'sans clé : inactif par défaut');
  W.act(a.s,a.awa,{action:'order',plan:'demo-100',commune:'Cocody',quartier:'Riviera 3'},now);const r=W.act(a.s,a.awa,{action:'photos',idPhoto:PNG,homePhoto:PNG},now);await W.idle();
  assert.equal(r.order.auto,false);assert.match(r.order.events.at(-1).what,/un conseiller le vérifie sous 24 h/);assert.equal(W.list(a.s,a.nadia,now).items[0].guardian.advice,'');
- process.env.GUARDIAN_DOSSIER_AUTO='off';
+ delete process.env.GUARDIAN_DOSSIER_AUTO;
  const b=await sent({verdict:'ok',photo:null,reason:'conforme'});await W.idle();
  assert.equal(b.calls(),0);assert.equal(row(b.s,b.o.id).status,'verification');assert.equal(b.first.guardian,false);
- delete process.env.GUARDIAN_DOSSIER_AUTO;
+ process.env.GUARDIAN_DOSSIER_AUTO='off';
+ const b2=await sent({verdict:'ok',photo:null,reason:'conforme'});await W.idle();
+ assert.equal(b2.calls(),0,'« off » coupe aussi');assert.equal(row(b2.s,b2.o.id).status,'verification');
+ process.env.GUARDIAN_DOSSIER_AUTO='on';
  const c=await fixture();require('./donnees.cjs').migrate(c.s);require('./donnees.cjs').choose(c.s,c.awa,{ia:false});let calls=0;W.setVerifier(async()=>{calls++;return {verdict:'ok',photo:null,reason:'conforme'};});
  W.act(c.s,c.awa,{action:'order',plan:'demo-100',commune:'Cocody',quartier:'Riviera 3'},now);W.act(c.s,c.awa,{action:'photos',idPhoto:PNG,homePhoto:PNG},now);await W.idle();
  assert.equal(calls,0,'les photos d’un client qui a refusé l’IA ne partent pas');assert.equal(W.state(c.s,c.awa,now).order.status,'verification');
