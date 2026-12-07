@@ -89,8 +89,8 @@
         h('ul', {className: 'fg-pli-corps fl-history'}, d.history.map(b => h('li', {key: b.month},
           h('span', null, b.label), h('small', {className: b.late ? 'is-late' : ''}, b.late ? 'En retard' : b.channel === 'moov_money' ? 'Moov Money' : b.channel === 'jeko' ? 'Mobile Money' : 'En agence'), h('b', null, b.points ? '+' + b.points : '0'))))),
       pay && root.FGPay && h(root.FGPay.Checkout, {quote: {amount: d.online ? d.online.amount : d.bill.amount, label: 'Facture fibre de ' + d.bill.label, period: d.bill.label}, customer: {name: user?.name, phone: user?.phone || ''}, account, backLabel: 'Retour à ma fidélité',
-        // Clés Jèko présentes : vrai paiement Wave, Orange Money, MTN ou Moov Money (jeko.cjs). Si Jèko est fermé, on relit l'état : la fenêtre repasse à Moov Money.
-        online: d.online && {methods: d.online.methods, start: (method, phone) => api('/jeko/pay', 'POST', {method, phone, month: d.bill.month}).catch(e => { load(); throw e; }), check: ref => api('/jeko/status?ref=' + encodeURIComponent(ref))},
+        // Clés Jèko présentes : vrai paiement Wave, Orange Money, MTN ou Moov Money (jeko.cjs). Si Jèko est fermé, le serveur joue le paiement en démonstration.
+        online: d.online && {methods: d.online.methods, start: (method, phone) => api('/jeko/pay', 'POST', {method, phone, month: d.bill.month}), check: ref => api('/jeko/status?ref=' + encodeURIComponent(ref))},
         onPay: async () => { const r = await api('/fidelite', 'POST', {action: 'pay', month: d.bill.month, confirm: true}); D(r); W({text: (r.promoted ? 'Bravo, vous passez au niveau ' + r.promoted.name + ' ! ' : 'Facture payée. ') + '+' + r.won + ' points.'}); },
         onDone: r => { P(false); if (r && r.status === 'success') { if (r.fidelite) D(r.fidelite); else load(); W({text: 'Facture payée avec ' + r.method + '. Merci !'}); } }, onClose: () => P(false)}));
   }
