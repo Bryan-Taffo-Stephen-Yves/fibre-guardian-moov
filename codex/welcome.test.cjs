@@ -20,7 +20,7 @@ test('Commande, dossier vérifié, rendez-vous, installation puis espace ouvert 
  assert.equal(JSON.stringify(r).includes('base64'),false,'le client ne reçoit jamais les photos en retour');
  const l=W.list(s,nadia,now);assert.equal(l.toCheck,1);assert.equal(l.items[0].client,'awa T.');assert.equal(l.items[0].toCheckPhotos,true);assert.ok(!JSON.stringify(l).includes('data:image'),'la liste ne transporte plus les photos');assert.ok(W.photos(s,nadia,l.items[0].id).id.startsWith('data:image'));assert.throws(()=>W.photos(s,awa,l.items[0].id));
  W.operate(s,nadia,{id:r.order.id,action:'validate'},now); assert.equal(s.get('SELECT id_photo FROM fibre_welcome WHERE id=?',r.order.id).id_photo,null,'les photos sont effacées dès la décision du conseiller');
- r=W.state(s,awa,now);assert.equal(r.order.step,'rdv');assert.equal(r.order.slots.length,6);
+ r=W.state(s,awa,now);assert.equal(r.order.status,'rdv');assert.equal(r.order.step,'installation','le choix du jour fait partie de l’étape Installation');assert.equal(r.order.slots.length,6);
  assert.equal(W.pending(s,awa),true,'tant que la fibre n’est pas en service, l’accueil du client ne montre que son installation');assert.equal(W.pending(s,nadia),false);
  assert.throws(()=>W.act(s,awa,{action:'slot',at:now+1},now),/créneaux/);
  r=W.act(s,awa,{action:'slot',at:r.order.slots[0]},now);
@@ -141,7 +141,7 @@ test('Guardian accepte le dossier : rendez-vous ouvert, photos effacées en base
  await W.idle();
  assert.equal(got.idp,PNG);assert.equal(got.uid,awa,'les photos vérifiées sont celles du client qui les a envoyées');
  const r=row(s,o.id);assert.equal(r.status,'rdv');assert.equal(r.id_photo,null,'pièce d’identité effacée');assert.equal(r.home_photo,null,'façade effacée');assert.equal(r.ai_state,'ok');assert.equal(r.checked_by,null,'aucun conseiller n’a décidé');assert.equal(r.ai_checks,1);
- const st=W.state(s,awa).order;assert.equal(st.step,'rdv');assert.equal(st.slots.length,6);assert.equal(st.auto,false);assert.match(st.events.at(-1).what,/vérifiées par Guardian/);
+ const st=W.state(s,awa).order;assert.equal(st.status,'rdv');assert.equal(st.step,'installation');assert.equal(st.slots.length,6);assert.equal(st.auto,false);assert.match(st.events.at(-1).what,/vérifiées par Guardian/);
  const it=W.list(s,nadia).items.find(i=>i.id===o.id);assert.equal(it.guardian.checked,true,'pastille « Vérifié par Guardian » pour l’équipe');assert.equal(it.guardian.advice,'');
  assert.equal(W.state(s,koffi).order,null,'le dossier d’un autre client n’est pas touché');
  assert.throws(()=>W.photos(s,nadia,o.id),{status:404});
@@ -243,4 +243,39 @@ test('Migration : une base créée avant la vérification par Guardian reçoit l
  W.migrate(s);W.migrate(s);
  assert.equal(row(s,'w1').ai_checks,0);assert.equal(row(s,'w1').ai_state,null);
  W.setVerifier(async()=>({verdict:'ok',photo:null,reason:'conforme'}));W.act(s,u.id,{action:'photos',idPhoto:PNG,homePhoto:PNG},now);await W.idle();assert.equal(row(s,'w1').status,'rdv');
+});
+
+// Simplification du 7 décembre 2026 : une seule demande, puis le rendez-vous se fixe tout seul à la validation.
+test('Une seule demande (forfait, lieu, deux photos, jour) : le conseiller valide et le rendez-vous est fixé au jour souhaité',async()=>{
+ const {s,awa,nadia}=await fixture();journey.put(s,awa,journey.seed());
+ const st0=W.state(s,awa,now);assert.equal(st0.slots.length,6,'les jours possibles sont proposés avant la demande');assert.deepEqual(st0.order,null);
+ const at=st0.slots[1],body={action:'demande',plan:'demo-200',commune:'Cocody',quartier:'Riviera 3',idPhoto:PNG,homePhoto:PNG,at};
+ assert.throws(()=>W.act(s,awa,{...body,at:now+1},now),/jour/);assert.throws(()=>W.act(s,awa,{...body,homePhoto:'x'},now),/Photo/);assert.throws(()=>W.act(s,awa,{...body,quartier:''},now),/quartier/);
+ assert.equal(W.state(s,awa,now).order,null,'une demande incomplète n’enregistre rien');
+ let r=W.act(s,awa,body,now);
+ assert.equal(r.order.status,'verification');assert.equal(r.order.wish,at);assert.deepEqual(r.order.steps.map(x=>x.label),['Demande','Vérification','Installation','Bienvenue']);
+ assert.equal(JSON.stringify(r).includes('base64'),false);assert.throws(()=>W.act(s,awa,body,now),{status:409},'une seule installation à la fois');
+ const l=W.list(s,nadia,now);assert.equal(l.toCheck,1);assert.equal(l.items[0].wish,at,'le conseiller voit le jour souhaité');
+ W.operate(s,nadia,{id:r.order.id,action:'validate'},now);
+ r=W.state(s,awa,now);assert.equal(r.order.status,'planifie');assert.equal(r.order.slot,at);assert.equal(r.order.tech.name,'Yao Konan');assert.equal(r.order.step,'installation');
+ assert.equal(s.get('SELECT id_photo FROM fibre_welcome WHERE id=?',r.order.id).id_photo,null,'photos effacées dès la décision');
+ const n=journey.get(s,awa).notifications[0];assert.equal(n.title,'Dossier validé, rendez-vous fixé');assert.match(n.body,/Yao Konan vient installer votre fibre/);
+ W.operate(s,nadia,{id:r.order.id,action:'depart'},now);W.operate(s,nadia,{id:r.order.id,action:'done'},now);assert.equal(W.state(s,awa,now).order.step,'bienvenue');
+});
+test('Photo redemandée puis renvoyée : le jour souhaité est gardé ; s’il est passé, le client choisit un nouveau jour',async()=>{
+ const {s,awa,nadia}=await fixture();const at=W.slots(now)[0];
+ let r=W.act(s,awa,{action:'demande',plan:'demo-100',commune:'Cocody',quartier:'Riviera 3',idPhoto:PNG,homePhoto:PNG,at},now);
+ W.operate(s,nadia,{id:r.order.id,action:'ask',note:'La pièce d’identité est floue : reprenez-la à la lumière, bien à plat.'},now);
+ assert.equal(W.state(s,awa,now).order.step,'dossier');
+ W.act(s,awa,{action:'photos',idPhoto:PNG,homePhoto:PNG},now);
+ const late=at+3600000;W.operate(s,nadia,{id:r.order.id,action:'validate'},late);
+ r=W.state(s,awa,late);assert.equal(r.order.status,'rdv','jour souhaité dépassé : le client en choisit un autre');assert.equal(r.order.slots.length,6);
+ const b=await fixture();let q=W.act(b.s,b.awa,{action:'demande',plan:'demo-100',commune:'Cocody',quartier:'Riviera 3',idPhoto:PNG,homePhoto:PNG,at},now);
+ W.operate(b.s,b.nadia,{id:q.order.id,action:'ask',note:'La pièce d’identité est floue : reprenez-la à la lumière, bien à plat.'},now);W.act(b.s,b.awa,{action:'photos',idPhoto:PNG,homePhoto:PNG},now);
+ W.operate(b.s,b.nadia,{id:q.order.id,action:'validate'},now);assert.equal(W.state(b.s,b.awa,now).order.slot,at);
+});
+test('Avec Guardian allumé, une demande complète acceptée fixe aussi le rendez-vous',async()=>{
+ const {s,awa}=await fixture();W.setVerifier(async()=>({verdict:'ok',photo:null,reason:'conforme'}));const real=Date.now(),at=W.slots(real)[2]; // le verdict de Guardian arrive à l'heure réelle
+ const r=W.act(s,awa,{action:'demande',plan:'demo-100',commune:'Cocody',quartier:'Riviera 3',idPhoto:PNG,homePhoto:PNG,at},real);assert.equal(r.order.auto,true);
+ await W.idle();const o=W.state(s,awa,real).order;assert.equal(o.status,'planifie');assert.equal(o.slot,at);assert.equal(row(s,o.id).ai_checks,1);
 });

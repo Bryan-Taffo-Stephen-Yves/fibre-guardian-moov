@@ -45,17 +45,21 @@
       at >= 0 && h('p', {className: 'fw-steps-next'}, 'Étape ' + (at + 1) + ' sur ' + order.steps.length + (next ? ' · Ensuite : ' + next.label : '')));
   }
 
-  function Order({data, busy, onSend, onAlert}) {
+  // Tout en une seule fois : forfait, lieu, deux photos et jour souhaité, puis un seul bouton.
+  function Order({data, busy, onSend, onAlert, onError}) {
     const a = data.alerte, pre = remembered(), [plan, P] = S(data.plans.some(p => p.id === pre) ? pre : 'demo-100'), [commune, C] = S(a && a.status === 'arrivee' ? a.commune : picked(data)), [quartier, Q] = S(a && a.status === 'arrivee' ? a.quartier : ''), [call, K] = S(false);
+    const [idp, I] = S(null), [home, H] = S(null), [at, T] = S(null);
     // La fibre n'arrive pas encore dans cette commune : « Prévenez-moi » (eligibilite.cjs) au lieu de la commande.
-    const away = (data.other || []).includes(commune), ready = commune && quartier.trim().length >= 2;
-    return h('form', {className: 'j-card fw-card', onSubmit: e => { e.preventDefault(); if (away) onAlert({commune, quartier, call}); else onSend({action: 'order', plan, commune, quartier}).then(ok => ok && forget()); }},
+    const away = (data.other || []).includes(commune), place = commune && quartier.trim().length >= 2;
+    const missing = [!commune && 'votre commune', quartier.trim().length < 2 && 'votre quartier', !idp && 'la photo de votre pièce d’identité', !home && 'la photo de la façade', !at && 'le jour de l’installation'].filter(Boolean);
+    const days = []; for (const s of data.slots || []) { const k = new Date(s).toDateString(), d = days.find(x => x.k === k); d ? d.list.push(s) : days.push({k, at: s, list: [s]}); }
+    return h('form', {className: 'j-card fw-card fw-one', onSubmit: e => { e.preventDefault(); if (away) onAlert({commune, quartier, call}); else if (!missing.length) onSend({action: 'demande', plan, commune, quartier, idPhoto: idp, homePhoto: home, at}).then(ok => ok && forget()); }},
       a && a.status === 'arrivee' && h('p', {className: 'fw-news', role: 'status'}, h('b', null, 'La fibre Moov arrive à ' + a.commune + ' !'), ' Vous pouvez la commander maintenant.'),
       !away && h(React.Fragment, null,
-        h('h2', null, 'Votre forfait'),
+        h('h2', null, h('i', {className: 'fw-num', 'aria-hidden': true}, '1'), 'Votre forfait'),
         h('div', {className: 'fw-plans', role: 'radiogroup', 'aria-label': 'Forfait'}, data.plans.map(p => h('label', {key: p.id, className: 'fw-plan' + (p.id === plan ? ' is-picked' : '')},
           h('input', {type: 'radio', name: 'fw-plan', value: p.id, checked: p.id === plan, onChange: () => P(p.id)}), h('b', null, p.mbps + ' Mb/s'), h('small', null, money(p.price) + ' par mois'))))),
-      h('h2', null, 'Où installer la fibre ?'),
+      h('h2', null, !away && h('i', {className: 'fw-num', 'aria-hidden': true}, '2'), 'Où installer la fibre ?'),
       h('label', {className: 'fw-field'}, h('span', null, 'Commune'), h('select', {value: commune, required: true, onChange: e => C(e.target.value)}, h('option', {value: ''}, 'Choisissez'),
         h('optgroup', {label: 'La fibre Moov y arrive'}, data.zone.map(z => h('option', {key: z, value: z}, z))),
         (data.other || []).length > 0 && h('optgroup', {label: 'Pas encore de fibre'}, data.other.map(z => h('option', {key: z, value: z}, z))))),
@@ -63,10 +67,16 @@
       away ? h(React.Fragment, null,
         h('p', {className: 'fw-away', role: 'status'}, 'La fibre Moov n’arrive pas encore à ' + commune + '. Laissez-nous votre quartier : nous vous prévenons dès qu’elle arrive, et vous pourrez la commander tout de suite.'),
         h('label', {className: 'fw-check'}, h('input', {type: 'checkbox', checked: call, onChange: e => K(e.target.checked)}), h('span', null, 'Je veux aussi qu’un conseiller m’appelle pour voir une solution en attendant')),
-        h('button', {type: 'submit', className: 'j-button primary fw-go', disabled: busy || !ready}, 'Prévenez-moi quand elle arrive'))
+        h('button', {type: 'submit', className: 'j-button primary fw-go', disabled: busy || !place}, 'Prévenez-moi quand elle arrive'))
       : h(React.Fragment, null,
-        h('button', {type: 'submit', className: 'j-button primary fw-go', disabled: busy || !ready}, 'Commander ma fibre'),
-        h('p', {className: 'fw-small'}, data.guardian ? 'Ensuite : deux photos, puis votre rendez-vous. Guardian vérifie vos photos tout de suite. Un conseiller Moov peut toujours revoir votre dossier. Vous choisissez le jour ; l’installation dure environ 2 heures.' : 'Ensuite : deux photos, la vérification par un conseiller, puis votre rendez-vous. Vous choisissez le jour ; l’installation dure environ 2 heures.')));
+        h('h2', null, h('i', {className: 'fw-num', 'aria-hidden': true}, '3'), 'Deux photos'),
+        h(Pick, {label: 'Votre pièce d’identité', hint: 'Recto, bien à plat, sans reflet', value: idp, onPick: I, kind: 'id', onError}),
+        h(Pick, {label: 'La façade de votre logement', hint: 'Pour que le technicien vous trouve du premier coup', value: home, onPick: H, kind: 'home', onError}),
+        h('h2', null, h('i', {className: 'fw-num', 'aria-hidden': true}, '4'), 'Quel jour pour l’installation ?'),
+        h('div', {role: 'radiogroup', 'aria-label': 'Jour de l’installation', className: 'fw-days'}, days.map(d => h('div', {key: d.k, className: 'fw-day'}, h('b', null, dayName(d.at)), h('div', {className: 'fw-row'}, d.list.map(s => h('button', {key: s, type: 'button', role: 'radio', 'aria-checked': s === at, className: 'j-button fw-slot' + (s === at ? ' is-picked' : ''), onClick: () => T(s)}, new Date(s).getHours() < 12 ? 'Matin · 8 h à 12 h' : 'Après-midi · 14 h à 18 h')))))),
+        h('button', {type: 'submit', className: 'j-button primary fw-go', disabled: busy || missing.length > 0}, 'Envoyer ma demande'),
+        missing.length > 0 && h('p', {className: 'fw-missing', role: 'status'}, 'Il manque : ' + missing.join(', ') + '.'),
+        h('p', {className: 'fw-small'}, (data.guardian ? 'Guardian vérifie vos photos tout de suite ; un conseiller Moov peut toujours revoir votre dossier.' : 'Un conseiller vérifie votre dossier sous 24 h.') + ' Le technicien vient le jour choisi ; l’installation dure environ 2 heures. Vos photos sont effacées dès la décision.')));
   }
 
   // Le client attend la fibre dans sa commune.
@@ -161,21 +171,23 @@
     const title = !o ? 'La fibre Moov chez vous' : o.step === 'bienvenue' ? 'Votre fibre est là' : 'Votre installation';
     return h('div', {className: 'fw-page'},
       h('header', {className: 'fw-head'}, h('p', {className: 'fw-kicker'}, o ? 'SUIVRE LE DOSSIER DE MA FIBRE' : 'NOUVEL ABONNEMENT'), h('h1', null, title),
-        h('p', null, !o ? (data.alerte && data.alerte.status === 'attente' ? 'La fibre Moov n’arrive pas encore chez vous.' : 'Commandez en deux minutes. Guardian vous suit jusqu’au premier surf.') : o.plan.name + ' · ' + o.commune + ', ' + o.quartier)),
+        h('p', null, !o ? (data.alerte && data.alerte.status === 'attente' ? 'La fibre Moov n’arrive pas encore chez vous.' : 'Une seule demande, en deux minutes. Guardian vous suit jusqu’au premier surf.') : o.plan.name + ' · ' + o.commune + ', ' + o.quartier)),
       o && h(Steps, {order: o}),
       error && h('p', {className: 'fw-error', role: 'alert'}, error),
-      !o ? (data.alerte && data.alerte.status === 'attente' ? h(Waiting, {alerte: data.alerte, busy, onAlert: alert}) : h(Order, {data, busy, onSend: send, onAlert: alert})) :
+      !o ? (data.alerte && data.alerte.status === 'attente' ? h(Waiting, {alerte: data.alerte, busy, onAlert: alert}) : h(Order, {data, busy, onSend: send, onAlert: alert, onError: X})) :
         o.step === 'dossier' ? h(Dossier, {order: o, guardian: data.guardian, busy, onSend: send, onError: X}) :
         o.step === 'verification' && o.auto ? h('section', {className: 'j-card fw-card fw-wait', role: 'status', 'aria-live': 'polite'}, h('span', {className: 'fw-pulse', 'aria-hidden': true}), h('h2', null, 'Guardian regarde vos photos…'),
           h('p', null, 'Quelques secondes suffisent. Restez ici : la suite s’affiche toute seule.'),
+          o.wish && h('p', {className: 'fw-wish'}, 'Rendez-vous souhaité : ', h('b', null, slotText(o.wish)), '.'),
           h('p', {className: 'fw-small'}, 'Un conseiller Moov peut toujours revoir votre dossier.')) :
         o.step === 'verification' ? h('section', {className: 'j-card fw-card fw-wait'}, h('span', {className: 'fw-pulse', 'aria-hidden': true}), h('h2', null, 'Un conseiller vérifie votre dossier'),
-          h('p', null, o.late ? 'Votre dossier prend plus de temps que prévu : un conseiller s’en occupe en priorité.' : 'Réponse au plus tard ' + clock(o.deadline) + '. Vous serez prévenu ici.')) :
-        o.step === 'rdv' ? h(Slots, {order: o, busy, onSend: send}) :
+          h('p', null, o.late ? 'Votre dossier prend plus de temps que prévu : un conseiller s’en occupe en priorité.' : 'Réponse au plus tard ' + clock(o.deadline) + '. Vous serez prévenu ici.'),
+          o.wish && h('p', {className: 'fw-wish'}, 'Dès que c’est validé, votre rendez-vous est fixé : ', h('b', null, slotText(o.wish)), '.')) :
+        o.status === 'rdv' ? h(Slots, {order: o, busy, onSend: send}) :
         o.step === 'installation' ? h(Tech, {order: o}) :
         h(Welcome, {order: o, busy, onSend: send, onOpen: open}),
       o && o.events.length > 0 && h('section', {className: 'j-card fw-card'}, h('h2', null, 'Ce qui s’est passé'),
-        h('ul', {className: 'fw-log'}, o.events.slice().reverse().map((e, i) => h('li', {key: i}, h('time', null, new Date(e.at).toLocaleString('fr-FR', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})), h('span', null, e.what))))),
+        h('ul', {className: 'fw-log'}, o.events.slice(-3).reverse().map((e, i) => h('li', {key: i}, h('time', null, new Date(e.at).toLocaleString('fr-FR', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})), h('span', null, e.what))))),
       o && ['dossier', 'verification', 'rdv', 'installation'].includes(o.step) && o.status !== 'en_route' && h('button', {type: 'button', className: 'fw-cancel', disabled: busy, onClick: () => { if (confirm('Annuler votre commande ?')) send({action: 'cancel'}); }}, 'Annuler ma commande'));
   }
 
@@ -183,7 +195,7 @@
   const STATUS = {verification: 'À vérifier', a_corriger: 'Photo redemandée', rdv: 'Rendez-vous à choisir', planifie: 'Rendez-vous fixé', en_route: 'Technicien en route', installe: 'Installée'};
   const ASKS = ['La pièce d’identité est floue : reprenez-la à la lumière, bien à plat.', 'La pièce d’identité est coupée : on doit voir les quatre coins.', 'On ne voit pas l’entrée du logement : reprenez la façade avec la porte.'];
   // Qui doit agir maintenant : le conseiller (true) ou quelqu'un d'autre.
-  const WHO = {verification: [true, 'À vous : regardez les deux photos, puis validez ou demandez une autre photo.'], a_corriger: [false, 'En attente du client : il doit reprendre une photo.'], rdv: [false, 'En attente du client : il choisit son rendez-vous dans son appli.'], planifie: [false, 'Le technicien confirme son départ depuis son appli. Vous pouvez aussi le faire ici.'], en_route: [false, 'Le technicien est en route. Il confirme la fin depuis son appli.'], installe: [false, 'Terminé : la fibre est posée.']};
+  const WHO = {verification: [true, 'À vous : regardez les deux photos, puis validez. Le rendez-vous se fixe tout seul au jour choisi par le client.'], a_corriger: [false, 'En attente du client : il doit reprendre une photo.'], rdv: [false, 'En attente du client : il choisit un nouveau jour dans son appli.'], planifie: [false, 'Le technicien confirme son départ depuis son appli. Vous pouvez aussi le faire ici.'], en_route: [false, 'Le technicien est en route. Il confirme la fin depuis son appli.'], installe: [false, 'Terminé : la fibre est posée.']};
   const photoCache = {};
   function Item({it, busy, onAct, api, asks}) {
     const [ask, A] = S(false), [note, N] = S(asks[0]), G = it.guardian || {}, [ph, PH] = S(photoCache[it.id] || null);
@@ -191,11 +203,13 @@
     return h('li', {className: 'fw-item'},
       h('div', {className: 'fw-item-head'}, h('div', null, h('b', null, it.client + ' · ' + it.plan.mbps + ' Mb/s'), h('small', null, it.commune + ', ' + it.quartier)), h('div', {className: 'fw-chips'}, h('span', {className: 'fw-chip is-' + it.status}, STATUS[it.status] || it.status), G.checked && h('span', {className: 'fw-chip is-guardian'}, 'Vérifié par Guardian'))),
       ph && h('div', {className: 'fw-thumbs'}, h('figure', null, h('img', {src: ph.id, alt: 'Pièce d’identité de ' + it.client}), h('figcaption', null, 'Pièce d’identité')), h('figure', null, h('img', {src: ph.home, alt: 'Façade du logement de ' + it.client}), h('figcaption', null, 'Façade'))),
+      it.status === 'verification' && it.wish && h('p', {className: 'fw-wish'}, 'Jour souhaité par le client : ', h('b', null, slotText(it.wish))),
       G.advice && h('p', {className: 'fw-advice'}, G.advice),
       h('p', {className: 'fw-who-acts' + (WHO[it.status] && WHO[it.status][0] ? ' is-you' : '')}, WHO[it.status] ? WHO[it.status][1] : ''),
-      it.status === 'verification' && (ask ? h('div', {className: 'fw-ask'}, h('label', {className: 'fw-field'}, h('span', null, 'Ce que le client doit refaire'), h('select', {value: note, onChange: e => N(e.target.value)}, asks.map(a => h('option', {key: a, value: a}, a)))),
-          h('div', {className: 'fw-row'}, h('button', {type: 'button', className: 'fw-btn is-main', disabled: busy, onClick: () => onAct(it, 'ask', note)}, 'Envoyer la demande'), h('button', {type: 'button', className: 'fw-btn', onClick: () => A(false)}, 'Annuler'))) :
-        h('div', {className: 'fw-row'}, h('button', {type: 'button', className: 'fw-btn is-main', disabled: busy, onClick: () => onAct(it, 'validate')}, 'Valider le dossier'), h('button', {type: 'button', className: 'fw-btn', disabled: busy, onClick: () => A(true)}, 'Demander une autre photo'))),
+      it.status === 'verification' && (ask ? h('div', {className: 'fw-ask'}, h('b', null, 'Que doit refaire le client ? Touchez la raison, la demande part tout de suite.'),
+          asks.map(a => h('button', {key: a, type: 'button', className: 'fw-btn fw-reason', disabled: busy, onClick: () => onAct(it, 'ask', a)}, a)),
+          h('button', {type: 'button', className: 'fw-btn', onClick: () => A(false)}, 'Annuler')) :
+        h('div', {className: 'fw-row'}, h('button', {type: 'button', className: 'fw-btn is-main', disabled: busy, onClick: () => onAct(it, 'validate')}, it.wish ? 'Valider et fixer le rendez-vous' : 'Valider le dossier'), h('button', {type: 'button', className: 'fw-btn', disabled: busy, onClick: () => A(true)}, 'Demander une autre photo'))),
       it.status === 'verification' && h('small', {className: 'fw-due' + (it.late ? ' is-late' : '')}, (it.late ? 'En retard : réponse promise ' : 'Réponse promise ') + clock(it.deadline)),
       (it.status === 'planifie' || it.status === 'en_route') && h('div', {className: 'fw-row'}, h('small', null, it.tech.name + ' · ' + slotText(it.slot)),
         h('button', {type: 'button', className: 'fw-btn is-main', disabled: busy, onClick: () => onAct(it, it.status === 'planifie' ? 'depart' : 'done')}, it.status === 'planifie' ? 'Le technicien part' : 'Installation terminée')),
