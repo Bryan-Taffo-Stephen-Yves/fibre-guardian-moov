@@ -99,8 +99,10 @@
   }
 
   function Findings({b, api, onBilan, onNavigate}) {
-    const [opened, setOpened] = S(null), [busy, setBusy] = S(false), [error, setError] = S('');
-    const list = b.findings, first = list[0]?.key;
+    const [opened, setOpened] = S(null), [busy, setBusy] = S(false), [error, setError] = S(''), [more, setMore] = S(false);
+    // Page courte : ce qui demande une décision d'abord ; les simples « pour info » s'ouvrent d'un toucher.
+    const all = b.findings, urgent = all.filter(f => f.level !== 'info'), hidden = urgent.length ? all.length - urgent.length : Math.max(0, all.length - 1);
+    const list = more || !hidden ? all : urgent.length ? urgent : all.slice(0, 1), first = list[0]?.key;
     const isOpen = f => opened === null ? f.key === first : opened === f.key;
     async function signal(f) {
       setBusy(true); setError('');
@@ -108,14 +110,14 @@
       catch (e) { setError(e.message || 'Transmission impossible.'); }
       finally { setBusy(false); }
     }
-    // Les gestes Fair Deal (fair-deal-view.js) suivent ce que Guardian a repéré : il propose, un responsable décide.
+    // Les gestes Fair Deal (fair-deal-view.js) sont rangés dans l'onglet « Clients et offres » (7 décembre 2026).
     return h(React.Fragment, null, h('section', {className: 'gs-block', 'aria-labelledby': 'gs-f-title'},
-      h('div', {className: 'gs-block-head'}, h('h3', {id: 'gs-f-title'}, 'Ce que j’ai repéré'), h('span', {className: 'gs-count'}, list.length)),
+      h('div', {className: 'gs-block-head'}, h('h3', {id: 'gs-f-title'}, 'Ce que j’ai repéré'), h('span', {className: 'gs-count'}, all.length)),
       h('p', {className: 'gs-note'}, 'Classé du plus urgent au moins urgent. Je propose, un responsable décide.'),
       error && h('p', {className: 'gs-error', role: 'alert'}, error),
       list.length ? h('ul', {className: 'gs-findings'}, list.map(f => h(Finding, {key: f.key, f, open: isOpen(f), busy, onToggle: () => setOpened(isOpen(f) ? '' : f.key), onGo: f => onNavigate(f.go.page, f.go.incidentId), onSignal: signal})))
-        : h('p', {className: 'gs-empty'}, 'Rien à signaler : toutes les box ont une bonne lumière et aucun dossier n’est ouvert.')),
-      root.FGFairDeal && h(root.FGFairDeal.Block, {api}));
+        : h('p', {className: 'gs-empty'}, 'Rien à signaler : toutes les box ont une bonne lumière et aucun dossier n’est ouvert.'),
+      hidden > 0 && h('button', {type: 'button', className: 'gs-more', 'aria-expanded': more, onClick: () => setMore(!more)}, more ? 'Montrer seulement l’urgent' : 'Voir aussi ' + several(hidden, 'un signalement pour info', 'signalements pour info'))));
   }
 
   // Retention Score (thème 6) : les clients qui risquent de partir, pourquoi, et quoi faire. Un conseiller agit, jamais Guardian seul.
@@ -215,10 +217,10 @@
 
   function View({api, onNavigate}) {
     const [b, setB] = S(null), [error, setError] = S(''), [request, setRequest] = S(null);
-    const [tab, setTab] = S(() => { try { return new URLSearchParams(location.search).get('vue') === 'clients' ? 'clients' : 'reseau'; } catch (e) { return 'reseau'; } });
+    const [tab, setTab] = S(() => { try { const v = new URLSearchParams(location.search).get('vue'); return ['clients', 'offres', 'rapport'].includes(v) ? v : 'reseau'; } catch (e) { return 'reseau'; } });
     const flight = R(false), panel = R(null), [nothing, setNothing] = S(false);
     // « Clients et offres » : chaque bloc se cache s'il n'a rien à montrer ; si tout est vide, une seule phrase.
-    E(() => { if (tab !== 'clients' || !panel.current) return; const check = () => setNothing(!panel.current?.querySelector('.gs-block')); const t = setInterval(check, 1500); return () => clearInterval(t); }, [tab, !b]);
+    E(() => { if (!['clients', 'offres'].includes(tab) || !panel.current) return; const check = () => setNothing(!panel.current?.querySelector('.gs-block')); const t = setInterval(check, 1500); return () => clearInterval(t); }, [tab, !b]); E(() => { setNothing(false); }, [tab]);
     async function load() {
       if (flight.current || document.hidden) return; flight.current = true;
       try { setB(await api('/noc/superviseur')); setError(''); }
@@ -228,22 +230,27 @@
     E(() => { load(); const t = setInterval(load, 3000); return () => clearInterval(t); }, []);
     if (!b) return h('div', {className: 'gs gs-loading', role: 'status'}, error ? h('p', {className: 'gs-error', role: 'alert'}, error) : h('p', null, 'Je fais le tour du réseau…'));
     const askAbout = text => setRequest({text, at: Date.now()});
-    const pick = key => { setTab(key); try { const u = new URL(location.href); if (key === 'clients') u.searchParams.set('vue', 'clients'); else u.searchParams.delete('vue'); history.replaceState(history.state, '', u); } catch (e) {} };
-    // Deux onglets pour que chaque chose soit à sa place : le réseau (pannes, gestes, agents) d'un côté,
-    // les clients et les offres (thèmes commerciaux) de l'autre. Le lien ?vue=clients ouvre directement le second.
-    const tabs = [['reseau', 'Réseau', b.findings.length], ['clients', 'Clients et offres', null]];
+    const pick = key => { setTab(key); try { const u = new URL(location.href); if (key !== 'reseau') u.searchParams.set('vue', key); else u.searchParams.delete('vue'); history.replaceState(history.state, '', u); } catch (e) {} };
+    // Quatre onglets courts pour que chaque chose soit à sa place : le réseau, le rapport, les clients (dossiers à traiter)
+    // et les offres (fidélité, parrainage, offres solidaires). Les liens ?vue=clients, ?vue=offres et ?vue=rapport ouvrent le bon onglet.
+    // Troisième onglet (7 décembre 2026) : le rapport du matin, les agents et le journal, pour que « Réseau » tienne en peu d'écrans.
+    const tabs = [['reseau', 'Réseau', b.findings.length], ['rapport', 'Rapport', null], ['clients', 'Clients', null], ['offres', 'Offres', null]];
     return h('div', {className: 'gs'},
       h('div', {className: 'gs-tabs', role: 'tablist', 'aria-label': 'Ce que je regarde'}, tabs.map(([key, label, n]) => h('button', {key, type: 'button', role: 'tab', id: 'gs-tab-' + key, 'aria-selected': tab === key, 'aria-controls': 'gs-panel', className: tab === key ? 'is-on' : '', onClick: () => pick(key)}, label, n > 0 && h('em', {'aria-label': n + ' à regarder'}, n)))),
-      tab === 'clients'
-        ? h('div', {className: 'gs-grid gs-clients', id: 'gs-panel', ref: panel, role: 'tabpanel', 'aria-labelledby': 'gs-tab-clients'},
+      tab === 'clients' || tab === 'offres'
+        ? h('div', {className: 'gs-clients', id: 'gs-panel', ref: panel, role: 'tabpanel', 'aria-labelledby': 'gs-tab-' + tab},
           nothing && h('p', {className: 'gs-empty gs-nothing', role: 'status'}, 'Rien à traiter pour l’instant.'),
-          h('div', {className: 'gs-main'}, root.FGWelcome && h(root.FGWelcome.Block, {api, onlyIfAny: true}), root.FGReclamation && h(root.FGReclamation.Block, {api, onlyIfAny: true}), root.FGEchange && h(root.FGEchange.Block, {api, onlyIfAny: true}), root.FGRendezvous && h(root.FGRendezvous.Block, {api, onlyIfAny: true}), root.FGEligibilite && h(root.FGEligibilite.Block, {api, onlyIfAny: true}), root.FGIdees && h(root.FGIdees.Block, {api, onlyIfAny: true}), h(Retention, {api}), root.FGAvis && h(root.FGAvis.Block, {api})),
-          h('div', {className: 'gs-side'}, root.FGFidelite && h(root.FGFidelite.Block, {api}), h(Parrainage, {b}), root.FGAcces && h(root.FGAcces.Block, {api}), root.FGFibrePlus && h(root.FGFibrePlus.Block, {api}), root.FGFibreVoice && h(root.FGFibreVoice.Block, {api, onlyIfAny: true}), root.FGDonnees && h(root.FGDonnees.Journal, {api})))
+          tab === 'clients' && h('div', {className: 'gs-main'}, root.FGWelcome && h(root.FGWelcome.Block, {api, onlyIfAny: true}), root.FGFairDeal && h(root.FGFairDeal.Block, {api}), root.FGReclamation && h(root.FGReclamation.Block, {api, onlyIfAny: true}), root.FGEchange && h(root.FGEchange.Block, {api, onlyIfAny: true}), root.FGRendezvous && h(root.FGRendezvous.Block, {api, onlyIfAny: true}), root.FGEligibilite && h(root.FGEligibilite.Block, {api, onlyIfAny: true}), root.FGIdees && h(root.FGIdees.Block, {api, onlyIfAny: true}), h(Retention, {api}), root.FGAvis && h(root.FGAvis.Block, {api})),
+          tab === 'offres' && h('div', {className: 'gs-main'}, root.FGFidelite && h(root.FGFidelite.Block, {api}), h(Parrainage, {b}), root.FGAcces && h(root.FGAcces.Block, {api}), root.FGFibrePlus && h(root.FGFibrePlus.Block, {api}), root.FGFibreVoice && h(root.FGFibreVoice.Block, {api, onlyIfAny: true}), root.FGDonnees && h(root.FGDonnees.Journal, {api})))
+        : tab === 'rapport'
+        ? h('div', {className: 'gs-grid', id: 'gs-panel', role: 'tabpanel', 'aria-labelledby': 'gs-tab-rapport'},
+          h('div', {className: 'gs-main'}, h(Rapport, {api})),
+          h('div', {className: 'gs-side'}, h(Agents, {b}), h(Journal, {b})))
         : h('div', {className: 'gs-reseau', id: 'gs-panel', role: 'tabpanel', 'aria-labelledby': 'gs-tab-reseau'},
           h(Bulletin, {b, error, onAsk: askAbout}),
           h('div', {className: 'gs-grid'},
-            h('div', {className: 'gs-main'}, h(Ask, {api, onBilan: setB, request}), h(Findings, {b, api, onBilan: setB, onNavigate})),
-            h('div', {className: 'gs-side'}, h(Rapport, {api}), h(Agents, {b}), h(Journal, {b})))));
+            h('div', {className: 'gs-main'}, h(Findings, {b, api, onBilan: setB, onNavigate})),
+            h('div', {className: 'gs-side'}, h(Ask, {api, onBilan: setB, request})))));
   }
 
   root.FGSuperviseur = {View};

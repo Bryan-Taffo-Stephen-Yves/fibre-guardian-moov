@@ -230,3 +230,10 @@
 .gs-fold>summary small{margin-left:auto;font-size:13px;font-weight:500;color:var(--moov-text-muted)}
 .gs-fold-title{font-size:16px;font-weight:650}
 .gs-nothing{grid-column:1/-1;margin:0;text-align:center}
+
+/* Page courte : les signalements « pour info » s'ouvrent d'un toucher. */
+.gs-more{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:10px;border:1px solid var(--moov-neutral-200);border-radius:12px;background:var(--moov-white);color:var(--moov-primary);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.gs-more:focus-visible{outline:3px solid var(--moov-primary-500);outline-offset:2px}
+@media(max-width:560px){.gs-tabs{gap:2px}.gs-tabs button{font-size:13.5px;padding:0 4px;gap:4px;white-space:nowrap;min-height:48px}.gs-tabs em{min-width:18px;padding:1px 5px;font-size:11px}}
+.gs-clients{display:grid;gap:16px;min-width:0;max-width:980px}
+.gs-clients>.gs-main{display:grid;gap:16px;min-width:0}

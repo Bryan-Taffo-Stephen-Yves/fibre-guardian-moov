@@ -102,3 +102,6 @@
  .sim-card.is-on .sim-txt small{display:block;font-size:13px}
  .sim-go{justify-self:end;padding:0 14px}
 }
+
+.sim-more{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin-top:10px;border:1px solid var(--moov-neutral-200);border-radius:14px;background:var(--moov-surface);color:var(--moov-primary);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.sim-more:focus-visible{outline:3px solid var(--moov-primary-500);outline-offset:2px}

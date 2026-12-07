@@ -198,7 +198,7 @@
   E(()=>{let alive=true;api('/paiements').then(r=>{if(alive)D(r);}).catch(()=>{});return()=>{alive=false;};},[]);
   if(!d)return null;
   const F=n=>Number(n||0).toLocaleString('fr-FR')+' F',day=at=>new Date(at).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'});
-  const how=p=>p.channel==='agence'?'En agence':'Moov Money',list=all?d.items:d.items.slice(0,3);
+  const how=p=>p.channel==='agence'?'En agence':'Moov Money',list=all?d.items:d.items.slice(0,1);
   return h('section',{className:'ch-group ch-pay','aria-labelledby':'ch-pay-title'},h('h2',{id:'ch-pay-title'},'Mes paiements'),
    !d.items.length?h('p',{className:'ch-pay-empty'},'Aucun paiement pour l’instant. Vos reçus apparaîtront ici.'):
    h('ul',{className:'ch-pay-list'},list.map(p=>h('li',{key:p.ref},h('details',null,
@@ -232,19 +232,22 @@
     row('truck','Ma réparation','Qui vient chez vous et quand',()=>go('tracking')),
     row('map','Carte des pannes','Les pannes dans Abidjan',()=>go('ville'))),
    // « Je déménage » : la fibre suit le client, avec l'appel d'un conseiller (demenagement-view.js).
+   // Pages rangées (7 décembre 2026) : les démarches rares et les réglages s'ouvrent d'un toucher, le compte tient en peu d'écrans.
+   api&&(window.FGDemenagement||window.FGIdees)&&h('details',{className:'fg-pli ch-pli'},h('summary',null,h('span',{className:'fg-pli-t'},h('b',null,'Autres démarches'),h('small',null,'Déménager, proposer une idée à Moov'))),h('div',{className:'fg-pli-corps'},
    api&&window.FGDemenagement&&h(FGDemenagement.Card,{api}),
    // Signaler et *144# sont déjà en gros boutons sur l'accueil : pas de doublon ici.
    // « Mes données » : voir, télécharger ou effacer ce que l'application garde (loi n°2013-450).
    // « Vos idées pour Moov » : proposer, voter, suivre la réponse de Moov (idees-view.js).
-   api&&window.FGIdees&&h(FGIdees.Card,{api}),
+   api&&window.FGIdees&&h(FGIdees.Card,{api}))),
    window.FGDonnees&&h(FGDonnees.Entry,{onOpen:()=>go('donnees')}),
+   h('details',{className:'fg-pli ch-pli'},h('summary',null,h('span',{className:'fg-pli-t'},h('b',null,'Réglages et aide'),h('small',null,'Affichage, alertes sur ce téléphone, arnaques'))),h('div',{className:'fg-pli-corps'},
    h(Apparence),
    // Alertes même application fermée (push-view.js).
    api&&window.FGPush&&h(FGPush.Card,{api}),
    h('section',{className:'ch-group'},h('h2',null,'Aide'),
     row('info','À propos de la démo','Comment fonctionne cette démonstration',onAbout),
     // Contre les arnaques au code secret : la règle à retenir, sans écran de plus.
-    h('div',{className:'ch-scam',role:'note'},h('span',{className:'ch-row-icon'},h(Icon,{name:'warn',size:19})),h('span',null,h('b',null,'Attention aux arnaques'),h('small',null,'Moov ne vous demandera jamais votre code secret Moov Money, ni par appel, ni par SMS, ni sur WhatsApp. Si on vous le demande, raccrochez.')))),
+    h('div',{className:'ch-scam',role:'note'},h('span',{className:'ch-row-icon'},h(Icon,{name:'warn',size:19})),h('span',null,h('b',null,'Attention aux arnaques'),h('small',null,'Moov ne vous demandera jamais votre code secret Moov Money, ni par appel, ni par SMS, ni sur WhatsApp. Si on vous le demande, raccrochez.')))))),
    h('button',{type:'button',className:'ch-logout',onClick:onLogout,disabled:busy},h(Icon,{name:'logout',size:19}),'Se déconnecter'));
  }
  window.FGClientHome={LiveTrip,ReportHero,Account,WhatsAppCard,ParrainageCard,PaymentsCard,LigneCard,Icon};

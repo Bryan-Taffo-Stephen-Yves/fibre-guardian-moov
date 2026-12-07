@@ -30,3 +30,9 @@ details.fg-pli.sv-offers .fg-pli-corps{justify-items:start}
 .journey[data-espace=client] .j-main details.du-history{margin-top:12px}
 .journey[data-espace=client] .j-main details.du-history>summary{min-height:64px;padding:12px 0}
 .journey[data-espace=client] .j-main details.du-history>summary::after{flex:none;border-color:var(--moov-primary)}
+
+/* Pages rangées (7 décembre 2026) : blocs repliés dont le contenu garde sa propre carte. Le titre du bloc est déjà dans le pli. */
+.ch-pli,.du-place-pli,.ae-tech-pli{margin-top:14px}
+.ch-pli>.fg-pli-corps,.du-place-pli>.fg-pli-corps,.ae-tech-pli>.fg-pli-corps{display:grid;gap:12px;padding-bottom:16px;min-width:0}
+.du-place-pli #pb-title,.du-place-pli #pb-title+p,.ae-tech-pli .tq-head{display:none}
+.ae-tech-pli>.fg-pli-corps{overflow:hidden}

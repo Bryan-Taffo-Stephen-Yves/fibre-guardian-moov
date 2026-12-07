@@ -179,7 +179,7 @@
      edit&&h('p',{className:'ac-svc-hint',role:'status'},'Touchez jusqu’à 4 services pour les mettre en premier. '+live.length+' sur 4 choisis'+(live.length>=4?' : touchez une étoile pour en changer.':'.')),
      h('div',{className:'ac-svc-grid',id:'ac-svc-grid'},grid,all&&more)),
     // Des visages : l'équipe Moov de la commune du client (techniciens.js).
-    window.FGTechniciens&&h(FGTechniciens.Strip,{zone:state.homeZone?.zone,onReport:on.report,onGuardian:on.voice}))));
+    window.FGTechniciens&&h('details',{className:'fg-pli ae-tech-pli'},h('summary',null,h('span',{className:'fg-pli-t'},h('b',null,'Vos techniciens près de chez vous'),h('small',null,'Les équipes Moov de votre commune'))),h('div',{className:'fg-pli-corps'},h(FGTechniciens.Strip,{zone:state.homeZone?.zone,onReport:on.report,onGuardian:on.voice}))))));
  }
  // En arrivant sur Guardian : ce qu'il a écrit pendant l'absence du client (la pastille rouge menait ici).
  function News({items,onAll}){
