@@ -68,9 +68,12 @@ async function start(s,c,uid,d,{origin,now=Date.now()}={}){
   res=await transport(API+'/payment_requests',{method:'POST',headers:headers(c),signal:AbortSignal.timeout(20000),body:JSON.stringify({storeId:c.store,amountCents:amount*100,currency:'XOF',reference:ref,
    paymentDetails:{type:'redirect',data:{paymentMethod:method,forceProviderDirect:true,payerPhone:phone,successUrl:back+'&issue=ok',errorUrl:back+'&issue=erreur'}}})});
   data=await res.json().catch(()=>({}));
- }catch{res=null;}
+ }catch(e){res=null;console.warn('Jèko : pas de réponse ('+ref+') : '+String(e?.message||e).slice(0,120));}
  if(!res||!res.ok||!data.id){
-  s.run("UPDATE jeko_paiements SET status='error',reason=? WHERE ref=?",String(data?.id||(res?'http_'+res.status:'reseau')).slice(0,60),ref);
+  const why=String(data?.id||(res?'http_'+res.status:'reseau')).slice(0,60);
+  s.run("UPDATE jeko_paiements SET status='error',reason=? WHERE ref=?",why,ref);
+  // Raison exacte dans les journaux du serveur (jamais la clé ni le numéro du client) : sinon une panne Jèko reste invisible.
+  console.warn('Jèko : paiement refusé ('+ref+', '+METHODS[method]+', '+amount+' F) : HTTP '+(res?res.status:'aucune réponse')+' · '+why+(data?.message?' · '+String(data.message).slice(0,200):''));
   throw new Problem(502,friendly(data?.id));
  }
  s.run('UPDATE jeko_paiements SET request_id=? WHERE ref=?',String(data.id),ref);
@@ -98,10 +101,11 @@ async function status(s,c,uid,ref,now=Date.now()){
   s.run('UPDATE jeko_paiements SET checked=? WHERE ref=?',now,row.ref);
   try{
    const res=await transport(API+'/payment_requests/'+encodeURIComponent(row.request_id),{headers:headers(c),signal:AbortSignal.timeout(15000)});
+   if(!res.ok)console.warn('Jèko : relecture refusée ('+row.ref+') : HTTP '+res.status);
    if(res.ok){const pr=await res.json();
     if(pr.status==='success')confirm(s,row.ref,pr.transaction?.amount?.amount??null,now);
-    else if(pr.status==='error')s.run("UPDATE jeko_paiements SET status='error',reason=? WHERE ref=? AND status='pending'",String(pr.errorReason||'error').slice(0,60),row.ref);}
-  }catch{}
+    else if(pr.status==='error'){console.warn('Jèko : paiement échoué ('+row.ref+') : '+String(pr.errorReason||'error').slice(0,120));s.run("UPDATE jeko_paiements SET status='error',reason=? WHERE ref=? AND status='pending'",String(pr.errorReason||'error').slice(0,60),row.ref);}}
+  }catch(e){console.warn('Jèko : relecture impossible ('+row.ref+') : '+String(e?.message||e).slice(0,120));}
  }
  const fresh=s.get('SELECT status,amount,method,month FROM jeko_paiements WHERE ref=?',row.ref);
  return {ref:row.ref,status:fresh.status==='success'?'success':fresh.status==='pending'?'pending':'error',amount:fresh.amount,method:METHODS[fresh.method],
