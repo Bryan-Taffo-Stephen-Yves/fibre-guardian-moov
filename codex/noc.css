@@ -17,3 +17,55 @@ body:has(.noc){padding:0;background:var(--moov-neutral-100)}.noc{--n-yellow:var(
 .n-hold{margin:12px 0;padding:14px 16px;border-radius:14px;border:1px solid var(--moov-warning-300);background:var(--moov-warning-100);color:var(--moov-neutral-900)}
 .n-hold strong{display:block;font-size:15px;margin-bottom:4px}
 .n-hold p{margin:0 0 10px;font-size:14px;line-height:1.45}
+
+/* « Ma réparation », espace client (audit du 2026-12-06) : l'essentiel en un écran, le reste replié. */
+.journey .mr-feed{display:grid;gap:14px;padding:4px 0 0;border:0;background:none;box-shadow:none}
+.mr-card{display:grid;gap:14px;min-width:0;margin:0;padding:20px 18px 14px;border-radius:24px;background:var(--moov-surface);box-shadow:0 0 0 1px var(--moov-neutral-100)}
+.mr-head{display:grid;gap:6px;min-width:0}
+.mr-where{font:600 13px/1.3 var(--fg-font,inherit);color:var(--moov-primary-700);overflow-wrap:anywhere}
+.mr-head h2{margin:0;font:700 24px/1.2 var(--fg-font-display,var(--fg-font,inherit));letter-spacing:-.02em;color:var(--moov-ink)}
+.mr-sub,.mr-card .mr-sub{margin:0;font-size:15.5px;line-height:1.45;color:var(--moov-neutral-700)}
+.mr-progress{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:8px}
+.mr-progress i{height:6px;border-radius:99px;background:var(--moov-neutral-150)}
+.mr-progress i.on{background:var(--moov-primary)}
+.mr-progress span{grid-column:1/-1;margin-top:3px;font:600 13px/1.3 var(--fg-font,inherit);color:var(--moov-neutral-600)}
+.mr-card--ok .mr-head h2{color:var(--moov-success-700)}
+.mr-card>.ap-restore{margin:0}
+.mr-who{display:flex;align-items:center;gap:12px;min-width:0;padding:12px 14px;border-radius:18px;background:var(--moov-primary-50)}
+.mr-who>div{display:grid;gap:2px;min-width:0}
+.mr-who strong{font:700 16px/1.3 var(--fg-font,inherit);color:var(--moov-ink);overflow-wrap:anywhere}
+.mr-who small{font-size:13.5px;color:var(--moov-neutral-600)}
+.mr-call{display:grid}
+.journey .mr-call .j-button{justify-content:center;width:100%;min-height:52px;border:0;border-radius:16px;background:var(--moov-primary);color:var(--moov-on-primary);font-size:16px;font-weight:700}
+.mr-detail{margin-top:-2px}
+.mr-steps{list-style:none;display:grid;gap:10px;margin:0;padding:0}
+.mr-steps li{display:flex;align-items:center;gap:12px;font-size:15px;color:var(--moov-neutral-500)}
+.mr-steps li>i{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--moov-neutral-100);font:700 13px/1 var(--fg-font,inherit);font-style:normal;color:var(--moov-neutral-600)}
+.mr-steps li.is-done{color:var(--moov-ink)}
+.mr-steps li.is-done>i{background:var(--moov-success-100);color:var(--moov-success-700)}
+.mr-steps li.is-now{color:var(--moov-ink);font-weight:700}
+.mr-steps li.is-now>i{background:var(--moov-primary);color:var(--moov-on-primary)}
+.mr-steps em{font-style:normal;font-weight:500;color:var(--moov-primary-700)}
+.mr-timeline{margin:0;padding:12px 0 0;border-top:1px solid var(--moov-neutral-100)}
+.mr-timeline li{font-size:14px;line-height:1.45;color:var(--moov-neutral-700)}
+/* Suivi en direct : la phrase et l'heure de retour d'Internet d'abord, puis une carte courte, pour que l'heure d'arrivée et « Appeler » tiennent sur le premier écran. */
+.mr-card--live{padding:0 0 12px;gap:8px;overflow:hidden}
+.mr-card--live>:not(.lt){margin-inline:16px}
+.mr-card--live>.mr-head{padding-top:14px;gap:2px}
+.mr-card--live>.lt{border-radius:0;box-shadow:none}
+.mr-card--live .mr-head h2{font-size:21px}
+.mr-card--live :is(.mr-sub,.mr-progress){display:none}
+.mr-card--live>.ap-restore{margin-block:0;padding-block:8px}
+@media(max-width:999px){.journey .mr-card--live .lt-stage{height:150px;min-height:0}.journey .mr-card--live .lt-sheet{padding-top:8px;padding-bottom:12px}.journey .mr-card--live .lt .lt-big{font-size:30px}.journey .mr-card--live .lt-act-ico{width:50px;height:50px}}
+/* Réparations terminées : une ligne par réparation, repliées par défaut. */
+.mr-history .fg-pli-corps{gap:0}
+.mr-past{display:grid;gap:10px;padding:14px 0;border-top:1px solid var(--moov-neutral-100)}
+.mr-past:first-child{border-top:0;padding-top:0}
+.mr-past-head{display:flex;align-items:center;gap:12px;min-width:0}
+.mr-past-head>div{display:grid;gap:2px;min-width:0}
+.mr-past-head b{font:700 15.5px/1.3 var(--fg-font,inherit);color:var(--moov-ink)}
+.mr-past-head small{font-size:13px;line-height:1.4;color:var(--moov-neutral-600);overflow-wrap:anywhere}
+.mr-past-ico{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--moov-neutral-100);font-weight:700;color:var(--moov-neutral-600)}
+.mr-past-ico.is-ok{background:var(--moov-success-100);color:var(--moov-success-700)}
+.mr-update{display:block;padding:0 4px;text-align:center;font-size:12.5px;color:var(--moov-neutral-500)}
+.mr-feed .n-feedback{margin:0}

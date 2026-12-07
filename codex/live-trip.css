@@ -200,4 +200,5 @@
 .n-client-incident--live>:not(.lt){margin-inline:8px}
 .journey .lt-msg-form,.lt-msg .lt-msg-form{display:flex;gap:8px}
 body:has(.lt-public){padding:0;background:var(--moov-canvas,var(--moov-neutral-50))}
-.lt-driver-main span,.lt-driver-main small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Le nom du véhicule et le nombre d'interventions passent à la ligne au lieu d'être coupés. */
+.lt-driver-main span,.lt-driver-main small{overflow-wrap:anywhere}
