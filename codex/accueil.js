@@ -124,7 +124,8 @@
   const round=(icon,label,onClick,{badge,aria,disabled}={})=>h('button',{type:'button',key:label,className:'ae-act',onClick,disabled,'aria-label':(aria||label)+unread(badge)},
    h('span',{className:'ae-act-ico','aria-hidden':true},h(Ico,{name:icon,size:30}),dot(badge)),h('span',{className:'ae-act-txt'},label));
   return h('div',{className:'ac ac--svc ac--epure'},
-   h('section',{className:'ae-hero ae-'+s.tone,'aria-label':'Ma fibre'},
+   h('section',{className:'ae-hero ae-'+s.tone+((h0=>h0>=6&&h0<18)(new Date().getHours())?' ae-jour':''),'aria-label':'Ma fibre'},
+    window.FGScene&&h('div',{className:'fs-wrap','aria-hidden':true},h(FGScene.Maison)),
     h('header',{className:'ae-top'},
      h('button',{type:'button',className:'ae-face',onClick:go('compte'),'aria-label':'Mon compte'},window.FGAvatar?h(FGAvatar.Face,{name:user.name,size:52,role:'client'}):first(user.name).slice(0,1)),
      h('div',{className:'ae-hi'},h('strong',null,hi.hi+' '+(first(user.name)||user.name)),h('small',null,h('span',{className:'ae-part'},hi.part+' · '),hi.date)),
