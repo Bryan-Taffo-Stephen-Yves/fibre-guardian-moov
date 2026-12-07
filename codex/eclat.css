@@ -252,6 +252,20 @@ body:has(.journey[data-espace=client]),.journey[data-espace=client]{background:v
 .journey[data-espace=client] .j-main .ch-pay-more{border:0;background:linear-gradient(180deg,var(--moov-primary-800),var(--moov-primary-900));color:var(--moov-white);font-weight:650;
  box-shadow:0 12px 20px -12px color-mix(in srgb,var(--moov-primary-900) 80%,transparent),inset 0 1px 0 color-mix(in srgb,var(--moov-white) 14%,transparent)}
 
+/* ---------- Téléphone : un accueil plus compact. Le débit à gauche, la maison plus petite à droite, le reste remonte ---------- */
+@media(max-width:760px){
+ .journey[data-espace=client] .ae-hero{gap:10px}
+ .journey[data-espace=client] .ae-speed{padding:4px 0 34px 2px;max-width:58%}
+ .journey[data-espace=client] .ae-num strong{font-size:66px}
+ .journey[data-espace=client] .ae-num small{font-size:19px}
+ .journey[data-espace=client] .ae-state{font-size:16px}
+ .journey[data-espace=client] .ae-pill{max-width:100%;white-space:nowrap}
+ .journey[data-espace=client] .fs-scene{width:70%;min-width:0;right:0;bottom:4px;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,var(--moov-black) 30%);mask-image:linear-gradient(90deg,transparent 0,var(--moov-black) 30%)}
+ .journey[data-espace=client] .fs-wrap::before{content:'';position:absolute;left:-10%;right:-10%;bottom:0;height:112px;border-radius:50% 50% 0 0/42px 42px 0 0;
+  background:color-mix(in oklab,var(--moov-primary-800) 70%,var(--moov-primary-900))}
+ .ae-jour .fs-wrap::before{background:var(--moov-primary-700)}
+}
 /* ---------- Grand écran : le même soir, en bandeau. À gauche bonjour, débit et actions ; à droite la maison ---------- */
 @media(min-width:761px){
  .journey[data-espace=client] .ae-hero,.journey[data-espace=client] .ae-hero:is(.ae-ok,.ae-slow,.ae-wait,.ae-down){
