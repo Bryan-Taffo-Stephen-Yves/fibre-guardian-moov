@@ -34,14 +34,18 @@
   ['Tout est vérifié.','La box se referme, voyant vert. Guardian veille sur votre connexion, jour et nuit.']
  ];
  const sv=(cls,kids)=>h('svg',{viewBox:'0 0 240 156',className:'lp-bx-svg '+cls,'aria-hidden':true},kids);
+ const LEDS=[['Power','on',20.9],['PON','on',38.1],['LOS','alarm',52.1],['Upgrade','off',72.5],['Internet','on',100.7],['Phone1','off',127.3],['Phone2','off',150.8],['2.4GHz','on',174.3],['5GHz','on',194.7],['WPS','off',210.3],['USB','off',224.4]];
  const FACES={
   fibre:()=>sv('fibre',[h('rect',{key:'b',x:6,y:6,width:228,height:144,rx:18,className:'bx-base'}),h('rect',{key:'p',x:6,y:64,width:22,height:28,rx:5,className:'bx-port'}),h('path',{key:'l',d:'M28 78 H110 Q126 78 126 64 V40',className:'bx-light'}),h('circle',{key:'c',cx:126,cy:36,r:9,className:'bx-onu'})]),
   carte:()=>sv('carte',[h('rect',{key:'b',x:6,y:6,width:228,height:144,rx:18,className:'bx-pcb'}),h('path',{key:'t',id:'bx-trace',d:'M24 120 H80 V92 H150 V48 H214 M40 30 H96 V70 M170 120 V96 H214',className:'bx-trace'}),h('rect',{key:'k',x:96,y:58,width:56,height:44,rx:7,className:'bx-chip'}),h('circle',{key:'d',r:4,className:'bx-pulse'},h('animateMotion',{dur:'2.6s',repeatCount:'indefinite',path:'M24 120 H80 V92 H150 V48 H214'}))]),
-  voyants:()=>sv('voyants',[h('rect',{key:'b',x:6,y:6,width:228,height:144,rx:18,className:'bx-leds'}),[0,1,2,3].map(i=>h('g',{key:i,transform:`translate(${48+i*48} 78)`},h('circle',{r:15,className:'bx-led-halo'+(i===2?' blink':'')}),h('circle',{r:7,className:'bx-led'+(i===2?' blink':'')})))]),
+  voyants:()=>sv('voyants',[h('rect',{key:'b',x:6,y:6,width:228,height:144,rx:18,className:'bx-leds'}),h('rect',{key:'g',x:10,y:104,width:220,height:40,rx:10,className:'bx-guide'}),LEDS.map(([n,st,x])=>h('g',{key:n},h('circle',{cx:x,cy:118,r:7,className:'bx-led-halo '+st}),h('circle',{cx:x,cy:118,r:3.2,className:'bx-led '+st}),h('text',{x,y:136,className:'bx-led-name'},n)))]),
   wifi:()=>sv('wifi',[h('rect',{key:'b',x:6,y:6,width:228,height:144,rx:18,className:'bx-glass'}),[34,58,82].map((r,i)=>h('path',{key:r,d:`M${120-r} 120 A${r} ${r} 0 0 1 ${120+r} 120`,className:'bx-wave',style:{'--i':i}})),h('circle',{key:'o',cx:120,cy:120,r:6,className:'bx-ap'}),[[44,46],[196,40],[206,104]].map(([x,y],i)=>h('g',{key:'d'+i,transform:`translate(${x} ${y})`},h('rect',{x:-9,y:-7,width:18,height:14,rx:4,className:'bx-dev'})))]),
-  capot:()=>sv('capot',[h('rect',{key:'b',x:6,y:6,width:228,height:144,rx:18,className:'bx-lid'}),[0,1,2,3,4,5,6].map(i=>h('rect',{key:i,x:150,y:30+i*13,width:62,height:5,rx:2.5,className:'bx-grille'})),h('text',{key:'t',x:30,y:66,className:'bx-brand'},'moov'),h('text',{key:'s',x:31,y:86,className:'bx-sub'},'africa · fibre'),h('rect',{key:'r',x:28,y:118,width:104,height:12,rx:6,className:'bx-strip'}),h('circle',{key:'g',cx:40,cy:124,r:4,className:'bx-ok'})])
+  capot:()=>sv('capot',[h('defs',{key:'d'},h('linearGradient',{id:'bx-gloss',x1:0,y1:0,x2:1,y2:1},h('stop',{offset:0,style:{stopColor:'var(--moov-white)'}}),h('stop',{offset:.55,style:{stopColor:'var(--moov-neutral-25)'}}),h('stop',{offset:1,style:{stopColor:'var(--moov-neutral-100)'}}))),
+   h('rect',{key:'b',x:6,y:6,width:228,height:144,rx:16,className:'bx-lid'}),h('rect',{key:'e',x:11,y:11,width:218,height:134,rx:12,className:'bx-seam'}),h('path',{key:'s',d:'M60 12 L118 12 L46 144 L-12 144Z',className:'bx-sheen'}),
+   LEDS.map(([n,st,x])=>h('g',{key:n},h('circle',{cx:x,cy:118,r:1.9,className:'bx-hole '+st}),h('text',{x,y:132,className:'bx-hole-name'},n))),
+   h('g',{key:'m',transform:'translate(150 46)'},h('rect',{width:44,height:44,rx:9,className:'bx-mark'}),h('text',{x:22,y:25,className:'bx-mark-t'},'moov'),h('path',{d:'M10 31 Q22 37 34 31',className:'bx-mark-s'}))]),
  };
- const PLATES=[['fibre',0,4],['carte',72,3],['voyants',144,2],['wifi',216,1],['capot',310,0]];
+ const PLATES=[['fibre',0,4],['carte',72,3],['voyants',144,2],['wifi',216,1],['capot',290,0,32]];
  function BoxOpen(){const ref=R(null);
   E(()=>{const el=ref.current;if(!el)return;
    if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){el.dataset.static='1';el.dataset.step='all';el.style.setProperty('--o','1');return;}
@@ -59,7 +63,7 @@
      h('ol',{className:'lp-bx-caps'},BOX_STEPS.map(([t,p],i)=>h('li',{key:i,className:'lp-bx-cap','data-i':i},(i>0&&i<5)&&h('small',null,i+' / 4'),h('b',null,t),h('p',null,p))))),
     h('div',{className:'lp-bx-stage','aria-hidden':true},
      h('div',{className:'lp-bx-obj'},h('span',{className:'lp-bx-shadow'}),
-      PLATES.map(([k,z,s])=>h('div',{key:k,className:'lp-bx-plate','data-k':k,'data-s':s,style:{'--z':z}},h('div',{className:'lp-bx-face'},k==='fibre'&&h('span',{className:'lp-bx-cable'},h('i')),FACES[k]())))),
+      PLATES.map(([k,z,s,z0=0])=>h('div',{key:k,className:'lp-bx-plate','data-k':k,'data-s':s,style:{'--z':z,'--z0':z0}},h('div',{className:'lp-bx-face'},k==='capot'&&[4,8,12,16,20,24,28,32,36,40].map(d=>h('span',{key:d,className:'lp-bx-wall'+(d===8?' seam':''),style:{'--d':d}})),k==='fibre'&&h('span',{className:'lp-bx-cable'},h('i')),FACES[k]())))),
      h('span',{className:'lp-bx-hint'},'Faites défiler')),
     h('span',{className:'lp-bx-bar','aria-hidden':true},h('i'))));}
  // SmartOffer avant l'abonnement : le même questionnaire que dans « Changer de forfait » (plan-view.js).
