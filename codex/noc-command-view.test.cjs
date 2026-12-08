@@ -243,3 +243,19 @@ test('Les graphiques finissent sur la mesure en direct et la barre du haut propo
  const names=nodes(h.tree,n=>typeof n.type==='function').map(n=>n.type.name);for(const part of ['Curve','Week','Gauge','Rows','GuardianChat'])assert.ok(names.includes(part),part);
  h.button('Ajouter un widget').props.onClick();h.render();assert.ok(nodes(h.tree,n=>n.type?.name==='WidgetPanel').length);
 });
+
+test('File par urgence : panne la plus grave en premier, puis le client qui attend depuis le plus longtemps ; le conseiller ne voit pas dans « À traiter » les plans qui attendent le superviseur',()=>{
+ const h=harness(),segments=[{id:'A',total:20,online:10},{id:'B',total:20,online:0}];
+ const items=[
+  {key:'t:new',kind:'ticket',status:'submitted',createdAt:300},
+  {key:'t:old',kind:'ticket',status:'submitted',createdAt:100},
+  {key:'i:A',kind:'incident',status:'proposed',segment:'A',createdAt:50},
+  {key:'i:B',kind:'incident',status:'dispatched',segment:'B',createdAt:400},
+  {key:'t:done',kind:'ticket',status:'resolved',terminal:true,createdAt:10}];
+ assert.deepEqual(h.exports.byUrgency(items,segments).map(i=>i.key),['i:B','i:A','t:old','t:new','t:done']);
+ const conseiller=h.exports.selectQueue(items,{filter:'open',canApprove:false}).map(i=>i.key);
+ assert.ok(!conseiller.includes('i:A'),'le plan en attente du superviseur est sous « À valider »');
+ assert.ok(conseiller.includes('i:B'),'une intervention en cours reste à traiter');
+ assert.ok(h.exports.selectQueue(items,{filter:'approval',canApprove:false}).some(i=>i.key==='i:A'));
+ assert.ok(h.exports.selectQueue(items,{filter:'open',canApprove:true}).some(i=>i.key==='i:A'),'le superviseur, lui, le voit à traiter');
+});
