@@ -274,7 +274,7 @@
  .oc-command .oc-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .oc-command .oc-metric{display:flex;flex-direction:row-reverse;align-items:center;justify-content:flex-end;gap:10px;min-height:52px;padding:8px 12px;border-radius:14px}
  .oc-command .oc-metric>div{display:block;font-size:13px;line-height:1.25}
- .oc-command .oc-metric>strong{font-size:26px;letter-spacing:-1px;margin:0;line-height:1;min-width:22px;text-align:center}
+ .oc-command .oc-metric>strong{font-size:26px;letter-spacing:-1px;margin:0;line-height:1;min-width:22px;text-align:center;flex:none;white-space:nowrap}
  .oc-command .oc-metric .oc-metric-icon,.oc-command .oc-metric>.oc-delta,.oc-command .oc-metric>small{display:none}
  .oc-command .oc-inbox .oc-section-title{margin-bottom:10px}
  .oc-command .oc-inbox .oc-scope{display:none}
@@ -289,3 +289,5 @@
 .oc-command .oc-inbox .oc-filters .oc-button,.oc-command .oc-detail .oc-action-modes .oc-button,.oc-command .oc-ai .oc-ai-chips button,.oc-command .oc-period select{min-height:44px}
 .oc-command .oc-ai .oc-ai-send{min-width:44px;min-height:44px}
 @media(max-width:760px){.oc-command .oc-inbox .oc-section-title .oc-sub{display:none}}
+/* Sur téléphone, la phrase « À faire : … » reste visible au-dessus des compteurs : le conseiller sait par où commencer. */
+.oc-command .oc-todo--phone{margin:0 0 12px;font-size:15px;line-height:1.4;font-weight:600;color:var(--moov-neutral-800)}

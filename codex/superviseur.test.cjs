@@ -121,3 +121,14 @@ test('Avec la clé, Claude rédige à partir de l’état ; un chiffre inventé 
   assert.equal(bad.writer,'regles','chiffre absent de l’état : réponse par règles');
  }finally{AI.setTransport(null);if(key===undefined)delete process.env.ANTHROPIC_API_KEY;else process.env.ANTHROPIC_API_KEY=key;t.close();}
 });
+
+test('« Le plus urgent » est la panne qui prive le plus de foyers, pas la plus ancienne',async()=>{
+ const t=await seeded();
+ try{
+  t.sim('ABO-01','power'); // 20 box sur 20 éteintes, panne plus récente que celle de Cocody (10 sur 20)
+  const b=S.bilan(t.store,t.chef),graves=b.findings.filter(f=>f.key.startsWith('panne:')&&f.level===b.findings[0].level);
+  assert.equal(b.findings[0].segment,'ABO-01');
+  assert.match(b.headline.text,/Le plus urgent : 20 box sur 20/);
+  assert.ok(graves.length>=2,'les deux pannes sont au même niveau');
+ }finally{t.close();}
+});

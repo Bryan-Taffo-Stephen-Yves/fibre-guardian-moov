@@ -81,7 +81,7 @@ function findings(s,{ports,incidents,technicians,forecasts,olts,now,signals}){
    else if(i.status==='verifying'){next='Vérifiez le retour des mesures avant de clore le dossier.';go={page:'operations',label:'Vérifier le rétablissement'};}
   }else facts.push({label:'Dossier',value:'ouverture au prochain passage de la détection'});
   if(i)facts.unshift({label:'Dossier n°',value:N.ref(i.id)});
-  out.push({key:'panne:'+p.id,level:p.tone==='down'?'critique':'majeure',segment:p.id,zone:plainZone(p.zone),title,cause,facts,advice:next,go:{...go,incidentId:i?.id||null,segment:p.id},since:p.since||now,incidentId:i?.id||null,ref:i?N.ref(i.id):null});
+  out.push({key:'panne:'+p.id,level:p.tone==='down'?'critique':'majeure',segment:p.id,zone:plainZone(p.zone),title,cause,facts,advice:next,go:{...go,incidentId:i?.id||null,segment:p.id},since:p.since||now,off,incidentId:i?.id||null,ref:i?N.ref(i.id):null});
  }
  // Réparation déclarée mais des foyers encore coupés : Guardian refuse la clôture et le dit en premier.
  for(const i of incidents){const hold=N.holdOf(s,i);if(!hold)continue;const p=ports.find(x=>x.id===i.segment_id),zone=plainZone(p?.zone||i.segment_id);
@@ -107,7 +107,8 @@ function findings(s,{ports,incidents,technicians,forecasts,olts,now,signals}){
  // Une transmission vaut pour ce dossier-là : une nouvelle panne au même endroit repart de zéro.
  for(const f of out){const sig=signals[f.key];if(sig&&sig.incidentId===(f.incidentId||null))f.signaled={by:sig.by,at:sig.at};}
  // Un refus de clôture passe avant les autres problèmes du même niveau : des clients croient la panne finie.
- return out.sort((a,b)=>LEVELS.indexOf(a.level)-LEVELS.indexOf(b.level)||b.key.startsWith('partielle:')-a.key.startsWith('partielle:')||a.since-b.since);
+  // À niveau égal, la panne qui prive le plus de foyers passe devant (20 box éteintes avant 10), puis la plus ancienne.
+ return out.sort((a,b)=>LEVELS.indexOf(a.level)-LEVELS.indexOf(b.level)||b.key.startsWith('partielle:')-a.key.startsWith('partielle:')||(b.off||0)-(a.off||0)||a.since-b.since);
 }
 
 function headline(list,{online,total,ports}){

@@ -16,11 +16,20 @@
  const filters=[['open','À traiter'],['all','Tous'],['unassigned','Sans responsable'],['approval','À valider'],['missions','Interventions'],['tickets','Clients'],['mine','Mes dossiers']];
  function Icon({name='pulse',size=20}){const paths={pulse:'M2 12h4l3-8 5 16 3-8h5',inbox:'M4 4h16l2 12v5H2v-5ZM2 15h6l2 3h4l2-3h6',shield:'m12 3 8 3v6c0 6-8 9-8 9s-8-3-8-9V6Zm-4 9 3 3 5-6',truck:'M3 5h12v12H3zM15 9h4l3 4v4h-7M8 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4M18 17a2 2 0 1 0 0 4 2 2 0 0 0 0-4',chat:'M3 3h18v14H8l-5 4ZM7 7h10M7 11h7',search:'M19 19l-4-4M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',arrow:'M4 12h16m-6-6 6 6-6 6',refresh:'M20 7a8 8 0 1 0 0 10M20 3v5h-5',check:'m5 12 4 4L19 6',user:'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-3a8 8 0 0 1 16 0v3',note:'M5 3h14v18H5zM8 8h8M8 12h8M8 16h5',clock:'M12 7v6l4 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',map:'m2 5 6-3 8 3 6-3v17l-6 3-8-3-6 3ZM8 2v17M16 5v17',spark:'m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z',close:'m6 6 12 12M6 18 18 6',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',download:'M12 3v12m-5-5 5 5 5-5M4 19h16',cube:'m12 2 9 5v10l-9 5-9-5V7Zm0 10 9-5m-9 5L3 7m9 5v10',gear:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M19 12l2-1-1-3-2 .5-1.5-1.5.5-2-3-1-1 2h-2l-1-2-3 1 .5 2L6 7.5 4 7 3 10l2 1v2l-2 1 1 3 2-.5 1.5 1.5-.5 2 3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1Z',trend:'M3 17l6-6 4 4 8-8M15 7h6v6',play:'M7 4v16l13-8Z',phone:'M8 2h8a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1M11 18h2',laptop:'M5 5h14v10H5zM2 19h20l-2-4H4Z',star:'m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7Z'};return h('svg',{viewBox:'0 0 24 24',width:size,height:size,fill:'none',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},h('path',{d:paths[name]||paths.pulse}));}
  const button=(label,onClick,props={})=>h('button',{type:'button',className:'oc-button',onClick,...props},label);
- function selectQueue(items,{filter='open',query='',userId}={}){
+ // Un plan de panne qui attend le superviseur : le conseiller ne peut rien y faire, il le retrouve sous « À valider ».
+ const waitsOther=(item,canApprove)=>canApprove===false&&item.kind==='incident'&&item.status==='proposed';
+ // Ordre de la file : d'abord les pannes de quartier (la plus grave en premier : le plus de box éteintes),
+ // puis les clients, celui qui attend depuis le plus longtemps en premier. Les dossiers terminés à la fin.
+ function byUrgency(items,segments){
+  const off=item=>{const g=(segments||[]).find(x=>x.id===item.segment);return g?Math.max(0,(g.total||0)-(g.online||0)):0;};
+  const group=item=>item.terminal?3:item.kind==='incident'?0:item.owner?2:1;
+  return items.slice().sort((a,b)=>group(a)-group(b)||(a.kind==='incident'&&b.kind==='incident'?off(b)-off(a):0)||(a.createdAt||0)-(b.createdAt||0));
+ }
+ function selectQueue(items,{filter='open',query='',userId,canApprove}={}){
   const search=query.trim().toLocaleLowerCase('fr');
   return items.filter(item=>{
-   if(filter==='open'&&item.terminal)return false;
-   if(filter==='unassigned'&&(item.owner||item.terminal))return false;
+   if(filter==='open'&&(item.terminal||waitsOther(item,canApprove)))return false;
+   if(filter==='unassigned'&&(item.owner||item.terminal||waitsOther(item,canApprove)))return false;
    if(filter==='approval'&&(item.kind!=='incident'||item.status!=='proposed'))return false;
    if(filter==='missions'&&(!item.technician||item.terminal))return false;
    if(filter==='tickets'&&item.kind!=='ticket')return false;
@@ -136,12 +145,12 @@
   const live=R(false),requestVersion=R(0),polling=R(false),mutation=R(false),selection=R(null),verifiedBy=R({}),previousFocus=R(null),dialog=R(null),details=R(null),inbox=R(null),apiRef=R(api),selectionCallback=R(onSelectionChange),errorOrigin=R(null),appliedSelection=R(null);
   apiRef.current=api;selectionCallback.current=onSelectionChange;
   const requestedKey=selectionRequest?.key&&appliedSelection.current!==selectionRequest?selectionRequest.key:null;
-  const queue=data?.queue||[],visible=selectQueue(queue,{filter:requestedKey?'all':filter,query:requestedKey?'':query,userId:user?.id}),selected=requestedKey?queue.find(item=>item.key===requestedKey)||null:selectedKey&&!queue.some(item=>item.key===selectedKey)?null:selectedKey&&queue.find(item=>item.key===selectedKey)||visible[0]||null;
+  const queue=data?.queue||[],canApprove=data?.capabilities?.canApprove,visible=byUrgency(selectQueue(queue,{filter:requestedKey?'all':filter,query:requestedKey?'':query,userId:user?.id,canApprove}),data?.network?.segments),selected=requestedKey?queue.find(item=>item.key===requestedKey)||null:selectedKey&&!queue.some(item=>item.key===selectedKey)?null:selectedKey&&queue.find(item=>item.key===selectedKey)||visible[0]||null;
   const fieldScope=data?.scope==='assigned';
   const queueFilters=fieldScope?[['open','Missions actives'],['all','Toutes'],['en_route','En route'],['on_site','Sur place'],['completed','Terminées']]:filters;
-  const metrics=fieldScope?[[queue.filter(item=>!item.terminal).length,'Mes missions actives','open','truck'],[queue.filter(item=>item.status==='en_route').length,'En route','en_route','arrow'],[queue.filter(item=>item.status==='on_site').length,'Sur place','on_site','shield'],[queue.filter(item=>item.terminal).length,'Terminées','completed','check']]:[[data?.counts?.unassigned,'À prendre en charge','unassigned','inbox'],[data?.counts?.awaitingApproval,'Plans à valider','approval','shield'],[data?.counts?.activeMissions,'Interventions actives','missions','truck'],[data?.counts?.sharedTickets,'Dossiers clients','tickets','chat']];
+  const metrics=fieldScope?[[queue.filter(item=>!item.terminal).length,'Mes missions actives','open','truck'],[queue.filter(item=>item.status==='en_route').length,'En route','en_route','arrow'],[queue.filter(item=>item.status==='on_site').length,'Sur place','on_site','shield'],[queue.filter(item=>item.terminal).length,'Terminées','completed','check']]:[[queue.filter(item=>!item.owner&&!item.terminal&&!waitsOther(item,canApprove)).length,'À prendre en charge','unassigned','inbox'],[data?.counts?.awaitingApproval,'Plans à valider','approval','shield'],[data?.counts?.activeMissions,'Interventions actives','missions','truck'],[data?.counts?.sharedTickets,'Dossiers clients','tickets','chat']];
   const essential=phone&&!full,hidden=hiddenState||readHidden(),show=key=>!hidden.includes(key)&&(!essential||ESSENTIAL.includes(key)),stats=data&&!fieldScope?history(data,period):null,startOfDay=new Date().setHours(0,0,0,0);
-  const fresh={unassigned:i=>!i.owner&&!i.terminal,approval:i=>i.status==='proposed',missions:i=>!!i.technician&&!i.terminal,tickets:i=>i.kind==='ticket',open:i=>!i.terminal,en_route:i=>i.status==='en_route',on_site:i=>i.status==='on_site',completed:i=>i.terminal},today=key=>queue.filter(i=>(i.createdAt||0)>=startOfDay&&fresh[key]?.(i)).length;
+  const fresh={unassigned:i=>!i.owner&&!i.terminal&&!waitsOther(i,canApprove),approval:i=>i.status==='proposed',missions:i=>!!i.technician&&!i.terminal,tickets:i=>i.kind==='ticket',open:i=>!i.terminal,en_route:i=>i.status==='en_route',on_site:i=>i.status==='on_site',completed:i=>i.terminal},today=key=>queue.filter(i=>(i.createdAt||0)>=startOfDay&&fresh[key]?.(i)).length;
   function toggleWidget(key){const next=show(key)?[...hidden,key]:hidden.filter(k=>k!==key);HIDDEN(next);try{localStorage.setItem('fg-oc-widgets',JSON.stringify(next));}catch(e){}}
   selection.current=selected?.key||null;
   const locked=busy||!!data?.paused||!!error,fieldLocked=busy||!!error||!!data?.paused&&fieldEnabled;
@@ -238,6 +247,7 @@
   return h('section',{className:'oc-command','aria-busy':loading||busy},
    h('div',{'aria-hidden':confirmation?true:undefined},
     !phone&&topbar(h('header',{className:'oc-welcome'},h('div',null,h('h2',{className:'oc-greeting'},hello+', ',(user?.name||'équipe Moov').split(' ')[0],'.'),h('p',{className:'oc-todo'},todo)))),
+    phone&&todo&&!fieldScope&&h('p',{className:'oc-todo oc-todo--phone'},todo),
     error&&h('div',{className:'oc-error',role:'alert'},h('strong',null,'Actualisation nécessaire'),h('p',null,error),button('Réessayer',()=>load(true),{disabled:busy})),
     notice&&h('p',{className:'oc-notice',role:'status'},h(Icon,{name:'check',size:18}),notice),
     !data?h('div',{className:'oc-loading',role:'status'},h('span',{className:'oc-icon'},h(Icon,{name:'pulse'})),h('h2',null,loading?'Ouverture de votre poste de travail…':'Poste de travail indisponible'),h('p',null,loading?'Vérification des permissions et récupération des dossiers autorisés.':'Reconnectez-vous avec un compte habilité, ou réessayez.')):h(React.Fragment,null,
@@ -264,5 +274,5 @@
    panel&&h(WidgetPanel,{hidden,onToggle:toggleWidget,onClose:()=>PANEL(false)}),
    confirmation&&h('div',{className:'oc-modal'},h('section',{className:'oc-dialog',role:'dialog','aria-modal':'true','aria-labelledby':'oc-confirm-title',ref:dialog},h('span',{className:'oc-icon'},h(Icon,{name:'shield'})),h('h2',{id:'oc-confirm-title'},confirmation.title),h('p',null,confirmation.body),h('small',null,'L’action sera enregistrée dans le journal de l’équipe.'),h('div',{className:'oc-dialog-actions'},button('Annuler',()=>CONFIRM(null),{disabled:busy}),button(busy?'Enregistrement…':'Confirmer',()=>execute(confirmation.payload),{className:'oc-button primary',disabled:busy||data?.paused&&!(confirmation.payload.type==='field-account'&&confirmation.payload.enabled===false)||!!error})))));
  }
- window.FGCommand={View,selectQueue,workflow,parts:{RealBoxes,Shortcuts,Crew,Zones,Activity,Curve,Week,Gauge,Rows,history}};
+ window.FGCommand={View,selectQueue,byUrgency,workflow,parts:{RealBoxes,Shortcuts,Crew,Zones,Activity,Curve,Week,Gauge,Rows,history}};
 })();
