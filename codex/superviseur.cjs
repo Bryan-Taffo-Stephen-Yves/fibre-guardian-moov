@@ -92,6 +92,8 @@ function findings(s,{ports,incidents,technicians,forecasts,olts,now,signals}){
  for(const f of out)if(f.go.label==='Valider le plan'){const i=incidents.find(x=>x.id===f.incidentId);if(i&&now-i.updated>180000)f.level='critique';}
  for(const o of olts){
   if(o.board!=='En service')continue;
+  // Audit des portails (8 décembre 2026) : une liaison déjà signalée saturée dans la commune suffit, sans répéter la centrale.
+  if(ports.some(p=>p.alarm==='UPLINK_HIGH'&&p.commune===o.commune))continue;
   if(o.cpu>=80||o.uplink>=90)out.push({key:'centrale:'+o.commune,level:'majeure',segment:null,zone:o.commune,title:'Centrale de '+o.commune+' très chargée',cause:o.uplink>=90?'Trafic de la commune au maximum de la liaison':'Processeur de la centrale très sollicité',facts:[{label:'Processeur',value:o.cpu+' %'},{label:'Liaison',value:String(o.uplink).replace('.',',')+' %'},{label:'Température',value:String(o.temperature).replace('.',',')+' °C'}],advice:'Surveiller la centrale et prévenir le responsable capacité si la charge reste haute.',go:{page:'labo',label:'Voir la centrale dans le Labo',segment:ports.find(p=>p.commune===o.commune)?.id||null},since:now});
  }
  for(const p of ports)for(const o of p.flagged){

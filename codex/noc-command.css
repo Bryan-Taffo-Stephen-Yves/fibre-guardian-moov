@@ -291,3 +291,8 @@
 @media(max-width:760px){.oc-command .oc-inbox .oc-section-title .oc-sub{display:none}}
 /* Sur téléphone, la phrase « À faire : … » reste visible au-dessus des compteurs : le conseiller sait par où commencer. */
 .oc-command .oc-todo--phone{margin:0 0 12px;font-size:15px;line-height:1.4;font-weight:600;color:var(--moov-neutral-800)}
+/* Audit des portails (8 décembre 2026) : le message du technicien se voit sur la carte et en haut du dossier. */
+.oc-command .oc-field-chip{display:inline-flex;align-items:center;gap:5px;width:max-content;margin-top:7px;padding:3px 9px;border-radius:999px;background:var(--moov-warning-100);color:var(--moov-warning-700);font-size:12px;font-weight:700}
+.oc-command .oc-field-note{margin:12px 0 4px;padding:12px 14px;border-radius:14px;border:1px solid var(--moov-warning-300);background:var(--moov-warning-100);color:var(--moov-neutral-900)}
+.oc-command .oc-field-note strong{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--moov-warning-700)}
+.oc-command .oc-field-note p{margin:6px 0 0;font-size:15px;line-height:1.45}

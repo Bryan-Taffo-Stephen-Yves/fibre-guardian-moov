@@ -73,7 +73,7 @@ function scan(s){if(settings(s).paused)return;const now=Date.now();s.run('UPDATE
   const degraded=seg.total-seg.online,abnormal=degraded>=5&&degraded/seg.total>=.3;
   if(seg.alarm==='UPSTREAM')continue; // suivi dans le dossier de l'équipement central
   if((abnormal||seg.alarm==='UPLINK_HIGH')&&!s.get('SELECT id FROM noc_incidents WHERE segment_id=? AND source=? AND '+OPEN,seg.id,'telemetry')){
-   const iid=id();s.run('INSERT INTO noc_incidents(id,segment_id,source,mode,status,title,description,created,updated) VALUES(?,?,?,?,?,?,?,?,?)',iid,seg.id,'telemetry','demo','reported',seg.alarm==='UPLINK_HIGH'?'Capacité de collecte sollicitée':'Panne de quartier',degraded+' / '+seg.total+' box hors ligne'+(ALARM_TEXT[seg.alarm]?' · '+ALARM_TEXT[seg.alarm]:''),now,now);
+   const iid=id();s.run('INSERT INTO noc_incidents(id,segment_id,source,mode,status,title,description,created,updated) VALUES(?,?,?,?,?,?,?,?,?)',iid,seg.id,'telemetry','demo','reported',seg.alarm==='UPLINK_HIGH'?'Réseau saturé':'Panne de quartier',degraded+' / '+seg.total+' box hors ligne'+(ALARM_TEXT[seg.alarm]?' · '+ALARM_TEXT[seg.alarm]:''),now,now);
    event(s,iid,null,'detected','Problème détecté à '+plainZone(seg.zone)+'. Analyse en cours.',{online:seg.online,total:seg.total,alarm:seg.alarm,sampleAt:seg.sample_at});
   }
  }

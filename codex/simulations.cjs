@@ -303,7 +303,9 @@ function run(s, uid, d, now = Date.now()) {
 // Les clients que la Régie peut choisir : les comptes sans rôle Moov, Awa (cliente de démonstration) en premier.
 function clients(s) {
   const awa = require('./seed-demo.cjs').DEMO.client.email;
-  return s.all("SELECT u.id, u.name FROM users u LEFT JOIN operator_grants g ON g.user_id=u.id WHERE (g.role IS NULL OR g.role='subscriber') AND u.email NOT LIKE 'demo-%@guardian.invalid' ORDER BY (u.email=?) DESC, u.name LIMIT 40", awa);
+  // Audit des portails (8 décembre 2026) : les techniciens (comptes terrain) ne sont pas des clients.
+  const field = s.get("SELECT name FROM sqlite_master WHERE type='table' AND name='noc_field_accounts'") ? " AND u.id NOT IN (SELECT user_id FROM noc_field_accounts)" : '';
+  return s.all("SELECT u.id, u.name FROM users u LEFT JOIN operator_grants g ON g.user_id=u.id WHERE (g.role IS NULL OR g.role='subscriber') AND u.email NOT LIKE 'demo-%@guardian.invalid'" + field + " ORDER BY (u.email=?) DESC, u.name LIMIT 40", awa);
 }
 const pick = (s, id) => { const list = clients(s); return {list, target: list.find(c => c.id === id) || (id ? null : list[0]) || null}; };
 // Ce que montre la Régie : la liste des clients et la scène en cours chez le client choisi.
