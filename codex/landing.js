@@ -23,6 +23,49 @@
   h('div',{className:'lp-phone-eta'},h('div',null,h('small',null,'Retour prévu'),h('b',null,'14 h 30')),h('span',{className:'lp-phone-bar'},h('i'))),
   h('div',{className:'lp-phone-tabs'},['Accueil','Guardian','Appareils','Compte'].map((t,i)=>h('span',{key:t,className:i===0?'on':''},t)))));}
  function Reveal({children,className='',as='section',...rest}){const ref=R(null),[seen,SEEN]=S(false);E(()=>{const el=ref.current;if(!el||!('IntersectionObserver' in window)){SEEN(true);return;}const io=new IntersectionObserver(([e])=>{if(e.isIntersecting){SEEN(true);io.disconnect();}},{threshold:.15});io.observe(el);return()=>io.disconnect();},[]);return h(as,{ref,className:className+' lp-reveal'+(seen?' lp-in':''),...rest},children);}
+ // « La box qui s'ouvre » : au défilement, la box Moov se sépare en couches (Wi-Fi, voyants, signal, fibre),
+ // chaque couche dit ce que Guardian surveille, puis la box se referme, voyant vert. Dessin en CSS 3D, sans modèle 3D.
+ const BOX_STEPS=[
+  ['Voici votre box Moov.','Elle a l’air simple. Faites défiler : on l’ouvre ensemble.'],
+  ['Le Wi-Fi','Guardian voit chaque appareil connecté chez vous, et les pièces où le signal faiblit.'],
+  ['Les voyants','Rouge, orange, qui clignote ? Guardian les lit pour vous et vous dit quoi faire.'],
+  ['Le signal','Toutes les 5 secondes, Guardian mesure la lumière qui arrive dans votre box.'],
+  ['La fibre','Si la coupure vient de la rue, Guardian le sait avant vous et prévient l’équipe Moov.'],
+  ['Tout est vérifié.','La box se referme, voyant vert. Guardian veille sur votre connexion, jour et nuit.']
+ ];
+ const sv=(cls,kids)=>h('svg',{viewBox:'0 0 240 156',className:'lp-bx-svg '+cls,'aria-hidden':true},kids);
+ const LEDS=[['Power','on',20.9],['PON','on',38.1],['LOS','alarm',52.1],['Upgrade','off',72.5],['Internet','on',100.7],['Phone1','off',127.3],['Phone2','off',150.8],['2.4GHz','on',174.3],['5GHz','on',194.7],['WPS','off',210.3],['USB','off',224.4]];
+ const FACES={
+  fibre:()=>sv('fibre',[h('rect',{key:'b',x:6,y:6,width:228,height:144,rx:18,className:'bx-base'}),h('rect',{key:'p',x:6,y:64,width:22,height:28,rx:5,className:'bx-port'}),h('path',{key:'l',d:'M28 78 H110 Q126 78 126 64 V40',className:'bx-light'}),h('circle',{key:'c',cx:126,cy:36,r:9,className:'bx-onu'})]),
+  carte:()=>sv('carte',[h('rect',{key:'b',x:6,y:6,width:228,height:144,rx:18,className:'bx-pcb'}),h('path',{key:'t',id:'bx-trace',d:'M24 120 H80 V92 H150 V48 H214 M40 30 H96 V70 M170 120 V96 H214',className:'bx-trace'}),h('rect',{key:'k',x:96,y:58,width:56,height:44,rx:7,className:'bx-chip'}),h('circle',{key:'d',r:4,className:'bx-pulse'},h('animateMotion',{dur:'2.6s',repeatCount:'indefinite',path:'M24 120 H80 V92 H150 V48 H214'}))]),
+  voyants:()=>sv('voyants',[h('rect',{key:'b',x:6,y:6,width:228,height:144,rx:18,className:'bx-leds'}),h('rect',{key:'g',x:10,y:104,width:220,height:40,rx:10,className:'bx-guide'}),LEDS.map(([n,st,x])=>h('g',{key:n},h('circle',{cx:x,cy:118,r:7,className:'bx-led-halo '+st}),h('circle',{cx:x,cy:118,r:3.2,className:'bx-led '+st}),h('text',{x,y:136,className:'bx-led-name'},n)))]),
+  wifi:()=>sv('wifi',[h('rect',{key:'b',x:6,y:6,width:228,height:144,rx:18,className:'bx-glass'}),[34,58,82].map((r,i)=>h('path',{key:r,d:`M${120-r} 120 A${r} ${r} 0 0 1 ${120+r} 120`,className:'bx-wave',style:{'--i':i}})),h('circle',{key:'o',cx:120,cy:120,r:6,className:'bx-ap'}),[[44,46],[196,40],[206,104]].map(([x,y],i)=>h('g',{key:'d'+i,transform:`translate(${x} ${y})`},h('rect',{x:-9,y:-7,width:18,height:14,rx:4,className:'bx-dev'})))]),
+  capot:()=>sv('capot',[h('defs',{key:'d'},h('linearGradient',{id:'bx-gloss',x1:0,y1:0,x2:1,y2:1},h('stop',{offset:0,style:{stopColor:'var(--moov-white)'}}),h('stop',{offset:.55,style:{stopColor:'var(--moov-neutral-25)'}}),h('stop',{offset:1,style:{stopColor:'var(--moov-neutral-100)'}}))),
+   h('rect',{key:'b',x:6,y:6,width:228,height:144,rx:16,className:'bx-lid'}),h('rect',{key:'e',x:11,y:11,width:218,height:134,rx:12,className:'bx-seam'}),h('path',{key:'s',d:'M60 12 L118 12 L46 144 L-12 144Z',className:'bx-sheen'}),
+   LEDS.map(([n,st,x])=>h('g',{key:n},h('circle',{cx:x,cy:118,r:1.9,className:'bx-hole '+st}),h('text',{x,y:132,className:'bx-hole-name'},n))),
+   h('g',{key:'m',transform:'translate(150 46)'},h('rect',{width:44,height:44,rx:9,className:'bx-mark'}),h('text',{x:22,y:25,className:'bx-mark-t'},'moov'),h('path',{d:'M10 31 Q22 37 34 31',className:'bx-mark-s'}))]),
+ };
+ const PLATES=[['fibre',0,4],['carte',72,3],['voyants',144,2],['wifi',216,1],['capot',290,0,32]];
+ function BoxOpen(){const ref=R(null);
+  E(()=>{const el=ref.current;if(!el)return;
+   if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){el.dataset.static='1';el.dataset.step='all';el.style.setProperty('--o','1');return;}
+   let raf=0,last=-1;const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+   const run=()=>{raf=0;const r=el.getBoundingClientRect(),span=r.height-innerHeight,p=Math.min(1,Math.max(0,span>0?-r.top/span:0));
+    const o=ease((p-.03)/.13)*(1-ease((p-.84)/.11)),step=p<.16?0:p>=.84?5:Math.min(4,1+Math.floor((p-.16)/.17));
+    el.style.setProperty('--p',p.toFixed(4));el.style.setProperty('--o',o.toFixed(4));if(step!==last){last=step;el.dataset.step=step;}};
+   const on=()=>{if(!raf)raf=requestAnimationFrame(run);};run();addEventListener('scroll',on,{passive:true});addEventListener('resize',on);
+   return()=>{removeEventListener('scroll',on);removeEventListener('resize',on);cancelAnimationFrame(raf);};},[]);
+  return h('section',{ref,id:'box',className:'lp-box','data-step':0,'aria-labelledby':'lp-box-title'},
+   h('div',{className:'lp-bx-sticky'},
+    h('div',{className:'lp-bx-text'},
+     h('span',{className:'lp-kicker light'},h('i'),'Dans votre box'),
+     h('h2',{id:'lp-box-title'},'Ouvrons votre box. Voici ce que ',h('em',null,'Guardian'),' surveille.'),
+     h('ol',{className:'lp-bx-caps'},BOX_STEPS.map(([t,p],i)=>h('li',{key:i,className:'lp-bx-cap','data-i':i},(i>0&&i<5)&&h('small',null,i+' / 4'),h('b',null,t),h('p',null,p))))),
+    h('div',{className:'lp-bx-stage','aria-hidden':true},
+     h('div',{className:'lp-bx-obj'},h('span',{className:'lp-bx-shadow'}),
+      PLATES.map(([k,z,s,z0=0])=>h('div',{key:k,className:'lp-bx-plate','data-k':k,'data-s':s,style:{'--z':z,'--z0':z0}},h('div',{className:'lp-bx-face'},k==='capot'&&[4,8,12,16,20,24,28,32,36,40].map(d=>h('span',{key:d,className:'lp-bx-wall'+(d===8?' seam':''),style:{'--d':d}})),k==='fibre'&&h('span',{className:'lp-bx-cable'},h('i')),FACES[k]())))),
+     h('span',{className:'lp-bx-hint'},'Faites défiler')),
+    h('span',{className:'lp-bx-bar','aria-hidden':true},h('i'))));}
  // SmartOffer avant l'abonnement : le même questionnaire que dans « Changer de forfait » (plan-view.js).
  // Lien de parrainage « ?parrain=MOOV-XXXXX » : on affiche qui invite, et le code est gardé pour le compte (client-home.js).
  function useInvite(){const [inv,I]=S(null);E(()=>{const code=new URLSearchParams(location.search).get('parrain');if(!code)return;
@@ -44,6 +87,7 @@
       h('div',{className:'lp-float lp-float--a'},h('span',{className:'lp-float-icon warn'},h(Icon,{name:'alert',size:18})),h('div',null,h('b',null,'Panne repérée à Niangon'),h('small',null,'Avant le premier appel'))),
       h('div',{className:'lp-float lp-float--b'},h(Face,{name:'Koffi N’Guessan',size:36}),h('div',null,h('b',null,'Koffi N’Guessan'),h('small',null,h(Icon,{name:'star',size:13}),' 4,9 · 312 interventions'))),
       h('div',{className:'lp-float lp-float--c'},h('span',{className:'lp-float-icon ok'},h(Icon,{name:'check',size:18})),h('div',null,h('b',null,'Internet est revenu'),h('small',null,'Notez votre technicien'))))),
+    h(BoxOpen),
     h(Reveal,{className:'lp-band','aria-label':'En bref'},[['5 s','Guardian vérifie chaque quartier'],['3 langues','Français, nouchi, dioula'],['En direct','Le technicien sur la carte'],['*144#','Même sans internet']].map(([v,l])=>h('div',{key:v},h('strong',null,v),h('span',null,l)))),
     h(Reveal,{id:'forces',className:'lp-section'},h('div',{className:'lp-head'},h('span',{className:'lp-kicker'},h('i'),'Ce qu’il fait pour vous'),h('h2',null,'Tout ce qu’il faut quand la connexion fait des siennes.')),
      h('div',{className:'lp-features'},FEATURES.map(([icon,title,text,tag],i)=>h('article',{key:title,className:'lp-feature',style:{'--i':i}},h('span',{className:'lp-feature-icon'},h(Icon,{name:icon})),h('small',null,tag),h('h3',null,title),h('p',null,text))))),
