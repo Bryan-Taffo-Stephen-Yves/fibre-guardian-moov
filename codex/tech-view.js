@@ -67,9 +67,9 @@
   let main=true;const lead=()=>{const v=main;main=false;return v;};
   return h('div',{className:'tv'},
    h('header',{className:'tv-head'},h('div',{className:'tv-who'},h(Face,{name:user.name,size:44}),h('div',null,h('small',null,me?.team||'Équipe terrain Moov'),h('strong',null,'Bonjour '+first(user.name)))),
-    h('div',{className:'tv-head-actions'},window.FGDemo&&h(FGDemo.Badge,{onClick:onAbout}),h('button',{type:'button',className:'tv-icon-btn',onClick:()=>LV(true),'aria-label':'Se déconnecter',title:'Se déconnecter','aria-haspopup':'dialog'},h(Icon,{name:'logout',size:22})))),
+    h('div',{className:'tv-head-actions'},window.FGRoleGuide&&h(FGRoleGuide.Button,{role:'technician',compact:true}),window.FGDemo&&h(FGDemo.Badge,{onClick:onAbout}),h('button',{type:'button',className:'tv-icon-btn',onClick:()=>LV(true),'aria-label':'Se déconnecter',title:'Se déconnecter','aria-haspopup':'dialog'},h(Icon,{name:'logout',size:22})))),
    h('main',{className:'tv-main',id:'main'},
-    h('div',{className:'tv-title'},h('h1',null,'Mes missions'),summary&&h('p',null,summary)),
+    h('div',{className:'tv-title'},h('h1',null,'Mes missions'),summary&&h('p',null,summary)),window.FGRoleGuide&&h(FGRoleGuide.Welcome,{role:'technician',user}),
     error&&!error.key&&h('div',{className:'tv-error',role:'alert'},error.text,h('button',{type:'button',onClick:load},'Réessayer')),
     !data&&!error&&h('div',{className:'tv-card tv-loading',role:'status'},'Chargement de vos missions…'),
     data&&h('div',{className:'tv-grid'},
