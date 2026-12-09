@@ -440,3 +440,26 @@
  .journey[data-espace=client] .ae-act-ico,.journey[data-espace=client] .ac-svc-ico{transition:none!important}
  .mm-overlay .mm-success .mm-check,.mm-overlay .mm-success .mm-check::before{animation:none}
 }
+
+/* ---------- Pages secondaires (« toutes les pages », 9 décembre 2026) : les derniers boutons bleus ----------
+   Actions principales en orange au texte bleu nuit (clair et sombre). Boutons à contour, puces et jauges en bleu nuit
+   ou en orange, en clair seulement : en sombre, les réglages de design-system.css restent lisibles. */
+.journey[data-espace=client] .j-main :is(.ac-go:not(.ghost):not(.soft),.fl-pay,.id-main,.fl-btn.is-main,.n-actions>.n-button:first-child){
+ border:0;background:var(--moov-accent-500);background-image:none;color:var(--moov-primary-900);font-weight:700;
+ box-shadow:0 10px 22px -12px var(--moov-accent-600);transition:transform .25s var(--nu-spring),background-color .2s}
+.journey[data-espace=client] .j-main :is(.ac-go:not(.ghost):not(.soft),.fl-pay,.id-main,.fl-btn.is-main,.n-actions>.n-button:first-child)::before{display:none}
+.journey[data-espace=client] .j-main :is(.ac-go:not(.ghost):not(.soft),.fl-pay,.id-main,.fl-btn.is-main,.n-actions>.n-button:first-child):active:not(:disabled){transform:scale(.97);background:var(--moov-accent-600)}
+.journey[data-espace=client] .j-main .fl-pay small{background:var(--moov-primary-900);color:var(--ds-white)}
+.journey[data-espace=client] .j-main .fl-track b{background:var(--moov-accent-500)}
+.journey[data-espace=client] .j-main .dp-switch[aria-checked="true"]{background:var(--moov-accent-500)}
+:root:not([data-mode=dark]) .journey[data-espace=client] .j-main :is(.eb-open,.rc-claim,.ac-btn,.fl-btn:not(.is-main):not(:disabled),.dp-btn){border-color:var(--moov-primary-900);color:var(--moov-primary-900)}
+:root:not([data-mode=dark]) .journey[data-espace=client] .j-main :is(.ch-wa-go,.n-actions .j-button:not(.primary)){border:0;background:var(--moov-primary-900);background-image:none;color:var(--ds-white)}
+:root:not([data-mode=dark]) .journey[data-espace=client] .j-main .pv-plan.mine{border-color:var(--moov-accent-500);background:var(--moov-accent-25);box-shadow:0 0 0 3px var(--moov-accent-50)}
+:root:not([data-mode=dark]) .journey[data-espace=client] .j-main .pv-tag.mine{background:var(--moov-accent-500);color:var(--moov-primary-900)}
+:root:not([data-mode=dark]) .journey[data-espace=client] .j-main .pv-speed{background:var(--moov-accent-50);color:var(--moov-primary-900);box-shadow:inset 0 0 0 1px var(--moov-accent-100)}
+:root:not([data-mode=dark]) .journey[data-espace=client] .j-main :is(.pv-plan.chosen .pv-speed,.vl-home-tag){background:var(--moov-primary-900);color:var(--ds-white);box-shadow:none}
+@media (prefers-reduced-motion:reduce){.journey[data-espace=client] .j-main :is(.ac-go,.fl-pay,.id-main,.fl-btn,.n-actions>.n-button){transition:none}}
+:root:not([data-mode=dark]) :is(.journey[data-espace=client] .j-main,.lp) .pv-budget button.on{border-color:var(--moov-primary-900);background:var(--moov-primary-900);color:var(--ds-white)}
+:root:not([data-mode=dark]) :is(.journey[data-espace=client] .j-main,.lp) .pv-use.on{border-color:var(--moov-primary-900)}
+:root:not([data-mode=dark]) :is(.journey[data-espace=client] .j-main,.lp) .pv-use.on .pv-use-box{border-color:var(--moov-primary-900);background:var(--moov-primary-900)}
+:root:not([data-mode=dark]) .journey[data-espace=client] .j-main .n-client-feed form>.j-button{border:0;background:var(--moov-primary-900);background-image:none;color:var(--ds-white)}
