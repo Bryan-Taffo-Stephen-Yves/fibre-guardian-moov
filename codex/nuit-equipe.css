@@ -226,3 +226,26 @@ body:has(.noc),.noc{background:var(--moov-neutral-50)}
  .noc .oc-command .oc-metric,.noc :is(.oc-button.primary,.n-button.primary,.gs-btn.is-primary,.gs-btn.primary),.tv-root .tv-btn.primary,.jy .jy-primary:not(.jy-primary--light){transition:none}
  .noc .oc-command .oc-metric:hover{transform:none}
 }
+
+/* ---- Écrans de l'équipe : ce qui gardait l'ancien bleu (9 décembre 2026) ---- */
+/* Superviseur, onglet Clients : « Accorder le geste » et « J'ai appelé ce client » deviennent des boutons principaux orange. */
+.noc :is(.fd .fd-yes,.av-btn.is-main){border-color:transparent;background:var(--moov-accent-500);color:var(--moov-primary-900);font-weight:700;box-shadow:0 10px 22px -14px var(--moov-accent-600)}
+.noc :is(.fd .fd-yes,.av-btn.is-main):hover{background:var(--moov-accent-600);color:var(--moov-primary-900)}
+/* Barre des comptes de démo : le compte en cours en orange, comme l'onglet actif de l'app. */
+.rb-bar .rb-role.is-current{background:var(--moov-accent-500);color:var(--moov-primary-900)}
+/* Dossier : onglet choisi (Actions, Chronologie) en bleu nuit, comme les filtres de la file. */
+.noc .oc-command .oc-detail-tabs .oc-button[aria-pressed=true]{background:var(--moov-primary-900);border-color:var(--moov-primary-900);color:var(--ds-white)}
+/* « À faire maintenant » et « Prochaine étape » : encadré pêche, l'action se repère en orange. */
+.noc .oc-command :is(.oc-net,.oc-next-step){background:var(--moov-accent-25);border:1px solid var(--moov-accent-200);box-shadow:inset 3px 0 0 var(--moov-accent-500)}
+.noc .oc-command .oc-net>small,.noc .oc-command .oc-next-step small{color:var(--moov-accent-700)}
+.noc .oc-command .oc-next-step strong{color:var(--moov-primary-900);font-weight:600}
+.noc .oc-command .oc-next-step .oc-icon{background:var(--moov-accent-100);color:var(--moov-accent-700)}
+/* Impact : curseurs orange sur rail clair, chiffres en bleu nuit. */
+.noc .im-field input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--moov-accent-500) var(--im-fill),var(--moov-primary-100) var(--im-fill))}
+.noc .im-field input[type=range]::-moz-range-track{background:linear-gradient(90deg,var(--moov-accent-500) var(--im-fill),var(--moov-primary-100) var(--im-fill))}
+.noc .im-field input[type=range]::-webkit-slider-thumb{border-color:var(--moov-accent-500)}
+.noc .im-field input[type=range]::-moz-range-thumb{border-color:var(--moov-accent-500)}
+.noc .im-field output{color:var(--moov-primary-900)}
+/* Régie, « chez un client » : plus de boutons marron. « Lancer » en bleu nuit, sauf l'alerte urgente qui reste rouge. */
+.jy .sim-card.tone-accent{--tint:var(--moov-accent-700)}
+.jy .sim-card:not(.tone-danger) .sim-go{background:var(--moov-primary-900);color:var(--ds-white)}
