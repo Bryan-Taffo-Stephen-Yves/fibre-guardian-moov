@@ -314,11 +314,6 @@
 .mm-overlay .mm-success .mm-receipt-btn{border-color:transparent;background:var(--moov-surface);color:var(--moov-primary-900);box-shadow:var(--nu-sh-1)}
 .mm-overlay .mm-success .mm-receipt-btn:hover{background:var(--moov-accent-25)}
 .mm-overlay .mm-success .mm-receipt-note{color:var(--moov-neutral-600)}
-:root[data-mode=dark] .mm-overlay--center:has(.mm-success){background:var(--dk-page)}
-:root[data-mode=dark] .mm-overlay .mm-success :is(h2,.mm-recap,.mm-receipt-btn){color:var(--moov-ink)}
-:root[data-mode=dark] .mm-overlay .mm-success .mm-check::before{
- box-shadow:0 0 0 15px color-mix(in srgb,var(--moov-accent-500) 20%,var(--dk-page)),0 0 0 21px var(--dk-page),0 0 0 26px var(--moov-sky-300),0 0 0 32px var(--dk-page),0 0 0 37px var(--moov-accent-500),0 0 0 43px var(--dk-page),0 0 0 48px var(--moov-primary-400)}
-:root[data-mode=dark] .mm-overlay .mm-success .mm-pay{background:var(--moov-accent-500);color:var(--moov-primary-900)}
 
 /* ---------- Grand écran : le même soir en bandeau, la barre de gauche en bleu nuit ---------- */
 @media(min-width:761px){
@@ -343,31 +338,98 @@
  .journey[data-espace=client] .j-navigation .j-nav-button:focus-visible{outline:2px solid var(--moov-accent-500);outline-offset:2px}
 }
 
-/* ---------- Mode sombre : la même nuit, les surfaces bleu nuit ---------- */
-:root[data-mode=dark] .journey[data-espace=client]{--ec-ink:var(--moov-ink)}
-:root[data-mode=dark] .journey[data-espace=client] .ae-hero :is(.ae-label,.ae-num small,.ae-hi small){color:color-mix(in srgb,var(--ds-white) 72%,transparent)}
+/* ---------- Mode sombre : « la nuit d'Abidjan », sur trois niveaux bien séparés ----------
+   1. le fond, très profond (presque noir, teinté de bleu nuit) ;
+   2. les blocs (cartes, raccourcis, barre du bas), un cran plus clairs, avec un fin bord de lumière en haut et une ombre noire ;
+   3. l'orange Moov, qui brille : tuiles d'icônes lumineuses, onglet actif, boutons.
+   Les gris et pastels du mode sombre sont calculés depuis --dk-base, --dk-page et --dk-surface (design-system.css) :
+   on les redéfinit avec le même sélecteur qu'eclat.css (chargé avant), donc tout suit. */
+:root[data-mode=dark]:is(:has(.journey[data-espace=client]),:not([data-portail=moov]):has(#root>.loading-screen)){
+ --dk-base:color-mix(in srgb,var(--moov-primary-900) 72%,var(--moov-black));
+ --dk-page:color-mix(in srgb,var(--moov-primary-900) 58%,var(--moov-black));
+ --dk-surface:color-mix(in srgb,var(--moov-white) 3%,color-mix(in srgb,var(--moov-primary-500) 16%,var(--moov-primary-900)));
+}
+:root[data-mode=dark] .journey[data-espace=client],:root[data-mode=dark] .mm-overlay{
+ --ec-ink:var(--moov-ink);
+ --ec-edge:inset 0 1px 0 color-mix(in srgb,var(--ds-white) 7%,transparent),0 0 0 1px color-mix(in srgb,var(--ds-white) 6%,transparent);
+ --nu-sh-1:0 12px 26px -14px color-mix(in srgb,var(--moov-black) 75%,transparent);
+ --nu-sh-2:0 22px 44px -18px color-mix(in srgb,var(--moov-black) 85%,transparent);
+ --ec-lift-1:var(--ec-edge),var(--nu-sh-1);--ec-lift-2:var(--ec-edge),var(--nu-sh-1);--ec-lift-3:var(--ec-edge),var(--nu-sh-2);
+ /* Une tuile d'icône en verre clair : le fond reste neutre (pas de marron), l'icône orange ressort, le détail est blanc */
+ --nu-tile-bg:linear-gradient(165deg,color-mix(in srgb,var(--ds-white) 11%,transparent),color-mix(in srgb,var(--ds-white) 4%,transparent));
+ --nu-tile-ring:inset 0 0 0 1px color-mix(in srgb,var(--ds-white) 9%,transparent),inset 0 1px 0 color-mix(in srgb,var(--ds-white) 14%,transparent);
+}
+/* En-têtes : le bleu nuit reste riche (plus clair que le fond), lueur orange en bas à gauche, lueur bleue en haut à droite */
 :root[data-mode=dark] .journey[data-espace=client] :is(.j-header,.ae-hero,.ch-profile,.du-heading,.du-metric.featured){
- --nu-hero:radial-gradient(70% 60% at 0% 100%,color-mix(in oklab,var(--moov-accent-500) 22%,transparent) 0,transparent 70%),
-  linear-gradient(170deg,color-mix(in srgb,var(--moov-primary-500) 32%,var(--moov-primary-900)) 0%,var(--moov-primary-900) 58%);
+ --nu-hero:radial-gradient(70% 60% at 0% 100%,color-mix(in oklab,var(--moov-accent-500) 24%,transparent) 0,transparent 70%),
+  radial-gradient(60% 50% at 100% 0%,color-mix(in oklab,var(--moov-primary-500) 34%,transparent) 0,transparent 70%),
+  linear-gradient(170deg,color-mix(in srgb,var(--moov-primary-500) 26%,var(--moov-primary-900)) 0%,var(--moov-primary-900) 62%);
  --nu-panel:radial-gradient(70% 60% at 0% 100%,color-mix(in oklab,var(--moov-accent-500) 20%,transparent) 0,transparent 70%),
-  linear-gradient(180deg,var(--moov-primary-900) 0%,var(--moov-primary-900) 35%,color-mix(in srgb,var(--moov-primary-500) 30%,var(--moov-primary-900)) 100%);
+  linear-gradient(180deg,var(--moov-primary-900) 0%,var(--moov-primary-900) 35%,color-mix(in srgb,var(--moov-primary-500) 26%,var(--moov-primary-900)) 100%);
  --ec-night:var(--nu-rings),var(--nu-panel)}
-:root[data-mode=dark] .journey[data-espace=client] .ae-hero.ae-jour:not(.ae-down){background:var(--nu-hero)}
-:root[data-mode=dark] .journey[data-espace=client] .ae-acts,:root[data-mode=dark] .journey[data-espace=client] .ac--epure .ac-services{background:var(--dk-surface)}
-:root[data-mode=dark] .journey[data-espace=client] .ae-acts .ae-act-ico,:root[data-mode=dark] .journey[data-espace=client] .ae-acts .ae-act:nth-child(n) .ae-act-ico,
-:root[data-mode=dark] .journey[data-espace=client] .ac .ac-svc .ac-svc-ico{color:var(--moov-accent-500);--ico-accent:var(--ds-white)}
+:root[data-mode=dark] .journey[data-espace=client] .ae-hero:not(.ae-down){background:var(--nu-hero)}
+:root[data-mode=dark] .journey[data-espace=client] .ae-hero :is(.ae-label,.ae-num small,.ae-hi small){color:color-mix(in srgb,var(--ds-white) 72%,transparent)}
+:root[data-mode=dark] .journey[data-espace=client] .j-header{background:var(--moov-primary-900)}
+
+/* Les blocs : un cran au-dessus du fond */
+:root[data-mode=dark] .journey[data-espace=client] :is(.ae-acts,.ac--epure .ac-services){background:var(--dk-surface);box-shadow:var(--ec-lift-3)}
+:root[data-mode=dark] .journey[data-espace=client] .ac--epure :is(.ac-alert,.j-card,.ac-recent,.fp-prompt,.ae-news,.ac-where,.tq-card),
+:root[data-mode=dark] .journey[data-espace=client] .ae-row--dossier,
+:root[data-mode=dark] .journey[data-espace=client] .j-main :is(.du-card,.du-metric:not(.featured),.du-history,.j-card,.ch-group,.fg-pli,.j-chat-page){background:var(--dk-surface);box-shadow:var(--ec-lift-2)}
+:root[data-mode=dark] .journey[data-espace=client] .ch-account .ch-group:not(.ch-pay):not(:has(.ch-theme)):not(:has(.ch-scam)):not(.fp-card){background:none;box-shadow:none}
+:root[data-mode=dark] .journey[data-espace=client] .ch-account .ch-group:not(.ch-pay):not(:has(.ch-theme)):not(:has(.ch-scam)):not(.fp-card)>.ch-row{background:var(--dk-surface);box-shadow:var(--ec-lift-1)}
+
+/* Les tuiles d'icônes : elles s'allument en orange */
+:root[data-mode=dark] .journey[data-espace=client] :is(.ae-acts .ae-act:nth-child(n) .ae-act-ico,.ac .ac-svc .ac-svc-ico,.ac .ac-svc-grid .ap-call-button>svg,.ch-group .ch-row:nth-of-type(n) .ch-row-icon){
+ color:var(--moov-accent-500);--ico-accent:var(--ds-white);--ico-fill:.2;background:var(--nu-tile-bg);box-shadow:var(--nu-tile-ring)}
+:root[data-mode=dark] .journey[data-espace=client] :is(.ae-acts .ae-act:active .ae-act-ico,.ac .ac-svc:active .ac-svc-ico){background:color-mix(in srgb,var(--moov-accent-500) 24%,transparent)}
+:root[data-mode=dark] .journey[data-espace=client] .ac :is(.ac-svc,.ac-svc-grid .ap-call-button){background:transparent;box-shadow:none}
+:root[data-mode=dark] .journey[data-espace=client] .j-main .ch-pay-more{background:color-mix(in srgb,var(--ds-white) 10%,transparent);color:var(--ds-white);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ds-white) 12%,transparent)}
+:root[data-mode=dark] .journey[data-espace=client] .ae-row--dossier .ae-row-ico{background:color-mix(in srgb,var(--moov-primary-400) 22%,transparent);color:var(--moov-primary-300);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--moov-primary-400) 30%,transparent)}
+:root[data-mode=dark] .journey[data-espace=client] :is(.ae-act,.ac .ac-svc .ac-svc-txt,.ac .ac-svc-grid .ap-call-button>span){color:var(--moov-ink)}
+
+/* Filtres et interrupteurs : le choisi s'éclaire */
+:root[data-mode=dark] .journey[data-espace=client] .j-main :is(.j-guardian-modes,.du-tabs){background:color-mix(in srgb,var(--moov-black) 30%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ds-white) 6%,transparent)}
+:root[data-mode=dark] .journey[data-espace=client] .j-main :is(.j-guardian-modes .is-on,.du-tabs>button.active,.du-tabs>button[aria-pressed=true],.j-offers-tabs>[aria-selected=true]){
+ background:var(--dk-surface)!important;color:var(--ds-white)!important;box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ds-white) 12%,transparent),0 6px 14px -8px color-mix(in srgb,var(--moov-black) 80%,transparent)!important}
+/* Messages non lus : une lueur orange discrète */
+:root[data-mode=dark] .journey[data-espace=client] .j-main .j-inbox-item.unread{background:linear-gradient(120deg,color-mix(in srgb,var(--moov-accent-500) 12%,var(--dk-surface)),var(--dk-surface) 60%)}
+
+/* La barre du bas : une pilule bleu nuit qui flotte au-dessus du fond, bord de lumière, onglet actif orange */
 @media(max-width:760px){
- :root[data-mode=dark] .journey[data-espace=client] .j-navigation:not([data-open=true]){background:color-mix(in srgb,var(--moov-primary-500) 18%,var(--moov-primary-900));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ds-white) 8%,transparent),0 10px 30px color-mix(in srgb,var(--moov-black) 50%,transparent)}
- :root[data-mode=dark] .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n){color:color-mix(in srgb,var(--ds-white) 62%,transparent)}
+ :root[data-mode=dark] .journey[data-espace=client] .j-navigation:not([data-open=true]){
+  background:color-mix(in srgb,var(--moov-primary-500) 22%,var(--moov-primary-900));
+  box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ds-white) 10%,transparent),0 0 0 1px color-mix(in srgb,var(--ds-white) 7%,transparent),0 16px 36px -10px color-mix(in srgb,var(--moov-black) 80%,transparent)}
+ :root[data-mode=dark] .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n){color:color-mix(in srgb,var(--ds-white) 64%,transparent)}
  /* design-system.css colore l'onglet actif en sombre avec un sélecteur très fort (un #root dans :has) : on doit insister ici */
- :root[data-mode=dark] .journey[data-espace=client][data-view] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n).active{color:var(--moov-primary-900)!important}
+ :root[data-mode=dark] .journey[data-espace=client][data-view] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n).active{color:var(--moov-primary-900)!important;background:var(--moov-accent-500)}
  :root[data-mode=dark] .journey[data-espace=client][data-view] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n) svg{background:none;box-shadow:none}
+ :root[data-mode=dark] .journey[data-espace=client] .ae-hero{border-radius:0 0 30px 30px}
 }
 @media(min-width:761px){
- :root[data-mode=dark] .journey[data-espace=client] .j-navigation{background:color-mix(in srgb,var(--moov-primary-500) 12%,var(--moov-primary-900))}
+ :root[data-mode=dark] .journey[data-espace=client] .j-navigation{background:color-mix(in srgb,var(--moov-primary-500) 14%,var(--moov-primary-900));box-shadow:inset -1px 0 0 color-mix(in srgb,var(--ds-white) 6%,transparent)}
  :root[data-mode=dark] .journey[data-espace=client] .j-navigation .j-nav-button{color:color-mix(in srgb,var(--ds-white) 72%,transparent)}
+ :root[data-mode=dark] .journey[data-espace=client] .j-navigation :is(.j-sidebar-brand small,.j-nav-label){color:color-mix(in srgb,var(--ds-white) 55%,transparent)}
+ :root[data-mode=dark] .journey[data-espace=client] .j-navigation .j-nav-button:not(.active) svg{color:color-mix(in srgb,var(--ds-white) 60%,transparent)}
  :root[data-mode=dark] .journey[data-espace=client] .j-navigation .j-nav-button.active{color:var(--moov-primary-900)!important}
 }
+
+/* Paiement en sombre : la feuille un cran au-dessus, le récapitulatif creusé */
+:root[data-mode=dark] .mm-overlay .mm-sheet{background:var(--dk-surface);box-shadow:var(--ec-edge),var(--nu-sh-2)}
+:root[data-mode=dark] .mm-overlay .mm-recap{background:color-mix(in srgb,var(--moov-black) 28%,transparent)}
+/* Paiement réussi en sombre : fond profond, anneaux fins et lumineux, bouton orange */
+:root[data-mode=dark] .mm-overlay--center:has(.mm-success){background:var(--dk-page)}
+:root[data-mode=dark] .mm-overlay .mm-success :is(h2,.mm-recap,.mm-receipt-btn){color:var(--moov-ink)}
+:root[data-mode=dark] .mm-overlay .mm-success>p,:root[data-mode=dark] .mm-overlay .mm-success .mm-receipt-note{color:color-mix(in srgb,var(--ds-white) 70%,transparent)}
+:root[data-mode=dark] .mm-overlay .mm-success .mm-ok-kicker{color:var(--moov-accent-500)}
+:root[data-mode=dark] .mm-overlay .mm-success :is(.mm-recap,.mm-receipt-btn){background:var(--dk-surface);box-shadow:var(--ec-edge),var(--nu-sh-1)}
+:root[data-mode=dark] .mm-overlay .mm-success .mm-check{box-shadow:0 0 34px -4px color-mix(in srgb,var(--moov-accent-500) 70%,transparent)}
+:root[data-mode=dark] .mm-overlay .mm-success .mm-check::before{
+ box-shadow:0 0 0 14px color-mix(in srgb,var(--moov-accent-500) 16%,var(--dk-page)),0 0 0 21px var(--dk-page),0 0 0 24px color-mix(in srgb,var(--moov-sky-300) 75%,var(--dk-page)),
+  0 0 0 31px var(--dk-page),0 0 0 34px var(--moov-accent-500),0 0 0 41px var(--dk-page),0 0 0 44px color-mix(in srgb,var(--moov-primary-400) 70%,var(--dk-page)),
+  0 0 70px 40px color-mix(in srgb,var(--moov-accent-500) 10%,transparent)}
+:root[data-mode=dark] .mm-overlay .mm-success .mm-pay{background:var(--moov-accent-500)!important;color:var(--moov-primary-900)!important}
+:root[data-mode=dark] .mm-overlay .mm-success .mm-cancel{color:color-mix(in srgb,var(--ds-white) 75%,transparent)}
 
 /* ---------- Moins de mouvement : tout reste visible, rien ne bouge ---------- */
 @media(prefers-reduced-motion:reduce){
