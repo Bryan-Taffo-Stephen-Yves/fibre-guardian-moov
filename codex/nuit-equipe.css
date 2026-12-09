@@ -1,0 +1,191 @@
+/* « Nuit » côté équipe : la version 1 (nuit.css) étendue à l'espace Moov, à l'app technicien et à la Régie (9 décembre 2026).
+   Même langage que l'espace client : bleu nuit avec une lueur orange et des anneaux, cartes blanches posées dessus,
+   tuiles d'icônes pêche, boutons orange au texte bleu nuit, onglet actif orange dans la barre de gauche.
+   Chargé après nuit.css. Couleurs = variables --moov-* uniquement. Habit seulement : aucune logique, aucun texte changé.
+   L'espace Moov et l'app technicien restent clairs (pas de mode sombre ici, comme avant). */
+
+/* ---------- Jetons (les mêmes que nuit.css, pour l'équipe) ---------- */
+.noc,.tv-root,.jy--regie{
+ --nu-night:var(--moov-primary-900);
+ --nu-orange:var(--moov-accent-500);
+ --nu-peach:var(--moov-accent-50);
+ --nu-spring:cubic-bezier(.32,.72,0,1);
+ --nu-out:cubic-bezier(.16,1,.3,1);
+ --nu-edge:0 0 0 1px color-mix(in srgb,var(--moov-primary-900) 5%,transparent);
+ --nu-sh-1:0 1px 2px color-mix(in srgb,var(--moov-primary-900) 6%,transparent),0 6px 18px color-mix(in srgb,var(--moov-primary-900) 7%,transparent);
+ --nu-sh-2:0 2px 6px color-mix(in srgb,var(--moov-primary-900) 8%,transparent),0 18px 40px color-mix(in srgb,var(--moov-primary-900) 14%,transparent);
+ --nu-rings:radial-gradient(circle at 106% 118%,transparent 0 58px,var(--moov-sky-300) 58.5px 64px,transparent 64.5px 74px,var(--moov-accent-500) 74.5px 80px,transparent 80.5px 90px,color-mix(in srgb,var(--moov-primary-300) 70%,transparent) 90.5px 96px,transparent 96.5px);
+ --nu-panel:radial-gradient(70% 60% at 0% 100%,color-mix(in oklab,var(--moov-accent-500) 24%,transparent) 0,transparent 70%),
+  linear-gradient(180deg,var(--moov-primary-900) 0%,var(--moov-primary-900) 35%,var(--moov-primary-800) 100%);
+ --nu-glass:color-mix(in srgb,var(--moov-white) 10%,transparent);
+ --nu-glass-line:color-mix(in srgb,var(--moov-white) 16%,transparent);
+ --fg-font-display:var(--ds-font);--ds-font-display:var(--ds-font);
+}
+body:has(.noc),.noc{background:var(--moov-neutral-50)}
+.noc :is(h1,h2,h3),.tv-root :is(h1,h2,h3),.jy--regie :is(h1,h2,h3){font-family:var(--ds-font)}
+
+/* ---------- Boutons principaux : orange, texte bleu nuit (comme chez le client) ---------- */
+.noc :is(.oc-button.primary,.n-button.primary,.gs-btn.is-primary,.gs-btn.primary),
+.tv-root .tv-btn.primary,
+.jy--regie .jy-primary{
+ border:0;background:var(--moov-accent-500);background-image:none;color:var(--moov-primary-900)!important;font-weight:700;
+ box-shadow:0 10px 22px -12px var(--moov-accent-600);transition:transform .25s var(--nu-spring),background-color .2s}
+.noc :is(.oc-button.primary,.n-button.primary,.gs-btn.is-primary,.gs-btn.primary):hover:not(:disabled),
+.tv-root .tv-btn.primary:hover:not(:disabled),.jy--regie .jy-primary:hover:not(:disabled){background:var(--moov-accent-600);border-color:transparent;color:var(--moov-primary-900)}
+.noc :is(.oc-button.primary,.n-button.primary,.gs-btn.is-primary,.gs-btn.primary):active:not(:disabled),
+.tv-root .tv-btn.primary:active:not(:disabled),.jy--regie .jy-primary:active:not(:disabled){transform:scale(.97);background:var(--moov-accent-600)}
+.noc :is(.oc-button.primary,.n-button.primary,.gs-btn.is-primary,.gs-btn.primary) svg,.tv-root .tv-btn.primary svg{color:currentColor}
+
+/* ---------- Accueil du rôle (« Bienvenue Kader… ») : carte blanche, pastille pêche ---------- */
+:is(.noc,.tv-root) .rg-welcome{border:0;border-radius:22px;background:var(--moov-white);box-shadow:var(--nu-edge),var(--nu-sh-1)}
+:is(.noc,.tv-root) .rg-welcome-icon{border-radius:13px;background:var(--moov-accent-50);color:var(--moov-accent-700);box-shadow:inset 0 0 0 1px var(--moov-accent-100)}
+:is(.noc,.tv-root) .rg-ok{border-radius:14px;background:var(--moov-primary-900);color:var(--ds-white)}
+:is(.noc,.tv-root) .rg-later{border-radius:14px}
+.noc .rg-button:not(.is-compact){border-color:var(--moov-accent-100);background:var(--moov-accent-50);color:var(--moov-primary-900)}
+.noc .rg-button:not(.is-compact)>span{background:var(--moov-accent-500);color:var(--moov-primary-900)}
+
+/* ---------- Alerte « Guardian a repéré une panne » : bandeau orange, texte bleu nuit ---------- */
+.noc .na-banner.is-warn{background:var(--nu-rings),linear-gradient(135deg,var(--moov-accent-500),var(--moov-accent-600));color:var(--moov-primary-900);box-shadow:0 18px 36px -22px var(--moov-accent-700)}
+.noc .na-banner.is-warn :is(.na-text,.na-text small,.na-text strong,.na-text p){color:var(--moov-primary-900)}
+.noc .na-banner.is-warn .na-text small,.noc .na-banner.is-warn .na-more{opacity:.78}
+.noc .na-banner.is-warn .na-beacon i{background:var(--moov-primary-900)}
+.noc .na-banner.is-warn .na-open{background:var(--moov-primary-900);color:var(--ds-white)}
+.noc .na-banner.is-warn .na-close{border-color:color-mix(in srgb,var(--moov-primary-900) 30%,transparent);color:var(--moov-primary-900)}
+
+/* ---------- Barre de gauche (grand écran) : bleu nuit, onglet actif orange ---------- */
+@media (min-width:851px){
+ .noc .n-sidebar{border-right:0;color:var(--moov-primary-100);
+  background:radial-gradient(90% 40% at 0% 100%,color-mix(in oklab,var(--moov-accent-500) 16%,transparent) 0,transparent 70%),var(--moov-primary-900)}
+ .noc .n-brand,.noc .n-brand b{color:var(--ds-white)}
+ .noc .n-sidebar .n-nav{border-radius:22px;color:var(--moov-primary-100);font-weight:500}
+ .noc .n-sidebar .n-nav>span{color:var(--moov-primary-200)}
+ .noc .n-sidebar .n-nav:hover:not(.active){background:color-mix(in srgb,var(--ds-white) 8%,transparent);color:var(--ds-white)}
+ .noc .n-sidebar .n-nav.active,.noc .n-sidebar .n-nav.active:hover{background:var(--moov-accent-500);color:var(--moov-primary-900);font-weight:700}
+ .noc .n-sidebar .n-nav.active>span{color:var(--moov-primary-900)}
+ .noc .n-sidebar .n-nav.active:before{display:none}
+ .noc .n-sidebar .n-nav:focus-visible{outline:2px solid var(--moov-accent-500);outline-offset:2px}
+ .noc .n-sidebar .n-nav>small{background:var(--moov-accent-500);color:var(--moov-primary-900)}
+ .noc .n-sidebar .n-nav.active>small{background:var(--moov-primary-900);color:var(--ds-white)}
+ .noc .n-sidebar-bottom{background:color-mix(in srgb,var(--ds-white) 6%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ds-white) 8%,transparent),0 0 0 1px color-mix(in srgb,var(--ds-white) 6%,transparent)}
+ .noc .n-sidebar-bottom>small{color:var(--moov-primary-200)}
+ .noc .n-sidebar-bottom>.n-button:not(.n-logout){background:var(--ds-white);color:var(--moov-primary-900);box-shadow:none}
+ .noc .n-sidebar-bottom>.n-logout{color:var(--moov-primary-200)}
+}
+
+/* ---------- Barre du haut (téléphone) : bleu nuit, bouton Menu en verre ---------- */
+@media (max-width:850px){
+ .noc .n-sidebar{background:color-mix(in srgb,var(--moov-primary-900) 96%,transparent);border-bottom:0;color:var(--moov-primary-100);box-shadow:0 8px 20px -14px var(--moov-primary-900)}
+ .noc .n-brand,.noc .n-brand b{color:var(--ds-white)}
+ .noc .n-menu-toggle{border:1px solid var(--nu-glass-line);background:var(--nu-glass);color:var(--ds-white);border-radius:999px}
+ .noc .n-sidebar .n-nav{border-radius:16px;color:var(--moov-primary-100);background:color-mix(in srgb,var(--ds-white) 5%,transparent)}
+ .noc .n-sidebar .n-nav>span{color:var(--moov-primary-200)}
+ .noc .n-sidebar .n-nav.active{background:var(--moov-accent-500);color:var(--moov-primary-900);font-weight:700}
+ .noc .n-sidebar .n-nav.active>span{color:var(--moov-primary-900)}
+ .noc .n-sidebar .n-nav>small{background:var(--moov-accent-500);color:var(--moov-primary-900)}
+ .noc .n-sidebar .n-nav.active>small{background:var(--moov-primary-900);color:var(--ds-white)}
+ .noc .n-sidebar-bottom{background:none;box-shadow:none;border-radius:0;border-top:1px solid var(--nu-glass-line)}
+ .noc .n-sidebar-bottom>small{color:var(--moov-primary-200)}
+ .noc .n-sidebar-bottom>.n-logout{color:var(--moov-primary-200)}
+}
+
+/* ---------- Centre d'opérations : l'en-tête bleu nuit qui porte « Bonjour » et les 4 compteurs ----------
+   Le fond est un pseudo-élément placé sur les deux premières lignes de la grille : pas de balise ajoutée. */
+.noc .oc-command>div:first-child::before{content:'';grid-row:1/3;grid-column:1/-1;border-radius:28px;
+ background:var(--nu-rings),var(--nu-panel);box-shadow:var(--nu-sh-2)}
+.noc .oc-command>div:first-child>:is(.oc-topbar,.oc-todo--phone):first-child{grid-row:1;grid-column:1/-1;position:relative;z-index:1;padding:24px 28px 0}
+.noc .oc-command>div:first-child>.oc-metrics{grid-row:2;grid-column:1/-1;position:relative;z-index:1;padding:0 28px 28px}
+.noc .oc-command .oc-greeting{color:var(--ds-white);font-weight:750;letter-spacing:-.03em}
+.noc .oc-command .oc-welcome .oc-greeting+p.oc-todo{color:color-mix(in srgb,var(--ds-white) 78%,transparent)}
+.noc .oc-command>div:first-child>.oc-topbar:first-child .oc-topsearch{border:1px solid var(--nu-glass-line);background:var(--nu-glass);color:color-mix(in srgb,var(--ds-white) 72%,transparent);box-shadow:none}
+.noc .oc-command>div:first-child>.oc-topbar:first-child .oc-topsearch input{color:var(--ds-white);background:transparent}
+.noc .oc-command>div:first-child>.oc-topbar:first-child .oc-topsearch input::placeholder{color:color-mix(in srgb,var(--ds-white) 62%,transparent)}
+.noc .oc-command>div:first-child>.oc-topbar:first-child .oc-topsearch:focus-within{border-color:var(--moov-accent-500)}
+.noc .oc-command>div:first-child>.oc-topbar:first-child .oc-button.subtle{color:var(--ds-white)}
+.noc .oc-command>div:first-child>.oc-topbar:first-child .oc-button.subtle:hover:not(:disabled){background:var(--nu-glass);box-shadow:none}
+.noc .oc-command>div:first-child>.oc-topbar:first-child :is(button,input,a):focus-visible{outline-color:var(--moov-accent-500)}
+.noc .oc-command .oc-todo--phone{margin:0;color:var(--ds-white);font-weight:650}
+/* Les compteurs : cartes blanches posées sur le bleu nuit, tuile d'icône pêche ; le premier en orange. */
+.noc .oc-command .oc-metric,.noc .oc-command .oc-metric:not(.oc-metric--accent){border:0;border-radius:20px;background:var(--moov-white);box-shadow:0 10px 24px -16px var(--moov-black);transition:transform .35s var(--nu-spring),box-shadow .2s}
+.noc .oc-command .oc-metric:hover{transform:translateY(-2px);box-shadow:0 16px 30px -16px var(--moov-black)}
+.noc .oc-command .oc-metric:active{transform:scale(.98)}
+.noc .oc-command .oc-metric[aria-pressed=true]{outline:2px solid var(--moov-accent-500);outline-offset:3px}
+.noc .oc-command .oc-metric:not(.oc-metric--accent) .oc-metric-icon{border:0;border-radius:12px;background:var(--moov-accent-50);color:var(--moov-accent-600);box-shadow:inset 0 0 0 1px var(--moov-accent-100)}
+.noc .oc-command .oc-metric>strong{font-weight:800;letter-spacing:-.045em;color:var(--moov-primary-900)}
+.noc .oc-command .oc-metric>div{color:var(--moov-neutral-700);font-weight:600}
+.noc .oc-command .oc-metric>small{color:var(--moov-primary-700);font-weight:600}
+.noc .oc-command .oc-metric--accent{background:var(--moov-accent-500)!important;box-shadow:0 14px 28px -16px var(--moov-accent-700)!important}
+.noc .oc-command .oc-metric--accent :is(div,strong,small,span){color:var(--moov-primary-900)}
+.noc .oc-command .oc-metric--accent .oc-metric-icon{border:0;border-radius:12px;background:color-mix(in srgb,var(--moov-primary-900) 12%,transparent);color:var(--moov-primary-900)}
+.noc .oc-command .oc-metric--accent .oc-delta{background:color-mix(in srgb,var(--moov-primary-900) 14%,transparent);color:var(--moov-primary-900)}
+/* Les cartes du Centre : rayon 22, ombre bleu nuit douce ; filtre actif bleu nuit. */
+.noc .oc-command .oc-card{border:0;border-radius:22px;box-shadow:var(--nu-edge),var(--nu-sh-1)}
+.noc .oc-command .oc-filters .oc-button[aria-pressed=true]{background:var(--moov-primary-900);border-color:var(--moov-primary-900);color:var(--ds-white)}
+.noc .oc-command .oc-item.selected{box-shadow:inset 0 0 0 1.5px var(--moov-primary-900)}
+.noc .oc-command .oc-count{background:var(--moov-accent-50);color:var(--moov-accent-700)}
+.noc :is(.n-panel,.gs-block,.oc-zone,.oc-widget){border-radius:22px;box-shadow:var(--nu-edge),var(--nu-sh-1)}
+@media (max-width:760px){
+ .noc .oc-command>div:first-child{gap:14px}
+ .noc .oc-command>div:first-child::before{border-radius:24px}
+ .noc .oc-command>div:first-child>:is(.oc-topbar,.oc-todo--phone):first-child{padding:18px 16px 0}
+ .noc .oc-command>div:first-child>.oc-metrics{padding:0 8px 8px}
+ .noc .oc-command .oc-metric,.noc .oc-command .oc-metric:not(.oc-metric--accent){border-radius:16px;min-height:58px;gap:8px;padding:8px 10px}
+ .noc .oc-command .oc-metric>div{font-weight:500}
+ .noc .na-banner.is-warn{background:linear-gradient(135deg,var(--moov-accent-500),var(--moov-accent-600))}
+}
+
+/* ---------- Superviseur : onglets bleu nuit, bulletin bleu nuit à anneaux ---------- */
+.noc .gs .gs-tabs{background:var(--moov-white);box-shadow:var(--nu-edge),var(--nu-sh-1)}
+.noc .gs .gs-tabs button.is-on{background:var(--moov-primary-900);color:var(--ds-white);box-shadow:none}
+.noc .gs .gs-tabs button.is-on em{background:var(--moov-accent-500);color:var(--moov-primary-900)}
+.noc .gs .gs-bulletin{border-radius:28px;background:var(--nu-rings),var(--nu-panel);box-shadow:var(--nu-sh-2)}
+.noc .gs .gs-numbers{gap:8px;background:none;border-radius:0}
+.noc .gs .gs-numbers div{border-radius:14px;background:color-mix(in srgb,var(--ds-white) 7%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ds-white) 8%,transparent)}
+
+/* ---------- Ce que Guardian rapporte (Direction) ---------- */
+.noc .im-hero{border-radius:28px;background:var(--nu-rings),var(--nu-panel);box-shadow:var(--nu-sh-2)}
+.noc .im-parts li{background:color-mix(in srgb,var(--ds-white) 7%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ds-white) 8%,transparent)}
+.noc .im-card{border:0;border-radius:22px;box-shadow:var(--nu-edge),var(--nu-sh-1)}
+
+/* ---------- App technicien : en-tête bleu nuit qui descend sous « Mes missions », cartes posées dessus ---------- */
+.tv-root .tv{background:var(--moov-neutral-50);isolation:isolate;overflow-x:clip}
+.tv-root .tv-head{border:0;border-radius:0;background:var(--moov-primary-900);color:var(--ds-white);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.tv-root .tv-head .tv-who small{color:color-mix(in srgb,var(--ds-white) 70%,transparent)}
+.tv-root .tv-head .tv-who strong{color:var(--ds-white)}
+.tv-root .tv-head .tv-icon-btn{border:1px solid var(--nu-glass-line);background:var(--nu-glass);color:var(--ds-white)}
+.tv-root .tv-head .fg-demo-badge{border:1px solid var(--nu-glass-line);background:var(--nu-glass);color:var(--ds-white)}
+.tv-root .tv-head .rg-button.is-compact{border-color:var(--nu-glass-line);background:var(--nu-glass)}
+.tv-root .tv-title{position:relative}
+.tv-root .tv-title::before{content:'';position:absolute;z-index:-1;left:50%;width:100vw;transform:translateX(-50%);top:-140px;bottom:-62px;
+ background:var(--nu-rings),radial-gradient(60% 70% at 0% 100%,color-mix(in oklab,var(--moov-accent-500) 22%,transparent) 0,transparent 70%),
+  linear-gradient(180deg,var(--moov-primary-900) 0 58%,var(--moov-primary-800) 100%)}
+.tv-root .tv-title h1{color:var(--ds-white);font-weight:800;letter-spacing:-.04em}
+.tv-root .tv-title p{color:color-mix(in srgb,var(--ds-white) 76%,transparent)}
+.tv-root .tv-card{box-shadow:var(--nu-edge),var(--nu-sh-1)}
+.tv-root .tv-btn.big{border-radius:18px}
+.tv-root .tv-btn.big:not(.primary){border-color:var(--moov-primary-900);color:var(--moov-primary-900)}
+.tv-root .tv-live{background:var(--moov-accent-50);color:var(--moov-accent-700)}
+.tv-root .tv-live i{background:var(--moov-accent-500)}
+.tv-root .tv-count{background:var(--moov-accent-50);color:var(--moov-accent-700)}
+.tv-root .tv-steps li.done:before,.tv-root .tv-steps li.on:before{background:var(--moov-accent-500)}
+.tv-root .tv-steps li.done span{background:var(--moov-accent-500);border-color:var(--moov-accent-500);color:var(--moov-primary-900)}
+.tv-root .tv-steps li.on{color:var(--moov-primary-900);font-weight:700}
+.tv-root .tv-steps li.on span{border-color:var(--moov-accent-500);color:var(--moov-primary-900);box-shadow:0 0 0 5px var(--moov-accent-50)}
+.tv-root .tv-me-stats div{background:var(--moov-accent-50);box-shadow:inset 0 0 0 1px var(--moov-accent-100)}
+.tv-root .tv-me-stats strong{color:var(--moov-primary-900)}
+.tv-root .tv-empty-icon{background:var(--moov-accent-50);box-shadow:inset 0 0 0 1px var(--moov-accent-100)}
+
+/* ---------- Régie (Direction) : barre du haut bleu nuit, cartes douces ---------- */
+.jy--regie{background:var(--moov-neutral-50)}
+.jy--regie .jy-top{border-bottom:0;background:var(--moov-primary-900);color:var(--ds-white);-webkit-backdrop-filter:none;backdrop-filter:none}
+.jy--regie .jy-brand strong{color:var(--ds-white)}
+.jy--regie .jy-brand small{color:color-mix(in srgb,var(--ds-white) 66%,transparent)}
+.jy--regie .jy-back{border:1px solid var(--nu-glass-line);background:var(--nu-glass);color:var(--ds-white)}
+.jy--regie .jy-who{background:var(--moov-accent-500);color:var(--moov-primary-900)}
+.jy--regie .jy-top .fg-demo-badge{border:1px solid var(--nu-glass-line);background:var(--nu-glass);color:var(--ds-white)}
+.jy--regie .jy-card{border:0;border-radius:22px;box-shadow:var(--nu-edge),var(--nu-sh-1)}
+.jy--regie .jy-kicker{color:var(--moov-accent-700)}
+
+@media (prefers-reduced-motion:reduce){
+ .noc .oc-command .oc-metric,.noc :is(.oc-button.primary,.n-button.primary,.gs-btn.is-primary,.gs-btn.primary),.tv-root .tv-btn.primary,.jy--regie .jy-primary{transition:none}
+ .noc .oc-command .oc-metric:hover{transform:none}
+}
