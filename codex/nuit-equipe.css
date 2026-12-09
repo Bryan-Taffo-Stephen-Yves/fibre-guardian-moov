@@ -1,11 +1,12 @@
-/* « Nuit » côté équipe : la version 1 (nuit.css) étendue à l'espace Moov, à l'app technicien et à la Régie (9 décembre 2026).
+/* « Nuit » côté équipe et pages publiques : la version 1 (nuit.css) étendue à l'espace Moov, à l'app technicien, à la Régie,
+   puis (« toutes les pages ») à l'accueil public, à la connexion et aux pages des membres du jury (9 décembre 2026).
    Même langage que l'espace client : bleu nuit avec une lueur orange et des anneaux, cartes blanches posées dessus,
    tuiles d'icônes pêche, boutons orange au texte bleu nuit, onglet actif orange dans la barre de gauche.
    Chargé après nuit.css. Couleurs = variables --moov-* uniquement. Habit seulement : aucune logique, aucun texte changé.
    L'espace Moov et l'app technicien restent clairs (pas de mode sombre ici, comme avant). */
 
 /* ---------- Jetons (les mêmes que nuit.css, pour l'équipe) ---------- */
-.noc,.tv-root,.jy--regie{
+.noc,.tv-root,.jy,.lp,.ln{
  --nu-night:var(--moov-primary-900);
  --nu-orange:var(--moov-accent-500);
  --nu-peach:var(--moov-accent-50);
@@ -22,19 +23,21 @@
  --fg-font-display:var(--ds-font);--ds-font-display:var(--ds-font);
 }
 body:has(.noc),.noc{background:var(--moov-neutral-50)}
-.noc :is(h1,h2,h3),.tv-root :is(h1,h2,h3),.jy--regie :is(h1,h2,h3){font-family:var(--ds-font)}
+.noc :is(h1,h2,h3),.tv-root :is(h1,h2,h3),.jy :is(h1,h2,h3),.ln :is(h1,h2,h3){font-family:var(--ds-font)}
 
 /* ---------- Boutons principaux : orange, texte bleu nuit (comme chez le client) ---------- */
 .noc :is(.oc-button.primary,.n-button.primary,.gs-btn.is-primary,.gs-btn.primary),
 .tv-root .tv-btn.primary,
-.jy--regie .jy-primary{
+.jy .jy-primary:not(.jy-primary--light){
  border:0;background:var(--moov-accent-500);background-image:none;color:var(--moov-primary-900)!important;font-weight:700;
  box-shadow:0 10px 22px -12px var(--moov-accent-600);transition:transform .25s var(--nu-spring),background-color .2s}
 .noc :is(.oc-button.primary,.n-button.primary,.gs-btn.is-primary,.gs-btn.primary):hover:not(:disabled),
-.tv-root .tv-btn.primary:hover:not(:disabled),.jy--regie .jy-primary:hover:not(:disabled){background:var(--moov-accent-600);border-color:transparent;color:var(--moov-primary-900)}
+.tv-root .tv-btn.primary:hover:not(:disabled),.jy .jy-primary:not(.jy-primary--light):hover:not(:disabled){background:var(--moov-accent-600);border-color:transparent;color:var(--moov-primary-900)}
 .noc :is(.oc-button.primary,.n-button.primary,.gs-btn.is-primary,.gs-btn.primary):active:not(:disabled),
-.tv-root .tv-btn.primary:active:not(:disabled),.jy--regie .jy-primary:active:not(:disabled){transform:scale(.97);background:var(--moov-accent-600)}
+.tv-root .tv-btn.primary:active:not(:disabled),.jy .jy-primary:not(.jy-primary--light):active:not(:disabled){transform:scale(.97);background:var(--moov-accent-600)}
 .noc :is(.oc-button.primary,.n-button.primary,.gs-btn.is-primary,.gs-btn.primary) svg,.tv-root .tv-btn.primary svg{color:currentColor}
+
+.noc :is(.oc-ai-send,.gs-send){border:0;background:var(--moov-accent-500);color:var(--moov-primary-900)}
 
 /* ---------- Accueil du rôle (« Bienvenue Kader… ») : carte blanche, pastille pêche ---------- */
 :is(.noc,.tv-root) .rg-welcome{border:0;border-radius:22px;background:var(--moov-white);box-shadow:var(--nu-edge),var(--nu-sh-1)}
@@ -174,18 +177,52 @@ body:has(.noc),.noc{background:var(--moov-neutral-50)}
 .tv-root .tv-me-stats strong{color:var(--moov-primary-900)}
 .tv-root .tv-empty-icon{background:var(--moov-accent-50);box-shadow:inset 0 0 0 1px var(--moov-accent-100)}
 
-/* ---------- Régie (Direction) : barre du haut bleu nuit, cartes douces ---------- */
-.jy--regie{background:var(--moov-neutral-50)}
-.jy--regie .jy-top{border-bottom:0;background:var(--moov-primary-900);color:var(--ds-white);-webkit-backdrop-filter:none;backdrop-filter:none}
-.jy--regie .jy-brand strong{color:var(--ds-white)}
-.jy--regie .jy-brand small{color:color-mix(in srgb,var(--ds-white) 66%,transparent)}
-.jy--regie .jy-back{border:1px solid var(--nu-glass-line);background:var(--nu-glass);color:var(--ds-white)}
-.jy--regie .jy-who{background:var(--moov-accent-500);color:var(--moov-primary-900)}
-.jy--regie .jy-top .fg-demo-badge{border:1px solid var(--nu-glass-line);background:var(--nu-glass);color:var(--ds-white)}
-.jy--regie .jy-card{border:0;border-radius:22px;box-shadow:var(--nu-edge),var(--nu-sh-1)}
-.jy--regie .jy-kicker{color:var(--moov-accent-700)}
+/* ---------- Régie et pages des membres du jury : barre du haut bleu nuit, cartes douces, état en bleu nuit à anneaux ---------- */
+.jy{background:var(--moov-neutral-50)}
+.jy .jy-top{border-bottom:0;background:var(--moov-primary-900);color:var(--ds-white);-webkit-backdrop-filter:none;backdrop-filter:none}
+.jy .jy-brand strong{color:var(--ds-white)}
+.jy .jy-brand small{color:color-mix(in srgb,var(--ds-white) 66%,transparent)}
+.jy .jy-back{border:1px solid var(--nu-glass-line);background:var(--nu-glass);color:var(--ds-white)}
+.jy .jy-who{background:var(--moov-accent-500);color:var(--moov-primary-900)}
+.jy .jy-top .fg-demo-badge{border:1px solid var(--nu-glass-line);background:var(--nu-glass);color:var(--ds-white)}
+.jy .jy-card{border:0;border-radius:22px;box-shadow:var(--nu-edge),var(--nu-sh-1)}
+.jy .jy-kicker{color:var(--moov-accent-700)}
+.jy .jy-secondary{background:var(--moov-white);color:var(--moov-primary-900);box-shadow:inset 0 0 0 1.5px var(--moov-primary-900)}
+.jy .jy-code,.jy .jy-net-chip{background:var(--moov-accent-50);color:var(--moov-primary-900)}
+.jy .jy-link,.jy .jy-project-code b{color:var(--moov-primary-900)}
+.jy .jy-step.is-next{border-color:var(--moov-accent-500);background:var(--moov-accent-500);color:var(--moov-primary-900);box-shadow:0 12px 24px -14px var(--moov-accent-600)}
+.jy .jy-status:not(.jy-status--down):not(.jy-status--slow){background:var(--nu-rings),var(--nu-panel);box-shadow:var(--nu-sh-2)}
+.jy .jy-status{border-radius:26px}
+.jy .jy-join-art{background:var(--nu-rings),var(--nu-panel)}
+.jy .jy-ring{border-color:color-mix(in srgb,var(--ds-white) 18%,transparent)}
+.jy .jy-check{background:var(--moov-accent-50);box-shadow:inset 0 0 0 1px var(--moov-accent-100)}
+.jy .jy-check input{accent-color:var(--moov-accent-600)}
+.jy .jy-stage.done:not(:last-child)::before{background:var(--moov-accent-500)}
+.jy .jy-stage.done .jy-stage-dot{background:var(--moov-accent-500);border-color:var(--moov-accent-500)}
+.jy .jy-cert-head{background:var(--nu-rings),var(--nu-panel)}
+.jy .jy-push-ico,.jy .jy-member-dot{background:var(--moov-accent-50);color:var(--moov-accent-700)}
+.jy .jy-auto{background:var(--moov-accent-25);border-color:var(--moov-accent-100)}
+.jy .jy-mark:not(.jy-mark--round){background:var(--moov-primary-700)}
+
+/* ---------- Connexion : panneau bleu nuit à anneaux, choix d'espace bordé de bleu nuit, bouton orange ---------- */
+.ln .ln-art{background:var(--nu-rings),radial-gradient(70% 50% at 0% 100%,color-mix(in oklab,var(--moov-accent-500) 24%,transparent) 0,transparent 70%),linear-gradient(170deg,var(--moov-primary-800) 0%,var(--moov-primary-900) 60%)}
+.ln .ln-art h1 em{color:var(--moov-accent-500)}
+.ln .ln-role.on{border-color:var(--moov-primary-900);background:var(--moov-white);box-shadow:0 0 0 4px var(--moov-accent-50)}
+.ln .ln-role-icon{background:var(--moov-accent-50);color:var(--moov-accent-700);box-shadow:inset 0 0 0 1px var(--moov-accent-100)}
+.ln .ln-role.on .ln-role-icon{background:var(--moov-accent-500);color:var(--moov-primary-900);box-shadow:none}
+.ln :is(.j-button.primary,.j-connect-bottom>.j-button){border:0;background:var(--moov-accent-500);background-image:none;color:var(--moov-primary-900);font-weight:700;box-shadow:0 10px 22px -12px var(--moov-accent-600)}
+.ln :is(.j-button.primary,.j-connect-bottom>.j-button):hover:not(:disabled){background:var(--moov-accent-600);color:var(--moov-primary-900)}
+
+/* ---------- Accueil public : boutons bleu nuit et orange, bloc « équipe Moov » bleu nuit à anneaux ---------- */
+.lp .lp-btn.primary{background:var(--moov-primary-900);color:var(--ds-white);box-shadow:0 10px 24px -12px var(--moov-primary-900)}
+.lp .lp-btn.primary:hover{background:var(--moov-primary-800)}
+.lp .lp-hero h1 em{background:linear-gradient(100deg,var(--moov-accent-700),var(--moov-accent-500));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lp .lp-team{background:var(--nu-rings),var(--nu-panel)}
+.lp .lp-dash-kpis div.on{background:var(--moov-accent-500);color:var(--moov-primary-900)}
+.lp .lp-dash-bars i.on{background:var(--moov-accent-500)}
+.lp .lp-phone-tabs .on{color:var(--moov-primary-900)}
 
 @media (prefers-reduced-motion:reduce){
- .noc .oc-command .oc-metric,.noc :is(.oc-button.primary,.n-button.primary,.gs-btn.is-primary,.gs-btn.primary),.tv-root .tv-btn.primary,.jy--regie .jy-primary{transition:none}
+ .noc .oc-command .oc-metric,.noc :is(.oc-button.primary,.n-button.primary,.gs-btn.is-primary,.gs-btn.primary),.tv-root .tv-btn.primary,.jy .jy-primary:not(.jy-primary--light){transition:none}
  .noc .oc-command .oc-metric:hover{transform:none}
 }
