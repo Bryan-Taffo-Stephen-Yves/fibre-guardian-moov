@@ -1,0 +1,380 @@
+/* « Nuit » : la version 1 choisie par l'équipe le 9 décembre 2026, d'après la maquette « Max it » transposée chez Moov.
+   L'idée : un en-tête bleu nuit avec une lueur orange, le décor de la maison (poteau → câble → box Wi-Fi → ondes → maison),
+   des cartes blanches qui chevauchent l'en-tête, des tuiles d'icônes pêche, une barre du bas en pilule bleu nuit
+   dont l'onglet actif s'élargit en orange, des boutons orange au texte bleu nuit.
+   Chargé en tout dernier, après eclat.css. Couleurs = variables --moov-* uniquement. Habit seulement : aucune logique.
+   Typo : Inter (fonts/), serrée sur les gros chiffres. Rayons : cartes 22 px, tuiles 15 px, pilules rondes. */
+
+/* ---------- Jetons ---------- */
+.journey[data-espace=client]{
+ --nu-night:var(--moov-primary-900);
+ --nu-night-2:var(--moov-primary-800);
+ --nu-orange:var(--moov-accent-500);
+ --nu-orange-deep:var(--moov-accent-600);
+ --nu-peach:var(--moov-accent-50);
+ --nu-peach-2:var(--moov-accent-100);
+ --nu-spring:cubic-bezier(.32,.72,0,1);
+ --nu-out:cubic-bezier(.16,1,.3,1);
+ --nu-sh-1:0 1px 2px color-mix(in srgb,var(--moov-primary-900) 6%,transparent),0 6px 18px color-mix(in srgb,var(--moov-primary-900) 7%,transparent);
+ --nu-sh-2:0 2px 6px color-mix(in srgb,var(--moov-primary-900) 8%,transparent),0 18px 40px color-mix(in srgb,var(--moov-primary-900) 14%,transparent);
+ --nu-hero:radial-gradient(70% 60% at 0% 100%,color-mix(in oklab,var(--moov-accent-500) 26%,transparent) 0,transparent 70%),
+  linear-gradient(170deg,var(--moov-primary-800) 0%,var(--moov-primary-900) 58%);
+ /* Les anneaux de la maquette : bleu ciel, orange, bleu clair, en bas à droite des en-têtes */
+ --nu-rings:radial-gradient(circle at 106% 118%,transparent 0 58px,var(--moov-sky-300) 58.5px 64px,transparent 64.5px 74px,var(--moov-accent-500) 74.5px 80px,transparent 80.5px 90px,color-mix(in srgb,var(--moov-primary-300) 70%,transparent) 90.5px 96px,transparent 96.5px);
+ --ec-paper:var(--moov-neutral-50);
+ --ec-display:var(--ds-font);
+ --fg-font-display:var(--ds-font);--ds-font-display:var(--ds-font);
+ --ec-r:22px;
+ --ec-edge:0 0 0 1px color-mix(in srgb,var(--moov-primary-900) 5%,transparent);
+ --ec-lift-1:var(--ec-edge),var(--nu-sh-1);
+ --ec-lift-2:var(--ec-edge),var(--nu-sh-1);
+ --ec-lift-3:var(--nu-sh-2);
+ --ec-rim:0 0 0 0 transparent;
+ --nu-panel:radial-gradient(70% 60% at 0% 100%,color-mix(in oklab,var(--moov-accent-500) 24%,transparent) 0,transparent 70%),
+  linear-gradient(180deg,var(--moov-primary-900) 0%,var(--moov-primary-900) 35%,var(--moov-primary-800) 100%);
+ --ec-night:var(--nu-rings),var(--nu-panel);
+}
+.journey[data-espace=client] :is(h1,h2,h3){font-family:var(--ds-font);letter-spacing:-.02em}
+
+/* ---------- L'en-tête de l'accueil : bleu nuit, lueur orange en bas à gauche ---------- */
+.journey[data-espace=client] .ae-hero{border-radius:0;padding-bottom:18px;background:var(--nu-hero);box-shadow:none}
+.journey[data-espace=client] .ae-hero.ae-jour:not(.ae-down){background:
+  radial-gradient(70% 60% at 0% 100%,color-mix(in oklab,var(--moov-accent-500) 22%,transparent) 0,transparent 70%),
+  linear-gradient(170deg,var(--moov-primary-600) 0%,var(--moov-primary-800) 70%)}
+.journey[data-espace=client] .ae-hero.ae-down{background:
+  radial-gradient(70% 60% at 0% 100%,color-mix(in oklab,var(--moov-danger-500) 30%,transparent) 0,transparent 70%),
+  linear-gradient(170deg,var(--moov-neutral-800) 0%,var(--moov-primary-900) 60%)}
+
+/* Bonjour : avatar cerclé d'orange, nom, date ; cloche et badge Démo en verre */
+.journey[data-espace=client] .ae-top{gap:12px}
+.journey[data-espace=client] .ae-face{width:48px;height:48px;box-shadow:0 0 0 2px var(--moov-accent-500),0 6px 14px -6px color-mix(in srgb,var(--moov-black) 60%,transparent)}
+.journey[data-espace=client] .ae-face>*{width:100%;height:100%}
+.journey[data-espace=client] .ae-hi strong{font:700 19px/1.15 var(--ds-font);letter-spacing:-.015em}
+.journey[data-espace=client] .ae-hi small{font-size:13px;color:var(--moov-primary-200)}
+.journey[data-espace=client] .ae-bell{width:44px;height:44px}
+.journey[data-espace=client] .ae-bell,.journey[data-espace=client] .ae-top-actions .fg-demo-badge{min-height:44px;
+ background:color-mix(in srgb,var(--ds-white) 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ds-white) 14%,transparent)}
+
+/* Le débit : petite étiquette en capitales, gros chiffre serré, puis une pastille de verre */
+.journey[data-espace=client] .ae-speed{gap:2px;padding:6px 0 14px 2px;max-width:none}
+.journey[data-espace=client] .ae-label{gap:7px;font:700 11px/1.2 var(--ds-font);letter-spacing:.09em;text-transform:uppercase;color:var(--moov-primary-200)}
+.journey[data-espace=client] .ae-dot{width:7px;height:7px}
+.journey[data-espace=client] .ae-num{gap:6px;margin:2px 0 0 -2px;align-items:baseline}
+.journey[data-espace=client] .ae-num strong{font:800 58px/1 var(--ds-font);font-variation-settings:normal;letter-spacing:-.045em;text-shadow:none}
+.journey[data-espace=client] .ae-num small{font:600 17px var(--ds-font);color:var(--moov-primary-200)}
+.journey[data-espace=client] .ae-state{margin-top:4px;font:600 15px/1.3 var(--ds-font);letter-spacing:-.005em;max-width:16ch}
+.journey[data-espace=client] .ae-pill{margin-top:10px;min-height:34px;padding:0 10px 0 12px;font:650 12.5px/1 var(--ds-font);
+ background:color-mix(in srgb,var(--ds-white) 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ds-white) 14%,transparent);
+ -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.journey[data-espace=client] .ae-pill::before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:var(--moov-success-300);box-shadow:0 0 0 3px color-mix(in srgb,var(--moov-success-300) 25%,transparent)}
+.journey[data-espace=client] .ae-hero.ae-slow .ae-pill::before{background:var(--moov-accent-500);box-shadow:0 0 0 3px color-mix(in srgb,var(--moov-accent-500) 25%,transparent)}
+.journey[data-espace=client] .ae-hero.ae-down .ae-pill::before{background:var(--moov-danger-300);box-shadow:0 0 0 3px color-mix(in srgb,var(--moov-danger-300) 25%,transparent)}
+.journey[data-espace=client] .ae-hero.ae-wait .ae-pill::before{background:var(--moov-primary-200);box-shadow:none}
+
+/* ---------- Le décor : poteau → câble → box Wi-Fi → ondes → maison (scene-maison.js) ---------- */
+.journey[data-espace=client] .fs-wrap::before{display:none}
+.journey[data-espace=client] .fs-wrap::after{display:none}
+.journey[data-espace=client] .fs-scene{right:-10px;bottom:90px;width:262px;height:auto;min-width:0;overflow:visible;-webkit-mask-image:none;mask-image:none}
+.fs-stars circle{fill:var(--ds-white);opacity:.5;animation:fs-twinkle 3.6s ease-in-out infinite}
+.fs-moon{fill:var(--moov-accent-100);filter:drop-shadow(0 0 8px var(--moov-accent-200))}
+:root[data-mode=dark] .fs-moon{fill:var(--moov-accent-200)}
+.fs-hill-back{fill:var(--moov-primary-700)}
+.fs-hill{fill:var(--moov-primary-800)}
+.ae-jour .fs-hill-back{fill:var(--moov-primary-700)}
+.ae-jour .fs-hill{fill:var(--moov-primary-800)}
+.ae-down .fs-hill-back{fill:color-mix(in oklab,var(--moov-primary-800) 70%,var(--moov-neutral-800))}
+.ae-down .fs-hill{fill:var(--moov-primary-900)}
+.fs-spill-in{stop-color:var(--moov-accent-200);stop-opacity:.5}
+.fs-palm-trunk{fill:none;stroke:var(--moov-accent-800);stroke-width:5;stroke-linecap:round}
+.fs-leaf{fill:var(--moov-success-700)}
+.fs-leaf-dark{fill:var(--moov-success-500)}
+.fs-palm{transform-origin:150px 214px;animation:fs-sway 7s ease-in-out infinite}
+.fs-front{fill:var(--moov-primary-25)}
+.fs-side{fill:var(--moov-primary-200)}
+.fs-roof{fill:var(--ds-white)}
+.fs-roof-edge{fill:var(--moov-neutral-200)}
+.fs-roof-edge-side{fill:var(--moov-primary-300)}
+.fs-window{filter:drop-shadow(0 0 6px var(--moov-accent-500));animation:nu-glow 3s var(--nu-out) infinite}
+@keyframes nu-glow{0%,55%{filter:drop-shadow(0 0 5px var(--moov-accent-500))}72%{filter:drop-shadow(0 0 14px var(--moov-accent-500))}100%{filter:drop-shadow(0 0 5px var(--moov-accent-500))}}
+.fs-frame{fill:none;stroke:var(--ds-white);stroke-opacity:.75;stroke-width:2}
+.fs-mullion{stroke:var(--moov-accent-100);stroke-width:1.6}
+.fs-door{fill:var(--moov-primary-700)}
+.fs-pole-shaft,.fs-pole-bar{fill:var(--moov-neutral-300)}
+.fs-pole-box{fill:var(--moov-neutral-100)}
+.fs-pole-led{fill:var(--moov-accent-500)}
+.fs-cable{fill:none;stroke:var(--moov-neutral-400);stroke-width:2;stroke-linecap:round}
+/* La lumière part du poteau, descend le câble et entre dans la box ; la box clignote quand elle arrive, puis les ondes partent */
+.fs-pulse{fill:none;stroke:var(--moov-accent-500);stroke-width:3.2;stroke-linecap:round;stroke-dasharray:18 200;
+ filter:drop-shadow(0 0 4px var(--moov-accent-500));animation:nu-run 3s linear infinite}
+@keyframes nu-run{0%{stroke-dashoffset:18;opacity:1}38%{stroke-dashoffset:-100;opacity:1}39%,100%{stroke-dashoffset:-100;opacity:0}}
+.fs-router-base{fill:var(--moov-neutral-400)}
+.fs-ant{fill:none;stroke:var(--moov-neutral-200);stroke-width:2.4;stroke-linecap:round}
+.fs-ant-tip{fill:var(--moov-neutral-200)}
+.fs-router-top{fill:var(--ds-white)}
+.fs-router-side{fill:var(--moov-neutral-200)}
+.fs-router-front{fill:var(--moov-neutral-50)}
+.fs-router-stripe{fill:var(--moov-accent-500)}
+.fs-led{fill:var(--moov-success-300);animation:nu-led 3s linear infinite}
+.fs-led-2{animation-delay:.12s}
+@keyframes nu-led{0%,38%{opacity:1}42%{opacity:.25}46%{opacity:1}50%{opacity:.25}54%,100%{opacity:1}}
+.fs-arc{fill:none;stroke:var(--ds-white);stroke-width:2.6;stroke-linecap:round;opacity:0;filter:drop-shadow(0 0 3px var(--moov-sky-300));animation:nu-wave 3s var(--nu-out) infinite}
+.fs-arc-2{animation-delay:.16s}.fs-arc-3{animation-delay:.32s}
+@keyframes nu-wave{0%,38%{opacity:0;transform:translateX(4px)}50%{opacity:1;transform:none}82%,100%{opacity:0;transform:translateX(-4px)}}
+/* En sombre, la maison et la box gardent leurs vraies couleurs claires (les gris et bleus clairs sont inversés en sombre) */
+:root[data-mode=dark] .journey[data-espace=client] .fs-scene{
+ --moov-neutral-50:var(--ds-white);--moov-neutral-100:color-mix(in srgb,var(--ds-white) 92%,var(--moov-primary-200));
+ --moov-neutral-200:color-mix(in srgb,var(--ds-white) 82%,var(--moov-primary-300));--moov-neutral-300:color-mix(in srgb,var(--ds-white) 70%,var(--moov-primary-300));
+ --moov-neutral-400:color-mix(in srgb,var(--ds-white) 55%,var(--moov-primary-400));
+ --moov-primary-25:color-mix(in srgb,var(--ds-white) 94%,var(--moov-primary-300));--moov-primary-200:color-mix(in srgb,var(--ds-white) 55%,var(--moov-primary-400))}
+/* Ligne lente : la lumière court moins vite, la box passe à l'orange, une onde de moins */
+.ae-slow .fs-pulse{animation-duration:5s}
+.ae-slow .fs-led{fill:var(--moov-accent-500)}
+.ae-slow .fs-arc-3{display:none}
+/* En attente : le décor se repose */
+.ae-wait .fs-pulse,.ae-wait .fs-arc,.ae-wait .fs-led{animation-play-state:paused}
+.ae-wait .fs-pulse{opacity:.3}
+/* Panne : fenêtres éteintes, plus de lumière ni d'ondes, voyants rouges */
+.ae-down .fs-pulse,.ae-down .fs-wifi,.ae-down .fs-spill{display:none}
+.ae-down .fs-window{filter:none;animation:none}
+.ae-down .fs-led{fill:var(--moov-danger-500);animation:none}
+.ae-down .fs-pole-led{fill:var(--moov-danger-500)}
+
+/* ---------- Mes raccourcis : une carte blanche qui chevauche l'en-tête, des tuiles pêche ---------- */
+.journey[data-espace=client] .ae-acts{margin:0 0 -60px;padding:16px 6px 14px;gap:0;border-radius:22px;background:var(--moov-surface);box-shadow:var(--nu-sh-2)}
+.journey[data-espace=client] .ae-act{gap:8px;color:var(--ec-ink);font:600 12.5px/1.2 var(--ds-font)}
+.journey[data-espace=client] .ae-acts .ae-act-ico,.journey[data-espace=client] .ae-acts .ae-act:nth-child(n) .ae-act-ico{
+ width:52px;height:52px;border-radius:15px;color:var(--moov-accent-600);--ico-accent:var(--moov-primary-900);--ico-fill:.14;
+ background:var(--moov-accent-50);box-shadow:inset 0 0 0 1px var(--moov-accent-100);
+ transition:transform .35s var(--nu-spring),background-color .2s}
+.journey[data-espace=client] .ae-acts .ae-act-ico .fgi{filter:none}
+.journey[data-espace=client] .ae-acts .ae-act:active .ae-act-ico{transform:scale(.92);background:var(--moov-accent-100)}
+@media(hover:hover){.journey[data-espace=client] .ae-acts .ae-act:hover .ae-act-ico{transform:translateY(-2px)}}
+.journey[data-espace=client] .ae-act .ae-count{top:-6px;right:-7px;box-shadow:0 0 0 2.5px var(--moov-surface)}
+
+/* ---------- La suite de l'accueil ---------- */
+.journey[data-espace=client] .ae-sheet{padding-top:58px;gap:14px}
+.journey[data-espace=client] .ac--epure :is(.ac-alert,.j-card,.ac-recent,.fp-prompt,.ae-news,.ac-where,.tq-card),
+.journey[data-espace=client] .j-main :is(.du-card,.du-metric:not(.featured),.du-history,.j-card,.ch-group,.fg-pli,.j-chat-page){border-radius:22px}
+/* Payer ma facture, Mon installation : une carte blanche, l'icône en tuile, et un rond orange pour agir */
+.journey[data-espace=client] .ae-row--dossier{border:0;border-radius:22px;background:var(--moov-surface);box-shadow:var(--ec-lift-1);padding:14px 14px 14px 16px;gap:14px}
+.journey[data-espace=client] .ae-row--dossier .ae-row-ico{width:48px;height:48px;border-radius:15px;background:var(--moov-primary-50);color:var(--moov-primary-600);--ico-accent:var(--moov-accent-500)}
+.journey[data-espace=client] .ae-row--dossier .ae-row-txt strong{font:700 16px/1.25 var(--ds-font);letter-spacing:-.01em;color:var(--ec-ink)}
+.journey[data-espace=client] .ae-row--dossier .ae-row-txt small{font-size:13.5px;color:var(--ec-muted)}
+.journey[data-espace=client] .ae-row--dossier>svg:last-child{box-sizing:content-box;width:18px;height:18px;padding:10px;border-radius:50%;
+ background:var(--moov-accent-500);color:var(--moov-primary-900);box-shadow:0 8px 16px -8px var(--moov-accent-600);transition:transform .3s var(--nu-spring)}
+.journey[data-espace=client] .ae-row--dossier:active>svg:last-child{transform:scale(.9)}
+.journey[data-espace=client] .ae-row:active{transform:scale(.985)}
+
+/* Changer de forfait : le bandeau « offre du moment », orange, texte bleu nuit, rond bleu nuit */
+.journey[data-espace=client] .ae-row--dark{position:relative;overflow:hidden;padding:18px 16px;border-radius:22px;color:var(--moov-primary-900);
+ background:radial-gradient(circle at 100% 50%,color-mix(in srgb,var(--ds-white) 14%,transparent) 0 92px,transparent 92.5px),linear-gradient(110deg,var(--moov-accent-500),var(--moov-accent-600));
+ box-shadow:0 12px 26px -14px var(--moov-accent-600)}
+.journey[data-espace=client] .ae-row--dark .ae-row-txt strong{font:800 18px/1.2 var(--ds-font);letter-spacing:-.02em;color:var(--moov-primary-900)}
+.journey[data-espace=client] .ae-row--dark .ae-row-txt small{color:color-mix(in srgb,var(--moov-primary-900) 80%,transparent)}
+.journey[data-espace=client] .ae-row--dark .ae-row-ico{background:var(--moov-primary-900);color:var(--ds-white);box-shadow:none}
+
+/* Services : une seule carte blanche, des tuiles pêche toutes pareilles, le nom dessous */
+.journey[data-espace=client] .ac--epure .ac-services{padding:16px 14px 12px;border-radius:22px;background:var(--moov-surface);box-shadow:var(--ec-lift-1)}
+.journey[data-espace=client] .ac--epure :is(.ac-services-head h2,.ac-recent-head h2,.tq-head h2){font:700 17px/1.2 var(--ds-font);letter-spacing:-.01em;color:var(--ec-ink)}
+.journey[data-espace=client] .ac--epure .ac-more{color:var(--moov-primary);font-weight:650;font-size:14px}
+.journey[data-espace=client] .ac--epure .ac-svc-grid{gap:6px 4px}
+.journey[data-espace=client] .ac .ac-svc,.journey[data-espace=client] .ac .ac-svc-grid .ap-call-button,.journey[data-espace=client] .ac .ac-svc:is(.ac-svc--sky,.ac-svc--orange,.ac-svc--green,.ac-svc--blue){
+ --t:var(--moov-accent-600);--fg:var(--moov-accent-600);background:transparent;box-shadow:none;border:0;border-radius:16px;padding:6px 2px 8px;gap:8px}
+.journey[data-espace=client] .ac .ac-svc .ac-svc-ico,.journey[data-espace=client] .ac .ac-svc-grid .ap-call-button .ac-svc-ico{
+ width:52px;height:52px;border-radius:15px;color:var(--moov-accent-600);--ico-accent:var(--moov-primary-900);--ico-fill:.14;
+ background:var(--moov-accent-50);box-shadow:inset 0 0 0 1px var(--moov-accent-100);transition:transform .35s var(--nu-spring)}
+.journey[data-espace=client] .ac .ac-svc-grid .ap-call-button>svg{width:52px;height:52px;padding:15px;border-radius:15px;color:var(--moov-accent-600);background:var(--moov-accent-50);box-shadow:inset 0 0 0 1px var(--moov-accent-100)}
+.journey[data-espace=client] .ac .ac-svc-grid .ap-call-button>span{color:var(--ec-ink);font:600 12.5px/1.25 var(--ds-font)}
+.journey[data-espace=client] .ac .ac-svc .ac-svc-txt,:root:not([data-mode=dark]) .journey[data-espace=client] .ac .ac-svc .ac-svc-txt{color:var(--ec-ink);font:600 12.5px/1.25 var(--ds-font)}
+@media(hover:hover){.journey[data-espace=client] .ac .ac-svc:hover{transform:none;box-shadow:none}.journey[data-espace=client] .ac .ac-svc:hover .ac-svc-ico{transform:translateY(-2px)}}
+.journey[data-espace=client] .ac .ac-svc:active{transform:none}
+.journey[data-espace=client] .ac .ac-svc:active .ac-svc-ico{transform:scale(.92);background:var(--moov-accent-100)}
+
+/* Derniers messages : tuiles d'icônes pêche, étiquette « Nouveau » orange */
+.journey[data-espace=client] .ac--epure .ac-recent{padding:16px 14px 8px}
+.journey[data-espace=client] .ac--epure .ac-recent-ico{border-radius:13px}
+.journey[data-espace=client] .ac--epure .ac-recent-tag.new{background:var(--moov-accent-500);color:var(--moov-primary-900);font-weight:700}
+
+/* Boutons principaux : orange plein, texte bleu nuit (lisible), légère ombre orange */
+.journey[data-espace=client] .j-main :is(.j-button.primary,.rf-submit,.ch-cta),.mm-overlay .mm-pay,
+.journey[data-espace=client] .ac--epure .ac-go:not(.ghost):not(.soft),.journey[data-espace=client] .ac--epure .j-button.primary{
+ min-height:50px;border:0;border-radius:16px;background:var(--moov-accent-500);background-image:none;color:var(--moov-primary-900);
+ font:700 15.5px/1 var(--ds-font);letter-spacing:-.005em;box-shadow:0 10px 22px -12px var(--moov-accent-600);transition:transform .25s var(--nu-spring),background-color .2s}
+.journey[data-espace=client] .j-main :is(.j-button.primary,.rf-submit,.ch-cta)::before,.mm-overlay .mm-pay::before,.journey[data-espace=client] .ac--epure .ac-go:not(.ghost):not(.soft)::before{display:none}
+.journey[data-espace=client] .j-main :is(.j-button.primary,.rf-submit,.ch-cta):active,.mm-overlay .mm-pay:active,.journey[data-espace=client] .ac--epure .ac-go:not(.ghost):not(.soft):active{transform:scale(.97);background:var(--moov-accent-600);box-shadow:0 4px 10px -6px var(--moov-accent-600)}
+.journey[data-espace=client] .j-main :is(.j-button.primary,.rf-submit,.ch-cta) svg,.mm-overlay .mm-pay svg{color:currentColor}
+
+/* ---------- La barre du bas du téléphone : une pilule bleu nuit ; l'onglet actif s'élargit en orange et montre son nom ---------- */
+@media(max-width:760px){
+ .journey[data-espace=client] .j-navigation:not([data-open=true]){
+  left:16px;right:16px;width:auto;max-width:440px;margin:0 auto;bottom:calc(14px + env(safe-area-inset-bottom));height:auto;
+  padding:8px;border:0;border-radius:32px;background:var(--moov-primary-900);
+  box-shadow:0 10px 30px color-mix(in srgb,var(--moov-primary-900) 35%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-group:first-of-type{display:flex;align-items:center;justify-content:space-between;gap:2px}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button,
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n){
+  flex:0 0 auto;width:auto;flex-direction:row;justify-content:flex-start;gap:0;overflow:hidden;max-width:48px;min-width:48px;height:48px;min-height:48px;
+  padding:0 13px;border-radius:24px;background:transparent;color:var(--moov-primary-200);
+  transition:max-width .45s var(--nu-spring),padding .45s var(--nu-spring),background-color .3s,color .3s}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n) svg{
+  flex:none;box-sizing:border-box;width:22px;height:22px;margin:0;padding:0;border-radius:0;background:none;box-shadow:none;color:currentColor;animation:none;
+  --ico-accent:currentColor;--ico-fill:.12}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n) span{flex:none;margin-left:8px;opacity:0;
+  font:700 14px/1 var(--ds-font)!important;letter-spacing:-.01em;white-space:nowrap;transition:opacity .25s}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n).active{
+  max-width:150px;padding:0 18px 0 14px;background:var(--moov-accent-500);color:var(--moov-primary-900)}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n).active svg{--ico-accent:var(--moov-primary-900);--ico-fill:.2;background:none;box-shadow:none;animation:none}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n).active span{opacity:1;transition:opacity .3s .12s}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n)::after{display:none}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n):active{transform:scale(.94)}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n):focus-visible{outline:2px solid var(--moov-accent-500);outline-offset:2px}
+
+ /* En-tête des autres pages (Appareils, Guardian, Messages, Compte) : bleu nuit franc */
+ .journey[data-espace=client] .j-header,.journey[data-espace=client][data-view] .j-header{background:var(--moov-primary-900);border:0;box-shadow:none}
+ .journey[data-espace=client] .j-header .j-breadcrumb strong{font:700 20px/1.15 var(--ds-font);letter-spacing:-.02em}
+}
+
+/* Petits téléphones : la pilule se resserre pour que les cinq onglets tiennent toujours */
+@media(max-width:400px){
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n){max-width:44px;min-width:44px;height:46px;min-height:46px;padding:0 11px}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n).active{max-width:140px;padding:0 14px 0 12px}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n) span{font-size:13.5px!important}
+}
+@media(max-width:340px){
+ .journey[data-espace=client] .j-navigation:not([data-open=true]){left:10px;right:10px;padding:6px}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n){max-width:42px;min-width:42px;padding:0 10px}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n).active{padding:0 12px 0 10px}
+ .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n) span{margin-left:6px;font-size:13px!important}
+}
+
+/* ---------- Les en-têtes de page et la carte « en ce moment » : la nuit, avec les anneaux ---------- */
+.journey[data-espace=client] .device-usage .du-heading,.journey[data-espace=client] .ch-profile{background:var(--ec-night);box-shadow:var(--nu-sh-2)}
+.journey[data-espace=client] .j-main .du-metric.featured,.journey[data-espace=client][data-view=devices] .j-main .du-metric.featured{background:var(--nu-panel)!important;box-shadow:var(--nu-sh-2)}
+.journey[data-espace=client] :is(.device-usage .du-heading,.ch-profile,.ae-hero .fs-wrap)::after{display:none}
+.journey[data-espace=client] .ch-plan{background:color-mix(in srgb,var(--ds-white) 8%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ds-white) 14%,transparent)}
+.journey[data-espace=client] .j-main .du-metric strong{font-family:var(--ds-font);font-weight:800;letter-spacing:-.04em}
+
+/* Titres de page : Inter serré, bleu nuit */
+.journey[data-espace=client] .j-inbox .j-heading h1{font:800 30px/1.05 var(--ds-font);letter-spacing:-.035em}
+.journey[data-espace=client] .j-main .ch-section-title{font:700 19px/1.15 var(--ds-font);letter-spacing:-.015em}
+
+/* Interrupteurs (Écrire / Parler, Toutes / Non lues) : le choisi en blanc, posé */
+.journey[data-espace=client] .j-main :is(.j-guardian-modes,.du-tabs){border-radius:16px;background:var(--moov-neutral-100);box-shadow:none}
+.journey[data-espace=client] .j-main :is(.j-guardian-modes,.du-tabs) :is(button,[role=tab]){border-radius:12px}
+.journey[data-espace=client] .j-main .j-guardian-modes .is-on,.journey[data-espace=client] .j-main .du-tabs :is(.active,[aria-selected=true],[aria-pressed=true]){
+ background:var(--moov-surface);color:var(--ec-ink);box-shadow:var(--nu-sh-1)}
+
+/* Filtres « Toutes / Non lues », onglets des offres : le choisi en bleu nuit */
+:root:not([data-mode=dark]) .journey[data-espace=client] .j-main :is(.du-tabs>button.active,.du-tabs>button[aria-pressed=true],.j-offers-tabs>[aria-selected=true]){
+ background:var(--moov-primary-900);color:var(--ds-white);box-shadow:0 6px 14px -8px color-mix(in srgb,var(--moov-primary-900) 60%,transparent)}
+
+/* Messages non lus : un point orange, un fond à peine pêche */
+:root:not([data-mode=dark]) .journey[data-espace=client] .j-main .j-inbox-item.unread{background:linear-gradient(120deg,var(--moov-accent-25),var(--moov-surface) 60%);box-shadow:var(--ec-lift-2)}
+
+/* Mon compte : les cases en tuiles pêche */
+.journey[data-espace=client] .ch-account .ch-group .ch-row-icon,
+:root:not([data-mode=dark]) .journey[data-espace=client] .ch-group .ch-row:nth-of-type(n) .ch-row-icon{
+ border-radius:14px;background:var(--moov-accent-50);color:var(--moov-accent-600);--ico-accent:var(--moov-primary-900);box-shadow:inset 0 0 0 1px var(--moov-accent-100)}
+.journey[data-espace=client] .j-main .ch-pay-more{border-radius:16px;background:var(--moov-primary-900);background-image:none}
+
+.mm-overlay{--nu-spring:cubic-bezier(.32,.72,0,1);--nu-out:cubic-bezier(.16,1,.3,1);
+ --nu-sh-1:0 1px 2px color-mix(in srgb,var(--moov-primary-900) 6%,transparent),0 6px 18px color-mix(in srgb,var(--moov-primary-900) 7%,transparent)}
+/* ---------- Le paiement : une feuille blanche, l'opérateur choisi cerclé d'orange ---------- */
+.mm-overlay .mm-sheet{border-radius:28px 28px 0 0}
+@media(min-width:761px){.mm-overlay .mm-sheet{border-radius:28px}}
+.mm-overlay .mm-sheet{overflow:hidden}
+.mm-overlay .mm-amount{font:800 40px/1.05 var(--ds-font);letter-spacing:-.04em}
+.mm-overlay .mm-merchant-ico{border-radius:15px;background:var(--moov-accent-500);color:var(--moov-primary-900)}
+.mm-overlay .mm-recap{border:0;border-radius:16px;background:var(--moov-neutral-50)}
+.mm-overlay .mm-op{border-radius:16px;transition:box-shadow .2s,background-color .2s}
+.mm-overlay .mm-op.is-on{border-color:transparent;background:var(--moov-accent-25);box-shadow:inset 0 0 0 2px var(--moov-accent-500);color:var(--moov-primary-900)}
+.mm-overlay .mm-op input{accent-color:var(--moov-accent-500)}
+.mm-overlay .mm-field input:focus{border-color:var(--moov-accent-500);box-shadow:0 0 0 3px color-mix(in srgb,var(--moov-accent-500) 25%,transparent)}
+
+/* ---------- Paiement réussi : fond clair, des anneaux qui s'allument autour d'un rond orange, puis le reçu ---------- */
+.mm-overlay--center:has(.mm-success){background:var(--moov-neutral-50)}
+.mm-overlay .mm-success{color:var(--moov-primary-900);gap:10px}
+.mm-overlay .mm-success h2{color:var(--moov-primary-900);font:800 26px/1.15 var(--ds-font);letter-spacing:-.03em;text-wrap:balance}
+.mm-overlay .mm-success>p{color:var(--moov-neutral-600)}
+.mm-overlay .mm-success .mm-ok-kicker{color:var(--moov-accent-700);font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:12px}
+.mm-overlay .mm-success .mm-check{position:relative;width:92px;height:92px;margin:58px auto 56px;border-radius:50%;background:var(--moov-accent-500);color:var(--moov-primary-900);
+ box-shadow:0 14px 30px -10px var(--moov-accent-600);animation:nu-pop .6s .1s var(--nu-spring) both}
+.mm-overlay .mm-success .mm-check svg{color:var(--moov-primary-900)}
+.mm-overlay .mm-success .mm-check::before,.mm-overlay .mm-success .mm-check::after{content:'';position:absolute;border-radius:50%;pointer-events:none;border:0}
+.mm-overlay .mm-success .mm-check::before{inset:0;background:none;box-shadow:0 0 0 15px var(--moov-accent-50),0 0 0 21px var(--moov-neutral-50),0 0 0 26px var(--moov-sky-300),0 0 0 32px var(--moov-neutral-50),0 0 0 37px var(--moov-accent-200),0 0 0 43px var(--moov-neutral-50),0 0 0 48px var(--moov-primary-200);
+ z-index:-1;animation:nu-rings .9s .15s var(--nu-out) both}
+.mm-overlay .mm-success .mm-check::after{display:none}
+@keyframes nu-pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes nu-rings{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.mm-overlay .mm-success .mm-recap{border:0;border-radius:22px;background:var(--moov-surface);color:var(--moov-primary-900);box-shadow:var(--nu-sh-1)}
+.mm-overlay .mm-success .mm-pay{background:var(--moov-accent-500);color:var(--moov-primary-900)}
+.mm-overlay .mm-success .mm-cancel{color:var(--moov-primary-600)}
+.mm-overlay .mm-success .mm-burst i{background:var(--moov-accent-500)}
+.mm-overlay .mm-success .mm-burst i:nth-child(3n){background:var(--moov-primary-500)}
+.mm-overlay .mm-success .mm-receipt-btn{border-color:transparent;background:var(--moov-surface);color:var(--moov-primary-900);box-shadow:var(--nu-sh-1)}
+.mm-overlay .mm-success .mm-receipt-btn:hover{background:var(--moov-accent-25)}
+.mm-overlay .mm-success .mm-receipt-note{color:var(--moov-neutral-600)}
+:root[data-mode=dark] .mm-overlay--center:has(.mm-success){background:var(--dk-page)}
+:root[data-mode=dark] .mm-overlay .mm-success :is(h2,.mm-recap,.mm-receipt-btn){color:var(--moov-ink)}
+:root[data-mode=dark] .mm-overlay .mm-success .mm-check::before{
+ box-shadow:0 0 0 15px color-mix(in srgb,var(--moov-accent-500) 20%,var(--dk-page)),0 0 0 21px var(--dk-page),0 0 0 26px var(--moov-sky-300),0 0 0 32px var(--dk-page),0 0 0 37px var(--moov-accent-500),0 0 0 43px var(--dk-page),0 0 0 48px var(--moov-primary-400)}
+:root[data-mode=dark] .mm-overlay .mm-success .mm-pay{background:var(--moov-accent-500);color:var(--moov-primary-900)}
+
+/* ---------- Grand écran : le même soir en bandeau, la barre de gauche en bleu nuit ---------- */
+@media(min-width:761px){
+ .journey[data-espace=client] .ae-hero,.journey[data-espace=client] .ae-hero:is(.ae-ok,.ae-slow,.ae-wait){border-radius:28px;background:var(--nu-hero);box-shadow:var(--nu-sh-2)}
+ .journey[data-espace=client] .ae-hero.ae-jour:not(.ae-down){border-radius:28px}
+ .journey[data-espace=client] .ae-hero.ae-down{border-radius:28px}
+ .journey[data-espace=client] .ae-speed{padding:0}
+ .journey[data-espace=client] .ae-num strong{font-size:80px}
+ .journey[data-espace=client] .fs-scene{right:3%;bottom:0;width:min(46%,520px)}
+ .journey[data-espace=client] .ae-acts{margin:6px 0 0;padding:14px 8px 12px;background:var(--moov-surface)}
+ .journey[data-espace=client] .ae-sheet{padding-top:0}
+
+ .journey[data-espace=client] .j-navigation{background:var(--moov-primary-900);border-right:0;color:var(--moov-primary-200)}
+ .journey[data-espace=client] .j-navigation .j-sidebar-brand,.journey[data-espace=client] .j-navigation .j-sidebar-brand>span,.journey[data-espace=client] .j-navigation .j-sidebar-brand strong{color:var(--ds-white)}
+ .journey[data-espace=client] .j-navigation .j-sidebar-brand small,.journey[data-espace=client] .j-navigation .j-nav-label{color:var(--moov-primary-200)}
+ .journey[data-espace=client] .j-navigation .j-nav-button{border-radius:22px;color:var(--moov-primary-100)}
+ .journey[data-espace=client] .j-navigation .j-nav-button svg{color:var(--moov-primary-200);--ico-accent:var(--moov-accent-500)}
+ .journey[data-espace=client] .j-navigation .j-nav-button:hover:not(.active){background:color-mix(in srgb,var(--ds-white) 8%,transparent);color:var(--ds-white)}
+ .journey[data-espace=client] .j-navigation .j-nav-button.active,.journey[data-espace=client] .j-navigation .j-nav-button.active:hover{background:var(--moov-accent-500);color:var(--moov-primary-900);font-weight:700}
+ .journey[data-espace=client] .j-navigation .j-nav-button.active svg{color:var(--moov-primary-900);--ico-accent:var(--moov-primary-900)}
+ .journey[data-espace=client] .j-navigation .j-nav-button.active::before{display:none}
+ .journey[data-espace=client] .j-navigation .j-nav-button:focus-visible{outline:2px solid var(--moov-accent-500);outline-offset:2px}
+}
+
+/* ---------- Mode sombre : la même nuit, les surfaces bleu nuit ---------- */
+:root[data-mode=dark] .journey[data-espace=client]{--ec-ink:var(--moov-ink)}
+:root[data-mode=dark] .journey[data-espace=client] .ae-hero :is(.ae-label,.ae-num small,.ae-hi small){color:color-mix(in srgb,var(--ds-white) 72%,transparent)}
+:root[data-mode=dark] .journey[data-espace=client] :is(.j-header,.ae-hero,.ch-profile,.du-heading,.du-metric.featured){
+ --nu-hero:radial-gradient(70% 60% at 0% 100%,color-mix(in oklab,var(--moov-accent-500) 22%,transparent) 0,transparent 70%),
+  linear-gradient(170deg,color-mix(in srgb,var(--moov-primary-500) 32%,var(--moov-primary-900)) 0%,var(--moov-primary-900) 58%);
+ --nu-panel:radial-gradient(70% 60% at 0% 100%,color-mix(in oklab,var(--moov-accent-500) 20%,transparent) 0,transparent 70%),
+  linear-gradient(180deg,var(--moov-primary-900) 0%,var(--moov-primary-900) 35%,color-mix(in srgb,var(--moov-primary-500) 30%,var(--moov-primary-900)) 100%);
+ --ec-night:var(--nu-rings),var(--nu-panel)}
+:root[data-mode=dark] .journey[data-espace=client] .ae-hero.ae-jour:not(.ae-down){background:var(--nu-hero)}
+:root[data-mode=dark] .journey[data-espace=client] .ae-acts,:root[data-mode=dark] .journey[data-espace=client] .ac--epure .ac-services{background:var(--dk-surface)}
+:root[data-mode=dark] .journey[data-espace=client] .ae-acts .ae-act-ico,:root[data-mode=dark] .journey[data-espace=client] .ae-acts .ae-act:nth-child(n) .ae-act-ico,
+:root[data-mode=dark] .journey[data-espace=client] .ac .ac-svc .ac-svc-ico{color:var(--moov-accent-500);--ico-accent:var(--ds-white)}
+@media(max-width:760px){
+ :root[data-mode=dark] .journey[data-espace=client] .j-navigation:not([data-open=true]){background:color-mix(in srgb,var(--moov-primary-500) 18%,var(--moov-primary-900));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ds-white) 8%,transparent),0 10px 30px color-mix(in srgb,var(--moov-black) 50%,transparent)}
+ :root[data-mode=dark] .journey[data-espace=client] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n){color:color-mix(in srgb,var(--ds-white) 62%,transparent)}
+ /* design-system.css colore l'onglet actif en sombre avec un sélecteur très fort (un #root dans :has) : on doit insister ici */
+ :root[data-mode=dark] .journey[data-espace=client][data-view] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n).active{color:var(--moov-primary-900)!important}
+ :root[data-mode=dark] .journey[data-espace=client][data-view] .j-navigation:not([data-open=true]) .j-nav-button:nth-of-type(n) svg{background:none;box-shadow:none}
+}
+@media(min-width:761px){
+ :root[data-mode=dark] .journey[data-espace=client] .j-navigation{background:color-mix(in srgb,var(--moov-primary-500) 12%,var(--moov-primary-900))}
+ :root[data-mode=dark] .journey[data-espace=client] .j-navigation .j-nav-button{color:color-mix(in srgb,var(--ds-white) 72%,transparent)}
+ :root[data-mode=dark] .journey[data-espace=client] .j-navigation .j-nav-button.active{color:var(--moov-primary-900)!important}
+}
+
+/* ---------- Moins de mouvement : tout reste visible, rien ne bouge ---------- */
+@media(prefers-reduced-motion:reduce){
+ .fs-stars circle,.fs-palm,.fs-window,.fs-led,.fs-arc{animation:none}
+ .fs-pulse{display:none}
+ .fs-arc{opacity:.85}
+ .journey[data-espace=client] .j-navigation .j-nav-button,.journey[data-espace=client] .j-navigation .j-nav-button span,
+ .journey[data-espace=client] .ae-act-ico,.journey[data-espace=client] .ac-svc-ico{transition:none!important}
+ .mm-overlay .mm-success .mm-check,.mm-overlay .mm-success .mm-check::before{animation:none}
+}
