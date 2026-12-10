@@ -3,17 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>Boîtier Guardian</title>
+  <title>Alarme Guardian</title>
+  <meta name="theme-color" content="#0a2540">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Alarme Guardian">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="../pwa/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../pwa/apple-touch-icon.png">
   <link rel="stylesheet" href="../fonts.css">
   <link rel="stylesheet" href="../moov-theme.css">
   <link rel="stylesheet" href="boitier.css">
 </head>
 <body>
-  <main class="bx-page" data-couleur="bleu">
+  <main class="bx-page" data-couleur="bleu" data-pret="non">
     <header class="bx-top">
-      <p class="bx-marque">Fibre Guardian</p>
-      <p class="bx-compte" id="bx-compte">Boîtier de la maison</p>
+      <p class="bx-marque">Alarme Guardian</p>
+      <p class="bx-compte" id="bx-compte">Maison</p>
     </header>
 
     <section class="bx-scene" aria-label="Boîtier Guardian">
@@ -26,15 +33,18 @@
     </section>
 
     <section class="bx-etat" aria-live="polite">
-      <p class="bx-titre" id="bx-titre">Connexion au Wi-Fi…</p>
-      <p class="bx-phrase" id="bx-phrase">Le boîtier cherche le Wi-Fi de la box.</p>
+      <p class="bx-titre" id="bx-titre">Alarme Guardian</p>
+      <p class="bx-phrase" id="bx-phrase">Ce téléphone surveille la fibre de la maison et crie dès qu'il y a un souci.</p>
     </section>
 
     <div class="bx-actions">
-      <button type="button" class="bx-bouton bx-bouton--plein" id="bx-son">Activer la voix</button>
-      <button type="button" class="bx-bouton" id="bx-repeter" disabled>Répéter</button>
+      <button type="button" class="bx-bouton bx-bouton--plein" id="bx-demarrer">Démarrer l'alarme</button>
+      <button type="button" class="bx-bouton bx-bouton--plein bx-bouton--alerte" id="bx-compris" hidden>J'ai compris</button>
+      <button type="button" class="bx-bouton" id="bx-repeter" hidden>Répéter</button>
+      <button type="button" class="bx-bouton" id="bx-muet" hidden>Couper le son</button>
     </div>
-    <p class="bx-aide" id="bx-aide" hidden>Connectez-vous avec un compte client dans Fibre Guardian, puis rouvrez cette page. <a href="../">Ouvrir Fibre Guardian</a></p>
+    <p class="bx-aide" id="bx-veille" hidden>Laissez ce téléphone branché au chargeur, sur le Wi-Fi de la box. L'écran reste allumé.</p>
+    <p class="bx-aide" id="bx-aide" hidden>Connectez-vous avec un compte client dans Fibre Guardian sur ce téléphone, puis rouvrez cette page. <a href="../">Ouvrir Fibre Guardian</a></p>
   </main>
   <script src="boitier.js"></script>
 </body>

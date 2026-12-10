@@ -145,12 +145,20 @@ Render s'endort après 15 minutes : la première réponse peut prendre une minut
 
 ---
 
-## 9. Plan B le jour J
+## 9. Sans matériel : un vieux téléphone devient l'alarme (et plan B le jour J)
 
-Si le matériel lâche : ouvrir **`/codex/boitier/`** sur l'ordinateur ou le téléphone **connecté avec le compte client** (par exemple Awa).
-Même lumière, mêmes bips, même voix (bouton « Activer la voix » à toucher une fois). Il suit la Régie en direct.
+Pas encore les pièces, ou le boîtier lâche le jour J ? Un vieux téléphone fait la même chose : lumière, bips, voix, et il crie toutes les minutes tant que personne ne touche « J'ai compris ».
 
----
+1. Brancher le vieux téléphone au chargeur, le connecter au **Wi-Fi de la box** (pas aux données mobiles : sinon il ne verra pas la fibre tomber).
+2. Ouvrir **https://fibre-guardian-moov.onrender.com/codex/boitier/** dans Chrome (Android) ou Safari (iPhone).
+3. Le relier au client, au choix :
+   - se connecter d'abord dans Fibre Guardian avec le compte du client (par exemple Awa), puis rouvrir la page (valable 8 heures, parfait pour une démo) ;
+   - ou, pour un téléphone qui reste posé des jours : ouvrir l'adresse avec le jeton du boîtier à la fin, `…/codex/boitier/#jeton=LE_JETON` (le téléphone le garde, l'adresse l'efface aussitôt).
+4. **Ajouter à l'écran d'accueil** (Chrome : menu ⋮ > Ajouter à l'écran d'accueil ; iPhone : bouton Partager > Sur l'écran d'accueil), puis l'ouvrir depuis cette icône « Alarme Guardian » : plein écran, sans barre d'adresse.
+5. Toucher **Démarrer l'alarme** (le téléphone autorise alors le son et garde l'écran allumé). Monter le volume au maximum. Sur iPhone, couper le mode silencieux.
+
+Ce qu'il fait : il suit la Régie en direct comme le boîtier, et il comprend tout seul la fibre coupée (plus aucune réponse pendant 10 secondes environ).
+Limites : l'écran doit rester allumé et la page ouverte (un téléphone ne laisse pas une page crier quand elle est fermée) ; sur un iPhone plus ancien qu'iOS 16.4, régler « Verrouillage automatique : Jamais » dans Réglages > Luminosité.
 
 ## 10. Pour aller plus loin (après le concours)
 

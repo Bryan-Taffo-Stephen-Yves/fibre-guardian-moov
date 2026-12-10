@@ -42,3 +42,12 @@ body{font-family:'Inter FG',-apple-system,BlinkMacSystemFont,sans-serif;color:va
 .bx-aide a{color:var(--moov-accent-200)}
 @media (min-width:900px){.bx-objet{transform:scale(1.25)}.bx-socle{margin-top:26px;transform:scale(1.25)}.bx-scene{min-height:420px}}
 @media (prefers-reduced-motion:reduce){.bx-halo,.bx-dome{animation:none!important}.bx-page,.bx-dome{transition:none}}
+
+/* Alarme : rouge pas encore vu → tout l'écran clignote, jusqu'au toucher « J'ai compris ». */
+.bx-actions{flex-wrap:wrap}
+.bx-bouton[hidden]{display:none}
+.bx-bouton--alerte{flex-basis:100%;min-height:64px;font-size:19px;background:var(--moov-white);border-color:var(--moov-white);color:var(--moov-danger-700)}
+.bx-page[data-alerte=oui]{animation:bx-flash 1s steps(1) infinite}
+@keyframes bx-flash{50%{background:var(--moov-danger-700)}}
+.bx-page[data-pret=non] .bx-objet{opacity:.85}
+@media (prefers-reduced-motion:reduce){.bx-page[data-alerte=oui]{animation:none;background:var(--moov-danger-700)}}
