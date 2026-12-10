@@ -23,7 +23,7 @@
 #include "reglages.h"
 
 // ---- Branchements (voir le schéma du guide) ----
-const int PIN_ROUGE = 25, PIN_VERT = 26, PIN_BLEU = 27;   // module LED RGB KY-016 (broche « - » sur GND)
+const int PIN_ROUGE = 25, PIN_VERT = 26, PIN_BLEU = 27;   // LED RGB : module KY-016, ou LED seule avec une résistance 220 Ω sur chaque couleur
 const int PIN_BUZZER = 23;                                 // module buzzer actif KY-012
 const int PIN_BOUTON = 0;                                  // bouton BOOT déjà soudé sur la carte
 const int PIN_MP3_RX = 16, PIN_MP3_TX = 17;                // DFPlayer : TX → 16 ; 17 → résistance 1 kΩ → RX
@@ -47,7 +47,13 @@ unsigned long annonceA = 0, dernierTour = 0, wifiPerduDepuis = 0;
 int echecs = 0;
 
 // ---------------------------------------------------------------- lumière et son
-void lumiere(int r, int g, int b) { analogWrite(PIN_ROUGE, r); analogWrite(PIN_VERT, g); analogWrite(PIN_BLEU, b); }
+#ifndef LED_ANODE_COMMUNE
+#define LED_ANODE_COMMUNE 0   // 1 si la LED est à « anode commune » (sa longue patte va sur 3V3 au lieu de GND)
+#endif
+void lumiere(int r, int g, int b) {
+  if (LED_ANODE_COMMUNE) { r = 255 - r; g = 255 - g; b = 255 - b; }
+  analogWrite(PIN_ROUGE, r); analogWrite(PIN_VERT, g); analogWrite(PIN_BLEU, b);
+}
 void lumiereCouleur(const String& c) {
   if (c == "rouge") lumiere(255, 0, 0);
   else if (c == "orange") lumiere(255, 70, 0);

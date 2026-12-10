@@ -34,13 +34,15 @@ Bonus : si la personne a allumé « Me prévenir sur WhatsApp » dans l'applicat
 | 2 | Module lecteur MP3 **DFPlayer Mini** | ~2 000 F |
 | 3 | Carte **microSD** 1 à 8 Go | ~2 000 F |
 | 4 | **Haut-parleur** 3 W, 4 ou 8 ohms (Ø 40-50 mm) | ~1 000 F |
-| 5 | Module **LED RGB KY-016** | ~500 F |
+| 5 | Module **LED RGB KY-016**, ou une **LED RGB seule** + 3 résistances 220 Ω | 75 à 500 F |
 | 6 | Module **buzzer ACTIF KY-012** | ~500 F |
 | 7 | 1 **résistance 1 kΩ** | ~50 F |
 | 8 | **Plaque d'essai** (breadboard) 830 trous | ~1 500 F |
 | 9 | **Fils Dupont** mâle-mâle et mâle-femelle | ~1 500 F |
 | 10 | Câble USB **qui transfère les données** (pas seulement la charge) | ~1 000 F |
 | 11 | Chargeur de téléphone USB 5 V | 0 à 2 000 F |
+
+Chez Centronik (centronik.ci, vérifié le 10/12/2026) : ESP32 CIT-009 5 000 F, DFPlayer CIT-114 1 500 F, buzzer actif CIT-111 500 F, LED RGB 75 F, breadboard 830 CIT-001 1 700 F, fils mâle-mâle CIT-068 et mâle-femelle CIT-067 1 500 F chacun. Pas chez eux : haut-parleur, microSD, câble USB.
 
 Où : Centronik (Yopougon Kouté, 05 75 42 92 65), Helectro (Bingerville, 05 86 41 45 45), vendeurs d'Adjamé, Jumia (paiement à la livraison).
 
@@ -82,6 +84,9 @@ Voir l'image **`schema-branchements.svg`**. Piquer l'ESP32 à cheval sur la rain
 | DFPlayer **SPK1** et **SPK2** | les 2 fils du haut-parleur | torsader sur un fil Dupont + scotch |
 | ESP32 **D25 / D26 / D27** | LED **R / G / B** | rouge / vert / bleu |
 | LED **–** | GND | noir |
+
+**LED RGB vendue seule (4 pattes)** : la plus longue patte est la commune. Piquer la LED sur la plaque, mettre **une résistance 220 Ω** entre chaque patte de couleur (rouge, vert, bleu) et D25 / D26 / D27. La longue patte va sur **GND** (cathode commune, le cas le plus courant). Si le vendeur dit « anode commune », la longue patte va sur **3V3** et on met `LED_ANODE_COMMUNE 1` dans `reglages.h`.
+
 | ESP32 **D23** | buzzer **S** | orange |
 | ESP32 **3V3** | buzzer **+** (milieu) | rouge |
 | buzzer **–** | GND | noir |

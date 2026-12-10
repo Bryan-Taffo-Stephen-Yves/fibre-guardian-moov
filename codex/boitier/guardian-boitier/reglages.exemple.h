@@ -15,3 +15,6 @@
 
 // Volume du haut-parleur, de 0 (muet) à 30 (le plus fort).
 #define VOLUME 25
+
+// LED RGB vendue seule : 0 si « cathode commune » (longue patte sur GND, cas le plus courant), 1 si « anode commune » (longue patte sur 3V3).
+#define LED_ANODE_COMMUNE 0
