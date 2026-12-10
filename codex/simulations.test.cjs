@@ -249,7 +249,7 @@ test('arnaque : Guardian met en garde, rien ne coupe internet', () => {
   assert.match(st.notifications[0].body, /ne vous demandera jamais votre code/);
   assert.match(st.messages.at(-1).text, /arnaque/);
   assert.equal(J.snapshot(st).metrics.state, 'stable');
-  assert.equal(Object.keys(SIM.SCENES).length, 15, 'six scènes de départ + six nouvelles + la ligne suspendue + la panne qui revient + le jour du déménagement');
+  assert.equal(Object.keys(SIM.SCENES).length, 16, 'six scènes de départ + six nouvelles + la ligne suspendue + la panne qui revient + le jour du déménagement + le forfait limité en Go');
 });
 
 test('relecture jury 2 : le retard ne part que si le technicien est encore en route, avec son vrai nom', () => {
@@ -352,4 +352,20 @@ test('Régie : « Jour du déménagement » installe la fibre à la nouvelle adr
   assert.equal(s.get('SELECT segment_id FROM noc_members WHERE user_id=?', uid).segment_id, 'RIV-04');
   assert.match(J.get(s, uid).notifications[0].title, /Est-ce réglé/);
   assert.match(J.get(s, uid).messages.at(-1).text, /Bienvenue chez vous/);
+});
+
+test('forfait limité à 50 Go : l’accueil reçoit les Go utilisés et restants, la conso mesurée s’ajoute, tout part à l’arrêt', async () => {
+  const store = new Store(':memory:'); await seedDemo(store);
+  const uid = store.get('SELECT id FROM users WHERE email=?', DEMO.client.email).id, now = Date.now();
+  if (!J.get(store, uid)) J.put(store, uid, J.seed());
+  const snap = SIM.run(store, uid, {scene: 'volume'}, now);
+  assert.match(snap.notifications[0].title, /Il vous reste 8,4 Go/);
+  const st = J.get(store, uid);
+  store.run('DELETE FROM journey_usage_minutes WHERE user_id=?', uid);
+  assert.deepEqual(J.volumeOf(store, uid, st, now), {go: 50, used: 41.6, left: 8.4});
+  // Une minute à 100 Mb/s mesurée par le simulateur = 0,75 Go de plus.
+  store.run('INSERT INTO journey_usage_minutes VALUES(?,?,?,?,?)', uid, Math.floor(now / 60000) * 60000 + 60000, 60000, 0, JSON.stringify({tv: {id: 'tv', name: 'TV', bytes: 0.75e9, observedMs: 60000}}));
+  assert.deepEqual(J.volumeOf(store, uid, st, now + 120000), {go: 50, used: 42.4, left: 7.6});
+  SIM.clear(st);
+  assert.equal(J.volumeOf(store, uid, st, now), null, 'sans volume, le forfait reste illimité');
 });
