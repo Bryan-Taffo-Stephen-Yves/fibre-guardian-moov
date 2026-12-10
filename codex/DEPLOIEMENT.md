@@ -97,6 +97,23 @@ Le compte gratuit envoie environ 100 messages, un toutes les 3 secondes : le cli
 
 Comme pour la clé Claude : ces réglages ne se collent jamais dans une discussion ni dans GitHub. En local, ils peuvent aller dans `codex/.env`.
 
+## Vrais SMS quand la fibre est coupée (facultatif, Orange)
+
+Le client reçoit un vrai SMS, même sans internet : l'alerte de coupure, « le technicien est en route », puis « c'est réparé ». Ce sont les mêmes phrases que dans l'application. Le service est l'API « SMS Côte d'Ivoire » d'Orange : 145 F pour 20 SMS (une seule fois), 725 F pour 100, payés par Orange Money (#144*621#) ou par crédit, sans carte bancaire.
+
+1. Créez un compte sur developer.orange.com, puis une application dans « My apps ».
+2. Abonnez-la à « SMS Côte d'Ivoire » et achetez un pack (bouton « configure » à côté de l'abonnement).
+3. Facultatif : demandez le nom d'expéditeur « FibGuardian » (11 caractères au plus, sans accent) dans le formulaire « Sender Names ». Orange répond sous 5 jours ouvrés. N'utilisez pas le nom avant son mail de confirmation.
+4. Dans Render (Environment), ajoutez :
+   - `ORANGE_SMS_CLIENT_ID` et `ORANGE_SMS_CLIENT_SECRET` : les deux clés de l'application (page de l'application, « Client ID » et « Client secret ») ;
+   - `SMS_CLIENTS` = `2250700000000=awa.kone@demo.fibre-guardian.ci` : ce téléphone reçoit les coupures du quartier d'Awa (celui de la Régie) ;
+   - ou `SMS_NUMEROS` = `Yopougon=2250700000000` : ce téléphone reçoit les coupures de ce quartier ou de cette commune ;
+   - `ORANGE_SMS_SENDER_NAME` = `FibGuardian`, seulement après l'accord d'Orange ;
+   - `SMS_MAX_JOUR` (facultatif, 10 par défaut) : pas plus de SMS par jour, pour ne pas vider le pack.
+5. Lancez une coupure dans la Régie : le SMS arrive environ 12 secondes après, comme le WhatsApp.
+
+Une panne complète coûte 3 SMS (coupure, en route, réparé). Chaque SMS ne part qu'une fois. Une erreur (clé refusée, pack vide, nom pas encore accepté) est écrite dans les journaux de Render en mots simples.
+
 ## Guardian répond sur WhatsApp (facultatif, Green API)
 
 Le client écrit au numéro WhatsApp de la démo (« internet est lent », « je n’ai plus internet », « où en est la réparation ? », « merci »…) et Guardian lui répond comme dans l’application : même moteur, mêmes mesures, même état du quartier, et la conversation apparaît aussi dans l’application du client. Les alertes de panne partent par le même numéro.

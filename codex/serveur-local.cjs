@@ -23,6 +23,8 @@ if (require.main === module) {
   console.log(require('./guardian-ai.cjs').available() ? 'Guardian : réponses rédigées avec Claude (clé ANTHROPIC_API_KEY trouvée).' : 'Guardian : réponses du moteur à règles (pas de clé ANTHROPIC_API_KEY).');
   const wa = require('./whatsapp.cjs').config(env);
   console.log(wa ? 'WhatsApp : vrais messages par ' + ({twilio: 'Twilio', greenapi: 'Green API', meta: 'Meta'})[wa.provider] + ' vers ' + new Set([...wa.list, ...wa.clients].map(n => n.phone)).size + ' téléphone(s).' : 'WhatsApp : messages affichés dans le Simulateur seulement (pas de réglage GREENAPI_*, TWILIO_* ni WHATSAPP_*).');
+  const sms = require('./sms.cjs').config(env);
+  console.log(sms ? 'SMS de coupure : vrais SMS par Orange vers ' + new Set([...sms.list, ...sms.clients].map(n => n.phone)).size + ' téléphone(s)' + (sms.name ? ', expéditeur « ' + sms.name + ' »' : '') + ', ' + sms.max + ' par jour au plus.' : 'SMS de coupure : aucun vrai SMS (pas de réglage ORANGE_SMS_*, voir DEPLOIEMENT.md).');
   const bot = require('./whatsapp-bot.cjs').config(env);
   if (bot) console.log(bot.secret.length >= 16 ? 'Guardian sur WhatsApp : branché (Green API' + (bot.groq ? ', notes vocales comprises' : '') + '). Adresse à donner à Green API : ' + (env.GUARDIAN_ORIGIN || 'http://127.0.0.1:' + port) + '/api/whatsapp/entrant' : 'Guardian sur WhatsApp : fermé, GREENAPI_WEBHOOK_TOKEN manque (16 caractères ou plus).');
   const rapport = require('./rapport-matin.cjs').config(env);
