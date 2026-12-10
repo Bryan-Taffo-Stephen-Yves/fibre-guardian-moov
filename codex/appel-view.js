@@ -30,12 +30,12 @@
    return()=>{live=false;clearTimeout(pick);ring.current?.();document.removeEventListener('keydown',key);VX?.release();sound?.mute(false);prev?.focus?.();};},[]);
   E(()=>{if(ringing)return;const t=setInterval(()=>SEC(v=>v+1),1000);return()=>clearInterval(t);},[ringing]);
   // Les phrases arrivent une à une, comme au téléphone : chaque bulle est dite à voix haute (appel-voix.js),
-  // la suivante vient quand la voix a fini. Son coupé : une bulle toutes les 1,3 seconde.
+  // la suivante vient dès que la voix a fini (voix lue 25 % plus vite). Son coupé : une bulle toutes les 1,1 seconde.
   // « ringing » dans les dépendances : sans lui, les phrases ne partaient jamais après la sonnerie (réponse reçue pendant qu’elle sonnait).
   E(()=>{if(ringing||!data)return;const n=data.lines.length;let gone=false,t=0;const next=()=>{if(!gone&&shown<n)SH(v=>v+1);};
-   if(!shown)t=setTimeout(next,500);
-   else if(voiceOn.current&&VX)VX.say(shown-1,data.lines[shown-1]).then(()=>{if(!gone)t=setTimeout(next,350);});
-   else if(shown<n)t=setTimeout(next,1300);
+   if(!shown)t=setTimeout(next,250);
+   else if(voiceOn.current&&VX)VX.say(shown-1,data.lines[shown-1]).then(()=>{if(!gone)t=setTimeout(next,120);});
+   else if(shown<n)t=setTimeout(next,1100);
    return()=>{gone=true;clearTimeout(t);};},[data,shown,ringing]);
   E(()=>{sound?.mute(!voice);if(!voice)VX?.stop();},[voice]);
   E(()=>{const el=list.current;if(el)el.scrollTop=el.scrollHeight;},[shown]);
