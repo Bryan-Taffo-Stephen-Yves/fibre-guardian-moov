@@ -80,9 +80,10 @@
  function Driver({tech}){
   const [model,plate]=String(tech.vehicle||'').split(/\s·\s/);
   return h('div',{className:'lt-driver'},
-   h('span',{className:'lt-driver-photo'},h(FGRideMap.Portrait,{name:tech.name,size:58}),tech.rating&&h('b',{className:'lt-driver-rating'},h(Icon,{d:I.star,size:11}),String(tech.rating).replace('.',','))),
-   h('div',{className:'lt-driver-main'},h('strong',null,tech.name),h('span',null,model?model+' blanc':'Technicien Moov'),tech.missions&&h('small',null,tech.missions+' interventions réussies')),
-   plate&&h('span',{className:'lt-plate',title:'Plaque d’immatriculation'},plate));
+   h('span',{className:'lt-driver-photo'},h(FGRideMap.Portrait,{name:tech.name,size:50}),tech.rating&&h('b',{className:'lt-driver-rating'},h(Icon,{d:I.star,size:11}),String(tech.rating).replace('.',','))),
+   h('div',{className:'lt-driver-main'},h('strong',null,tech.name),
+    h('span',{className:'lt-driver-car'},h('span',null,model?model+' blanc':'Technicien Moov'),plate&&h('span',{className:'lt-plate',title:'Plaque d’immatriculation'},plate)),
+    tech.missions&&h('small',null,tech.missions+' interventions réussies')));
  }
 
  /* incident : { id, status, segment|segment_id, position, technician, events }.
@@ -118,14 +119,14 @@
   }
   return h('section',{className:'lt lt--live'+(compact?' lt--compact':'')+(hero?' lt--hero':''),'aria-label':'Suivi du technicien en direct'},
    h('div',{className:'lt-stage'},
-    h(FGRideMap.Map,{getProgress:get,segment,mode,etaLabel:etaMin(remaining),arrived,label:title}),
+    h(FGRideMap.Map,{getProgress:get,segment,mode,etaLabel:etaMin(remaining),arrived,label:title,toLabel:compact?'jusqu’au client':undefined}),
     h('span',{className:'lt-badge'+(reduced()?' is-still':'')},h('i'),arrived?'Arrivé':moving?'En direct':'Préparation'),
     h('button',{type:'button',className:'lt-mode',onClick:toggleMode,'aria-label':mode==='3d'?'Passer en vue 2D':'Passer en vue 3D'},h(Icon,{d:mode==='3d'?I.map:I.cube,size:18}),mode==='3d'?'2D':'3D')),
    h('div',{className:'lt-sheet'},
     h('span',{className:'lt-grabber','aria-hidden':true}),
     h('div',{className:'lt-eta-row'},
-     h('div',null,h('span',{className:'lt-kicker'},title),h('strong',{className:'lt-big',role:'status','aria-live':'polite'},big),h('span',{className:'lt-sub'},sub)),
-     moving&&h('span',{className:'lt-eta-clock','aria-hidden':true},h('b',null,hm(now+remaining)),h('small',null,'arrivée'))),
+     h('div',null,h('span',{className:'lt-kicker'},title),h('strong',{className:'lt-big',role:'status','aria-live':'polite'},big),!moving&&h('span',{className:'lt-sub'},sub)),
+     moving&&h('span',{className:'lt-eta-clock'},h('b',null,hm(now+remaining)),h('small',null,'arrivée · '+km1(km*(1-p))+' km'))),
     h('div',{className:'lt-bar',role:'progressbar','aria-valuemin':0,'aria-valuemax':100,'aria-valuenow':pct,'aria-label':'Trajet parcouru : '+pct+' %'},h('i',{style:{width:pct+'%'}})),
     h(Driver,{tech}),
     h('div',{className:'lt-actions'},

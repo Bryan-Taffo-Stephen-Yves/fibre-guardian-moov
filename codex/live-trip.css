@@ -202,3 +202,41 @@
 body:has(.lt-public){padding:0;background:var(--moov-canvas,var(--moov-neutral-50))}
 /* Le nom du véhicule et le nombre d'interventions passent à la ligne au lieu d'être coupés. */
 .lt-driver-main span,.lt-driver-main small{overflow-wrap:anywhere}
+
+/* ===== Suivi du technicien, plus sobre (10 décembre 2026, TAFFO : « ça fait trop IA ») =====
+   L'heure d'arrivée à droite (plus de petite boîte), une barre fine orange, la fiche du technicien
+   posée sur un trait (plus de carte dans la carte), deux vrais boutons et deux liens discrets. */
+.lt .lt-sheet{gap:14px}
+.lt .lt-eta-row{align-items:flex-end;gap:16px}
+.lt .lt-kicker{font-size:14px}
+.lt .lt-eta-clock{display:grid;justify-items:end;gap:3px;padding:0 0 5px;border-radius:0;background:none;text-align:right}
+.lt .lt-eta-clock b{font-size:21px;line-height:1;font-weight:750;letter-spacing:-.025em;color:var(--moov-ink)}
+.lt .lt-eta-clock small{font-size:13px;color:var(--moov-text-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.lt .lt-bar{height:4px;background:var(--moov-neutral-100)}
+.lt .lt-bar i{background:var(--moov-accent-500)}
+.lt .lt-driver{grid-template-columns:auto minmax(0,1fr);gap:14px;padding:16px 0 2px;border:0;border-top:1px solid var(--moov-neutral-100);border-radius:0;background:none}
+.lt .lt-driver-main{gap:4px}
+.lt .lt-driver-main strong{font-size:16.5px;line-height:1.2;white-space:normal}
+.lt .lt-driver-car{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:13.5px;color:var(--moov-text-muted)}
+.lt .lt-driver-main small{font-size:12.5px;font-weight:500;color:var(--moov-text-muted)}
+.lt .lt-plate{padding:3px 6px;border-width:1.5px;border-radius:6px;font-size:11.5px}
+.lt .lt-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.lt .lt-actions .lt-act{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 12px;border-radius:14px;background:var(--moov-neutral-50);box-shadow:inset 0 0 0 1px var(--moov-neutral-100);color:var(--moov-ink);font:650 14.5px/1 var(--fg-font,inherit);letter-spacing:-.01em;transition:transform .15s ease,background .2s}
+.lt .lt-actions .lt-act-ico{width:auto;height:auto;border-radius:0;background:none;box-shadow:none;color:inherit}
+.lt .lt-actions .lt-act-ico svg{width:18px;height:18px}
+.lt .lt-actions .lt-act--primary{background:var(--moov-accent-500);box-shadow:none;color:var(--moov-primary-900)}
+.lt .lt-actions .lt-act:hover{background:var(--moov-neutral-100)}
+.lt .lt-actions .lt-act--primary:hover{background:var(--moov-accent-600)}
+.lt .lt-actions .lt-act:hover .lt-act-ico{background:none}
+.lt .lt-actions .lt-act:active{transform:scale(.97)}
+.lt .lt-actions .lt-act:focus-visible{outline:3px solid var(--moov-focus,var(--moov-primary-300));outline-offset:2px}
+/* « Partager » et « Étapes » : de simples liens sous les deux boutons. */
+.lt .lt-actions .lt-act:nth-child(n+3){min-height:38px;background:none;box-shadow:none;color:var(--moov-primary-700);font-size:13.5px;font-weight:600}
+.lt .lt-actions .lt-act:nth-child(n+3) .lt-act-ico svg{width:16px;height:16px}
+.lt .lt-actions .lt-act:nth-child(3):last-child{grid-column:1/-1}
+.lt .lt-actions .lt-act:nth-child(n+3):hover{background:var(--moov-neutral-50)}
+.lt--compact .lt-sheet{padding:12px 14px 16px}
+/* Le bouton 2D/3D descend en bas à droite : en haut, il cachait souvent la bulle « 26 s ». */
+.lt .lt-mode{top:auto;bottom:40px}
+@media(min-width:1000px){.lt:not(.lt--compact) .lt-mode{bottom:14px}}
+@media(prefers-reduced-motion:reduce){.lt .lt-actions .lt-act{transition:none}}
