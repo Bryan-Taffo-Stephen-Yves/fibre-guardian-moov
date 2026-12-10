@@ -63,7 +63,9 @@
      :ready?[
       data.known?h('button',{key:'ok',type:'button',className:'ap-primary',disabled:busy,onClick:()=>finish('reassured')},'C’est bon, je raccroche')
        :h('button',{key:'ok',type:'button',className:'ap-primary',disabled:busy,onClick:()=>finish('guardian')},'Vérifier ma box avec Guardian'),
-      h('button',{key:'agent',type:'button',className:'ap-secondary',disabled:busy,onClick:()=>finish('called')},'Parler à un conseiller')]
+      h('button',{key:'agent',type:'button',className:'ap-secondary',disabled:busy,onClick:()=>finish('called')},'Parler à un conseiller'),
+      // On peut toujours raccrocher, même quand les choix de fin d'appel sont affichés.
+      h('button',{key:'hang',type:'button',className:'ap-hang is-small',onClick:close,'aria-label':'Raccrocher'},icon(PHONE,24))]
      :h('button',{type:'button',className:'ap-hang',onClick:close,'aria-label':'Raccrocher'},icon(PHONE,26)),
      !done&&VX&&h('button',{type:'button',className:'ap-voice','aria-pressed':voice,onClick:()=>VOICE(v=>!v)},voice?'Couper le son':'Écouter')))),document.body);
  }

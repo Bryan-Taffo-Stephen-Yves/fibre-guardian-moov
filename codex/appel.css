@@ -47,6 +47,7 @@
 .ap-voice{min-height:40px;background:none;color:var(--moov-primary-200);font-size:14px;font-weight:600}
 .ap-hang{align-self:center;display:grid;place-items:center;width:64px;height:64px;border:0;border-radius:50%;background:var(--moov-danger);color:var(--moov-white);cursor:pointer}
 .ap-hang svg{transform:rotate(135deg)}
+.ap-hang.is-small{width:56px;height:56px;margin-top:4px}
 .ap-primary:disabled,.ap-secondary:disabled{opacity:.6;cursor:default}
 .ap-primary:focus-visible,.ap-secondary:focus-visible,.ap-voice:focus-visible,.ap-hang:focus-visible{outline:3px solid var(--moov-focus);outline-offset:2px}
 @keyframes ap-fade{from{opacity:0}}
