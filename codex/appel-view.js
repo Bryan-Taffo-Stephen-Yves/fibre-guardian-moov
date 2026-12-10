@@ -21,23 +21,27 @@
 
  function CallSheet({api,onClose,onGuardian,onSupport,calledNote}){
   const [data,D]=S(null),[shown,SH]=S(0),[error,X]=S(''),[done,DONE]=S(null),[busy,BZ]=S(false),[seconds,SEC]=S(0),[voice,VOICE]=S(true),[ringing,RG]=S(true);
-  const box=R(null),list=R(null),spoken=R(0),ring=R(null),hasVoice=typeof window!=='undefined'&&'speechSynthesis' in window,sound=window.FGSonnerie;
-  E(()=>{let live=true;api('/noc/call','POST',{type:'start'}).then(r=>{if(live)D(r);}).catch(e=>{if(live)X(e.message||'L’appel n’a pas abouti. Réessayez.');});
+  const box=R(null),list=R(null),ring=R(null),voiceOn=R(true),sound=window.FGSonnerie,VX=window.FGAppelVoix;voiceOn.current=voice;
+  E(()=>{let live=true;api('/noc/call','POST',{type:'start'}).then(r=>{if(live){VX?.prepare(r.voice);D(r);}}).catch(e=>{if(live)X(e.message||'L’appel n’a pas abouti. Réessayez.');});
    // La ligne sonne d'abord (« tuut… tuut »), puis le serveur vocal décroche au début de la deuxième sonnerie.
    ring.current=sound?.ringback()||null;const pick=setTimeout(()=>{ring.current?.();ring.current=null;RG(false);},matchMedia('(prefers-reduced-motion: reduce)').matches?600:6500);
    const prev=document.activeElement;box.current?.focus();
    const key=e=>{if(e.key==='Escape')close();};document.addEventListener('keydown',key);
-   return()=>{live=false;clearTimeout(pick);ring.current?.();document.removeEventListener('keydown',key);if(hasVoice)speechSynthesis.cancel();sound?.mute(false);prev?.focus?.();};},[]);
+   return()=>{live=false;clearTimeout(pick);ring.current?.();document.removeEventListener('keydown',key);VX?.release();sound?.mute(false);prev?.focus?.();};},[]);
   E(()=>{if(ringing)return;const t=setInterval(()=>SEC(v=>v+1),1000);return()=>clearInterval(t);},[ringing]);
-  // Les phrases arrivent une à une, comme au téléphone ; la voix les lit si le téléphone sait le faire.
+  // Les phrases arrivent une à une, comme au téléphone : chaque bulle est dite à voix haute (appel-voix.js),
+  // la suivante vient quand la voix a fini. Son coupé : une bulle toutes les 1,3 seconde.
   // « ringing » dans les dépendances : sans lui, les phrases ne partaient jamais après la sonnerie (réponse reçue pendant qu’elle sonnait).
-  E(()=>{if(ringing||!data||shown>=data.lines.length)return;const t=setTimeout(()=>SH(v=>v+1),shown?1300:500);return()=>clearTimeout(t);},[data,shown,ringing]);
-  E(()=>{if(!voice||!hasVoice||!data)return;while(spoken.current<shown){const u=new SpeechSynthesisUtterance(data.lines[spoken.current++]);u.lang='fr-FR';u.rate=1.02;speechSynthesis.speak(u);}},[shown,voice,data]);
-  E(()=>{sound?.mute(!voice);if(!voice&&hasVoice)speechSynthesis.cancel();},[voice]);
+  E(()=>{if(ringing||!data)return;const n=data.lines.length;let gone=false,t=0;const next=()=>{if(!gone&&shown<n)SH(v=>v+1);};
+   if(!shown)t=setTimeout(next,500);
+   else if(voiceOn.current&&VX)VX.say(shown-1,data.lines[shown-1]).then(()=>{if(!gone)t=setTimeout(next,350);});
+   else if(shown<n)t=setTimeout(next,1300);
+   return()=>{gone=true;clearTimeout(t);};},[data,shown,ringing]);
+  E(()=>{sound?.mute(!voice);if(!voice)VX?.stop();},[voice]);
   E(()=>{const el=list.current;if(el)el.scrollTop=el.scrollHeight;},[shown]);
-  function close(){ring.current?.();ring.current=null;if(hasVoice)speechSynthesis.cancel();if(!done)sound?.end();onClose();}
+  function close(){ring.current?.();ring.current=null;VX?.release();if(!done)sound?.end();onClose();}
   async function finish(outcome){if(busy)return;BZ(true);X('');
-   try{await api('/noc/call','POST',{type:'end',outcome,incident:data?.incident||null});if(hasVoice)speechSynthesis.cancel();
+   try{await api('/noc/call','POST',{type:'end',outcome,incident:data?.incident||null});VX?.stop();
     if(outcome==='guardian'){onClose();onGuardian?.();return;}DONE(outcome);}
    catch(e){X(e.message||'Réessayez dans un instant.');}finally{BZ(false);}}
   const ready=data&&shown>=data.lines.length;
@@ -61,13 +65,13 @@
        :h('button',{key:'ok',type:'button',className:'ap-primary',disabled:busy,onClick:()=>finish('guardian')},'Vérifier ma box avec Guardian'),
       h('button',{key:'agent',type:'button',className:'ap-secondary',disabled:busy,onClick:()=>finish('called')},'Parler à un conseiller')]
      :h('button',{type:'button',className:'ap-hang',onClick:close,'aria-label':'Raccrocher'},icon(PHONE,26)),
-     !done&&hasVoice&&h('button',{type:'button',className:'ap-voice','aria-pressed':voice,onClick:()=>VOICE(v=>!v)},voice?'Couper le son':'Écouter')))),document.body);
+     !done&&VX&&h('button',{type:'button',className:'ap-voice','aria-pressed':voice,onClick:()=>VOICE(v=>!v)},voice?'Couper le son':'Écouter')))),document.body);
  }
 
  function CallButton({api,onGuardian,onSupport,calledNote,className='j-button',label='Appeler Moov'}){
   const [open,O]=S(false);
   return h(React.Fragment,null,
-   h('button',{type:'button',className:className+' ap-call-button',onClick:()=>{window.FGSonnerie?.unlock();O(true);}},icon(PHONE,17),h('span',null,label)),
+   h('button',{type:'button',className:className+' ap-call-button',onClick:()=>{window.FGSonnerie?.unlock();window.FGAppelVoix?.unlock();O(true);}},icon(PHONE,17),h('span',null,label)),
    open&&h(CallSheet,{api,onClose:()=>O(false),onGuardian,onSupport,calledNote}));
  }
 
