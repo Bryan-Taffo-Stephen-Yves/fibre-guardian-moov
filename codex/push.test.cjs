@@ -49,7 +49,8 @@ test('Clé de l’expéditeur : la même à chaque démarrage avec VAPID_PRIVATE
   assert.equal(a.publicKey, b.publicKey); assert.equal(a.generated, false);
   assert.equal(W.unb64u(a.publicKey).length, 65);
   const real = crypto.createECDH('prime256v1'); real.generateKeys();
-  const k = W.vapidKeys(W.b64u(real.getPrivateKey()));
+  // Node rend la clé sans ses zéros de tête (31 octets une fois sur 256) : une vraie clé VAPID fait toujours 32 octets.
+  const priv = real.getPrivateKey(), k = W.vapidKeys(W.b64u(Buffer.concat([Buffer.alloc(32 - priv.length), priv])));
   assert.equal(k.publicKey, W.b64u(real.getPublicKey()), 'une vraie clé VAPID est prise telle quelle');
   const t1 = W.vapidKeys(''), t2 = W.vapidKeys(undefined);
   assert.ok(t1.generated && t2.generated && t1.publicKey !== t2.publicKey);
