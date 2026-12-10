@@ -91,7 +91,7 @@
 
  /* Props : progress (0 à 1), moving (le véhicule roule), segment, mode ('3d' ou '2d'), etaLabel (« 3 min »),
     follow (la caméra suit le véhicule), arrived. getProgress() peut renvoyer l'avancement en continu. */
- function Map({getProgress,segment,mode='3d',etaLabel,arrived,follow=true,label}){
+ function Map({getProgress,segment,mode='3d',etaLabel,arrived,follow=true,label,toLabel='jusqu’à vous'}){
   const k=mode==='3d'?TILT:1,box=R(null),size=R({w:400,h:600}),svg=R(null),camera=R(null),van=R(null),done=R(null),rest=R(null),bubble=R(null),state=R({x:null,y:null,zoom:1});
   const Y=v=>v*k,home=CITY.route.at(-1),base=CITY.route[0],info=place(segment);
   const routeD='M'+CITY.route.map(p=>p[0]+' '+Y(p[1])).join('L');
@@ -135,7 +135,7 @@
      h('g',{ref:bubble,className:'rm-eta'+(arrived?' is-arrived':'')},
       h('path',{d:'M-34 -76h68a12 12 0 0 1 12 12v22a12 12 0 0 1-12 12h-24l-10 12-10-12h-24a12 12 0 0 1-12-12v-22a12 12 0 0 1 12-12Z',className:'rm-eta-bg'}),
       h('text',{y:-48,className:'rm-eta-big'},arrived?'Arrivé':etaLabel||''),
-      h('text',{y:-34,className:'rm-eta-small'},arrived?info.home:'jusqu’à vous')))));
+      h('text',{y:-34,className:'rm-eta-small'},arrived?info.home:toLabel)))));
  }
 
  // Portrait illustré du technicien : visage, casquette Moov, tenue de travail. Couleur de peau selon la personne.

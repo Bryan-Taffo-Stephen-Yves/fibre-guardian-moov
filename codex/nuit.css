@@ -467,15 +467,21 @@
 /* ---- Mon compte plus compact (9 décembre 2026, TAFFO : « ça prend trop de place, redynamise ») ---- */
 /* Le forfait tient sur une ligne : pastille débit, « Fibre 100 Mb/s · 20 000 F par mois », bouton « Changer ».
    Une lumière de fibre court en bas du bloc. */
-.journey[data-espace=client] .ch-plan{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 12px;padding:10px 10px 10px 12px;border-radius:18px;overflow:hidden}
-.journey[data-espace=client] .ch-plan-ico{display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:color-mix(in srgb,var(--ds-white) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ds-white) 16%,transparent);color:var(--moov-accent-500)}
-.journey[data-espace=client] .ch-plan-txt{display:grid;gap:2px;min-width:0}
-.journey[data-espace=client] .ch-plan-txt strong{font-size:17px;line-height:1.15;font-weight:700;letter-spacing:-.01em}
-.journey[data-espace=client] .ch-plan-txt small{font-size:13px;line-height:1.2}
-.journey[data-espace=client] .ch-plan .ch-chip.strong{margin:0;min-height:38px;padding:0 16px;font-size:14px;font-weight:700}
-.journey[data-espace=client] .ch-plan .ch-plan-next{grid-column:1/-1;margin:2px 0 0}
-.journey[data-espace=client] .ch-plan::after{content:'';position:absolute;left:0;bottom:0;width:34%;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--moov-accent-500),transparent);transform:translateX(-100%);animation:ch-plan-run 3.6s cubic-bezier(.5,0,.5,1) infinite;pointer-events:none}
-@keyframes ch-plan-run{to{transform:translateX(300%)}}
+.journey[data-espace=client] .ch-profile .ch-plan{position:relative;display:grid;grid-template-columns:auto auto 1fr;align-items:end;gap:6px 26px;margin-top:2px;padding:14px 2px 2px;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
+/* Le trait du haut = un bout de fibre, avec sa lumière orange qui passe. */
+.journey[data-espace=client] .ch-profile .ch-plan::before{content:'';position:absolute;inset:0 0 auto;height:1px;background:color-mix(in srgb,var(--ds-white) 16%,transparent)}
+.journey[data-espace=client] .ch-profile .ch-plan-spec{display:grid;gap:3px;min-width:0}
+.journey[data-espace=client] .ch-profile .ch-plan-spec small{font-size:12px;line-height:1.1;font-weight:500;letter-spacing:.01em;color:color-mix(in srgb,var(--ds-white) 62%,transparent)}
+.journey[data-espace=client] .ch-profile .ch-plan-spec strong{font:800 22px/1 var(--ds-font);letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ds-white);white-space:nowrap}
+.journey[data-espace=client] .ch-profile .ch-plan-spec strong span{font-size:13px;font-weight:600;letter-spacing:0;color:color-mix(in srgb,var(--ds-white) 70%,transparent)}
+.journey[data-espace=client] .ch-profile .ch-plan-go{position:relative;z-index:2;justify-self:end;display:inline-flex;align-items:center;gap:2px;min-height:40px;margin:0;padding:0 10px 0 15px;border:0;border-radius:999px;background:var(--moov-primary-900);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ds-white) 20%,transparent);color:var(--moov-accent-500);font:700 14.5px/1 var(--ds-font);cursor:pointer}
+.journey[data-espace=client] .ch-profile .ch-plan-go:hover{background:color-mix(in srgb,var(--ds-white) 10%,var(--moov-primary-900))}
+.journey[data-espace=client] .ch-profile .ch-plan-go:active{transform:scale(.97)}
+.journey[data-espace=client] .ch-profile .ch-plan-go:focus-visible{outline:3px solid var(--moov-accent-500);outline-offset:2px}
+.journey[data-espace=client] .ch-plan .ch-plan-next{grid-column:1/-1;margin:4px 0 0}
+.journey[data-espace=client] .ch-profile .ch-plan::after{content:'';position:absolute;left:0;top:0;width:22%;height:1px;border-radius:2px;pointer-events:none;
+ background:linear-gradient(90deg,transparent,var(--moov-accent-500),transparent);animation:ch-plan-run 4.2s cubic-bezier(.45,0,.2,1) infinite;transform:translateX(-100%)}
+@keyframes ch-plan-run{to{transform:translateX(460%)}}
 /* Fidélité : une carte basse. Niveau et points sur une ligne, la jauge qui se remplit, une phrase courte, « Payer » ou « Voir ».
    La médaille brille de temps en temps. */
 .journey[data-espace=client] .fl-entry{gap:12px;padding:12px 12px 12px 14px;border-radius:20px;align-items:center}
