@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" font-family="Inter, Arial, sans-serif">
+  <!-- Schéma des branchements du boîtier Guardian (sans soudure, plaque d'essai + fils Dupont). -->
+  <rect width="1200" height="820" fill="#f7f9fc"/>
+  <text x="40" y="52" font-size="30" font-weight="800" fill="#0a2540">Boîtier Guardian : les branchements</text>
+  <text x="40" y="84" font-size="17" fill="#4f5b6c">Une couleur de fil = un branchement. Tout s'enfonce, rien à souder. Débranchez l'USB pendant que vous câblez.</text>
+
+  <!-- ESP32 -->
+  <rect x="470" y="150" width="260" height="520" rx="18" fill="#0a2540"/>
+  <rect x="545" y="170" width="110" height="80" rx="8" fill="#b3c0cf"/>
+  <text x="600" y="217" font-size="15" text-anchor="middle" fill="#0a2540" font-weight="700">ESP32</text>
+  <text x="600" y="290" font-size="16" text-anchor="middle" fill="#fff" font-weight="800">ESP32 DevKit V1</text>
+  <text x="600" y="312" font-size="13" text-anchor="middle" fill="#b6d3ee">(le cerveau, avec le Wi-Fi)</text>
+  <rect x="565" y="640" width="70" height="30" rx="5" fill="#8e9bad"/>
+  <text x="600" y="700" font-size="14" text-anchor="middle" fill="#0a2540" font-weight="700">prise USB → chargeur 5 V</text>
+  <!-- broches côté gauche -->
+  <g font-size="15" font-weight="700" fill="#fff">
+    <circle cx="490" cy="370" r="7" fill="#f28e39"/><text x="505" y="375">VIN (5 V)</text>
+    <circle cx="490" cy="420" r="7" fill="#f28e39"/><text x="505" y="425">GND</text>
+    <circle cx="490" cy="470" r="7" fill="#f28e39"/><text x="505" y="475">D17 (TX2)</text>
+    <circle cx="490" cy="520" r="7" fill="#f28e39"/><text x="505" y="525">D16 (RX2)</text>
+  </g>
+  <!-- broches côté droit -->
+  <g font-size="15" font-weight="700" fill="#fff" text-anchor="end">
+    <circle cx="710" cy="370" r="7" fill="#f28e39"/><text x="695" y="375">D25</text>
+    <circle cx="710" cy="410" r="7" fill="#f28e39"/><text x="695" y="415">D26</text>
+    <circle cx="710" cy="450" r="7" fill="#f28e39"/><text x="695" y="455">D27</text>
+    <circle cx="710" cy="530" r="7" fill="#f28e39"/><text x="695" y="535">D23</text>
+    <circle cx="710" cy="570" r="7" fill="#f28e39"/><text x="695" y="575">3V3</text>
+    <circle cx="710" cy="610" r="7" fill="#f28e39"/><text x="695" y="615">GND</text>
+  </g>
+
+  <!-- DFPlayer -->
+  <rect x="90" y="300" width="230" height="280" rx="14" fill="#005ca8"/>
+  <text x="205" y="335" font-size="18" text-anchor="middle" fill="#fff" font-weight="800">DFPlayer Mini</text>
+  <text x="205" y="356" font-size="13" text-anchor="middle" fill="#dcebf8">lecteur MP3 + carte microSD</text>
+  <g font-size="15" font-weight="700" fill="#fff" text-anchor="end">
+    <circle cx="310" cy="370" r="7" fill="#fff"/><text x="295" y="375">VCC</text>
+    <circle cx="310" cy="420" r="7" fill="#fff"/><text x="295" y="425">GND</text>
+    <circle cx="310" cy="470" r="7" fill="#fff"/><text x="295" y="475">RX</text>
+    <circle cx="310" cy="520" r="7" fill="#fff"/><text x="295" y="525">TX</text>
+  </g>
+  <g font-size="15" font-weight="700" fill="#fff">
+    <circle cx="110" cy="540" r="7" fill="#fff"/><text x="122" y="545">SPK1</text>
+    <circle cx="110" cy="565" r="7" fill="#fff"/><text x="122" y="570">SPK2</text>
+  </g>
+
+  <!-- fils DFPlayer ↔ ESP32 -->
+  <line x1="310" y1="370" x2="490" y2="370" stroke="#c8323c" stroke-width="6" stroke-linecap="round"/>
+  <line x1="310" y1="420" x2="490" y2="420" stroke="#121a26" stroke-width="6" stroke-linecap="round"/>
+  <line x1="310" y1="470" x2="360" y2="470" stroke="#d9a400" stroke-width="6" stroke-linecap="round"/>
+  <rect x="360" y="458" width="70" height="24" rx="6" fill="#e6c5ac" stroke="#7a3d0a" stroke-width="2"/>
+  <text x="395" y="475" font-size="13" text-anchor="middle" fill="#7a3d0a" font-weight="800">1 kΩ</text>
+  <line x1="430" y1="470" x2="490" y2="470" stroke="#d9a400" stroke-width="6" stroke-linecap="round"/>
+  <line x1="310" y1="520" x2="490" y2="520" stroke="#1f8a4c" stroke-width="6" stroke-linecap="round"/>
+  <text x="400" y="362" font-size="12" text-anchor="middle" fill="#9b2530" font-weight="700">fil rouge</text>
+  <text x="400" y="412" font-size="12" text-anchor="middle" fill="#121a26" font-weight="700">fil noir</text>
+  <text x="400" y="512" font-size="12" text-anchor="middle" fill="#17683a" font-weight="700">fil vert</text>
+
+  <!-- haut-parleur -->
+  <circle cx="110" cy="690" r="52" fill="#232c39"/><circle cx="110" cy="690" r="30" fill="#566376"/><circle cx="110" cy="690" r="10" fill="#232c39"/>
+  <text x="185" y="685" font-size="16" fill="#0a2540" font-weight="800">Haut-parleur 3 W</text>
+  <text x="185" y="706" font-size="13" fill="#4f5b6c">ses 2 fils → SPK1 et SPK2 (sens égal)</text>
+  <path d="M110 540 C 60 560, 60 610, 85 645" stroke="#7b4bb7" stroke-width="5" fill="none"/>
+  <path d="M110 565 C 80 590, 100 620, 125 642" stroke="#7b4bb7" stroke-width="5" fill="none"/>
+
+  <!-- LED RGB -->
+  <rect x="880" y="320" width="220" height="160" rx="14" fill="#fff" stroke="#cdd7e3" stroke-width="2"/>
+  <circle cx="1040" cy="400" r="30" fill="#f28e39"/><circle cx="1032" cy="390" r="8" fill="#fff" opacity=".8"/>
+  <text x="900" y="350" font-size="16" fill="#0a2540" font-weight="800">LED RGB KY-016</text>
+  <g font-size="14" font-weight="700" fill="#0a2540">
+    <circle cx="890" cy="370" r="6" fill="#c8323c"/><text x="902" y="375">R</text>
+    <circle cx="890" cy="410" r="6" fill="#1f8a4c"/><text x="902" y="415">G</text>
+    <circle cx="890" cy="450" r="6" fill="#005ca8"/><text x="902" y="455">B</text>
+    <text x="930" y="455">–  → GND</text>
+  </g>
+  <line x1="710" y1="370" x2="890" y2="370" stroke="#c8323c" stroke-width="5"/>
+  <line x1="710" y1="410" x2="890" y2="410" stroke="#1f8a4c" stroke-width="5"/>
+  <line x1="710" y1="450" x2="890" y2="450" stroke="#005ca8" stroke-width="5"/>
+
+  <!-- buzzer -->
+  <rect x="880" y="510" width="220" height="130" rx="14" fill="#fff" stroke="#cdd7e3" stroke-width="2"/>
+  <circle cx="1050" cy="575" r="26" fill="#121a26"/><circle cx="1050" cy="575" r="6" fill="#566376"/>
+  <text x="900" y="540" font-size="16" fill="#0a2540" font-weight="800">Buzzer actif KY-012</text>
+  <g font-size="14" font-weight="700" fill="#0a2540">
+    <circle cx="890" cy="530" r="0"/>
+    <circle cx="890" cy="565" r="6" fill="#f28e39"/><text x="902" y="570">S</text>
+    <circle cx="890" cy="595" r="6" fill="#c8323c"/><text x="902" y="600">+ (milieu)</text>
+    <circle cx="890" cy="625" r="6" fill="#121a26"/><text x="902" y="630">–</text>
+  </g>
+  <polyline points="710,530 800,530 800,565 890,565" stroke="#f28e39" stroke-width="5" fill="none"/>
+  <polyline points="710,570 820,570 820,595 890,595" stroke="#c8323c" stroke-width="5" fill="none"/>
+  <polyline points="710,610 840,610 840,625 890,625" stroke="#121a26" stroke-width="5" fill="none"/>
+  <!-- masse de la LED vers GND -->
+  <polyline points="1000,450 1000,495 860,495 860,610 840,610" stroke="#121a26" stroke-width="5" fill="none" stroke-dasharray="2 0"/>
+
+  <!-- légende -->
+  <rect x="40" y="760" width="1120" height="44" rx="10" fill="#fff5ec"/>
+  <text x="60" y="788" font-size="15" fill="#7a3d0a" font-weight="700">Les 3 « GND » (masse) sont reliés entre eux : branchez-les tous sur la ligne bleue « – » de la plaque d'essai. Bouton BOOT de la carte = répéter la phrase.</text>
+</svg>

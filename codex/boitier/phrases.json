@@ -1,0 +1,29 @@
+{
+  "note": "Phrases du boîtier Guardian. Le numéro n devient le fichier carte-sd/mp3/000n.mp3 (lecteur DFPlayer) et sert aussi au simulateur. Ne pas renuméroter : le programme du boîtier utilise ces numéros.",
+  "phrases": [
+    {"n": 1, "code": "bonjour", "texte": "Bonjour, je suis le boîtier Guardian. Je surveille votre fibre Moov."},
+    {"n": 2, "code": "ok", "texte": "Tout va bien. Votre fibre fonctionne normalement."},
+    {"n": 3, "code": "retour", "texte": "Bonne nouvelle : internet est revenu. Votre fibre fonctionne de nouveau."},
+    {"n": 4, "code": "fibre_coupee", "texte": "Attention : internet est coupé chez vous. Votre box est allumée, mais la fibre ne répond plus."},
+    {"n": 5, "code": "courant", "texte": "Attention : je ne vois plus le Wi-Fi de votre box. Elle est éteinte, peut-être à cause d'une coupure de courant."},
+    {"n": 6, "code": "lente", "texte": "Votre internet est lent en ce moment. Guardian surveille la ligne."},
+    {"n": 7, "code": "trop_appareils", "texte": "Il y a beaucoup d'appareils sur votre Wi-Fi, c'est pour ça que ça rame. Ouvrez l'application Guardian pour voir lesquels."},
+    {"n": 8, "code": "technicien", "texte": "Le technicien Moov est en route pour réparer la fibre de votre quartier."},
+    {"n": 9, "code": "sature", "texte": "La fibre est très chargée dans votre quartier. Ça revient à la normale bientôt."},
+    {"n": 10, "code": "incident_zone", "texte": "Attention : incident sur la fibre dans votre quartier. Moov est déjà prévenu, pas besoin d'appeler."},
+    {"n": 11, "code": "incident_zone", "commune": "Yopougon", "texte": "Attention : incident sur la fibre à Yopougon. Moov est déjà prévenu, pas besoin d'appeler."},
+    {"n": 12, "code": "incident_zone", "commune": "Cocody", "texte": "Attention : incident sur la fibre à Cocody. Moov est déjà prévenu, pas besoin d'appeler."},
+    {"n": 13, "code": "incident_zone", "commune": "Marcory", "texte": "Attention : incident sur la fibre à Marcory. Moov est déjà prévenu, pas besoin d'appeler."},
+    {"n": 14, "code": "incident_zone", "commune": "Abobo", "texte": "Attention : incident sur la fibre à Abobo. Moov est déjà prévenu, pas besoin d'appeler."},
+    {"n": 15, "code": "incident_zone", "commune": "Plateau", "texte": "Attention : incident sur la fibre au Plateau. Moov est déjà prévenu, pas besoin d'appeler."},
+    {"n": 16, "code": "incident_zone", "commune": "Adjamé", "texte": "Attention : incident sur la fibre à Adjamé. Moov est déjà prévenu, pas besoin d'appeler."},
+    {"n": 17, "code": "incident_zone", "commune": "Treichville", "texte": "Attention : incident sur la fibre à Treichville. Moov est déjà prévenu, pas besoin d'appeler."},
+    {"n": 18, "code": "incident_zone", "commune": "Koumassi", "texte": "Attention : incident sur la fibre à Koumassi. Moov est déjà prévenu, pas besoin d'appeler."},
+    {"n": 19, "code": "incident_zone", "commune": "Port-Bouët", "texte": "Attention : incident sur la fibre à Port-Bouët. Moov est déjà prévenu, pas besoin d'appeler."},
+    {"n": 20, "code": "incident_zone", "commune": "Grand-Bassam", "texte": "Attention : incident sur la fibre à Grand-Bassam. Moov est déjà prévenu, pas besoin d'appeler."},
+    {"n": 21, "code": "suspendue", "texte": "Votre internet est suspendu car la facture n'est pas payée. Payez-la dans l'application Guardian, et tout revient aussitôt."},
+    {"n": 22, "code": "redemarrage", "texte": "Votre box redémarre. Internet revient dans une minute."},
+    {"n": 23, "code": "test", "texte": "Ceci est un essai du boîtier Guardian. Le son fonctionne."},
+    {"n": 24, "code": "reparation", "texte": "Le technicien Moov est sur place. Il répare la fibre de votre quartier."}
+  ]
+}

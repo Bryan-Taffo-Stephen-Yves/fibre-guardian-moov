@@ -54,6 +54,10 @@ function createGuardianServer(options={}){
  const RF=require('./rappel-facture.cjs');RF.migrate(store);const rfTimer=setInterval(()=>{RF.tick(store,()=>whatsapp.cfg).catch(e=>options.onError?.(e));},10*60000);rfTimer.unref();
  const simTimer=setInterval(()=>{try{SIM.sweep(store);}catch(e){options.onError?.(e);}try{jury.autoTick(store);}catch(e){options.onError?.(e);}},3000);simTimer.unref(); // suites des simulations, même application fermée
  const vwTimer=setInterval(()=>{if(VW.BEATS.size)VW.check(store,()=>whatsapp.cfg).catch(e=>options.onError?.(e));},15000);vwTimer.unref();
+ // Boîtier Guardian (codex/boitier/) : lumière et voix chez le client, d'après l'accueil de l'application (boitier.cjs).
+ // Ses visites comptent comme celles du PC surveillé : s'il se tait une minute, Guardian ouvre le dossier (veille-wifi.cjs).
+ const BX=require('./boitier.cjs'),boitiers=BX.config(options.env||process.env),boitierBeat=VW.beatHook(store,()=>whatsapp.cfg,{onError:e=>options.onError?.(e)});
+ const boitierRead=uid=>{try{SIM.refresh(store,uid);}catch(e){options.onError?.(e);}const st=journey.get(store,uid);return st?journey.snapshotFor(store,uid,st):null;};
  // Fibre Welcome (thème 1) : commande, dossier, rendez-vous et installation d'un nouvel abonné (welcome.cjs).
  const WEL=require('./welcome.cjs');WEL.migrate(store);
  // « La fibre arrive-t-elle chez moi ? » : prévenir le client quand elle arrive dans sa commune (eligibilite.cjs).
@@ -156,6 +160,8 @@ function createGuardianServer(options={}){
     if(route.startsWith('/api/whatsapp/voix/')&&method==='GET'){store.rate('wa-voix:'+ip(req),60,60000);const sound=WB.voiceFile(route.slice(19).replace(/\.mp3$/,''));insist(sound,'Introuvable.',404);res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':sound.length,'Cache-Control':'no-store'});res.end(sound);return;}
     // Webhook Jèko : sans session, la signature du corps brut prouve que l'appel vient de Jèko.
     if(route==='/api/jeko/webhook'&&method==='POST'){store.rate('jeko-hook',300,60000);let size=0;const parts=[];for await(const chunk of req){size+=chunk.length;insist(size<=65536,'Requête trop volumineuse.',413);parts.push(chunk);}return json(res,JK.webhook(store,jekoCfg,Buffer.concat(parts),req.headers['jeko-signature']));}
+    // Boîtier Guardian : sans session, son jeton (GUARDIAN_BOITIERS chez l'hébergeur) dit à quel client il appartient.
+    if(route.startsWith('/api/boitier/etat')&&BX.route(store,boitiers,req,res,route,{json,read:boitierRead,heartbeat:uid=>boitierBeat({user_id:uid},{})}))return;
     // Vrai test de connexion (vrai-test.cjs) : lien personnel sans session, valable 30 minutes, mesuré sur l'appareil du client.
     if(route.startsWith('/api/test/')&&route!=='/api/test/link'){
      const row=VT.open(store,req.headers['x-test-token']),key=row.token_hash.slice(0,24);
@@ -359,6 +365,8 @@ function createGuardianServer(options={}){
     if(route==='/api/noc/join'&&method==='POST')return json(res,noc.join(store,user.id,await body(req,4096)));
     // Le réseau d'où vient cet appareil (Wi-Fi de la box Moov ou données mobiles), pour le prévenir sur l'accueil. Rien n'est gardé.
     if(route==='/api/journey/network'&&method==='GET'){store.rate('net:'+user.id,120,600000);const n=await VT.network(ip(req));return json(res,{place:n.place||null,operator:n.operator||null});}
+    // Simulateur du boîtier (codex/boitier/) : le même état, pour le client connecté.
+    if(route==='/api/boitier/moi'&&method==='GET'){store.rate('boitier-moi:'+user.id,60,60000);return json(res,{...BX.etat(boitierRead(user.id)),at:Date.now()});}
     if(route==='/api/journey/state'&&method==='GET'){PU.seen(user.id);try{SIM.refresh(store,user.id);}catch(e){console.error('[simulations]',e.message);}const state=journey.get(store,user.id);return json(res,{state:state?journey.snapshotFor(store,user.id,state):null});}
     if(route==='/api/journey/usage'&&method==='GET'){const state=journey.get(store,user.id);insist(state,'Démarrez votre démonstration pour observer les appareils.',409);const current=journey.snapshotFor(store,user.id,state);return json(res,require('./journey-usage.cjs').read(store,user.id,url.searchParams.get('window')||'24h',current));}
     // Conseiller conso (forfait-bilan.cjs) : l'appareil qui prend le plus de données et le forfait qui va à la maison.

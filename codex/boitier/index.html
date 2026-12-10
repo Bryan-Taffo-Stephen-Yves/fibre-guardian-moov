@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Boîtier Guardian</title>
+  <link rel="icon" href="../pwa/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../fonts.css">
+  <link rel="stylesheet" href="../moov-theme.css">
+  <link rel="stylesheet" href="boitier.css">
+</head>
+<body>
+  <main class="bx-page" data-couleur="bleu">
+    <header class="bx-top">
+      <p class="bx-marque">Fibre Guardian</p>
+      <p class="bx-compte" id="bx-compte">Boîtier de la maison</p>
+    </header>
+
+    <section class="bx-scene" aria-label="Boîtier Guardian">
+      <div class="bx-objet" id="bx-objet">
+        <div class="bx-dome" aria-hidden="true"><span class="bx-halo"></span></div>
+        <div class="bx-grille" aria-hidden="true"></div>
+        <p class="bx-nom">Guardian</p>
+      </div>
+      <div class="bx-socle" aria-hidden="true"></div>
+    </section>
+
+    <section class="bx-etat" aria-live="polite">
+      <p class="bx-titre" id="bx-titre">Connexion au Wi-Fi…</p>
+      <p class="bx-phrase" id="bx-phrase">Le boîtier cherche le Wi-Fi de la box.</p>
+    </section>
+
+    <div class="bx-actions">
+      <button type="button" class="bx-bouton bx-bouton--plein" id="bx-son">Activer la voix</button>
+      <button type="button" class="bx-bouton" id="bx-repeter" disabled>Répéter</button>
+    </div>
+    <p class="bx-aide" id="bx-aide" hidden>Connectez-vous avec un compte client dans Fibre Guardian, puis rouvrez cette page. <a href="../">Ouvrir Fibre Guardian</a></p>
+  </main>
+  <script src="boitier.js"></script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+/* Boîtier Guardian à l'écran (plan B du vrai boîtier ESP32). Couleurs = variables --moov-* uniquement. */
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--moov-primary-900)}
+body{font-family:'Inter FG',-apple-system,BlinkMacSystemFont,sans-serif;color:var(--moov-white);-webkit-font-smoothing:antialiased}
+.bx-page{--led:var(--moov-primary-400);min-height:100dvh;display:flex;flex-direction:column;align-items:center;gap:28px;padding:max(20px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom));
+  background:radial-gradient(120% 70% at 50% 38%,color-mix(in srgb,var(--led) 22%,transparent),transparent 62%),var(--moov-primary-900);transition:background .8s ease}
+.bx-page[data-couleur=vert]{--led:var(--moov-success-300)}
+.bx-page[data-couleur=orange]{--led:var(--moov-accent-500)}
+.bx-page[data-couleur=rouge]{--led:var(--moov-danger-500)}
+.bx-top{width:100%;max-width:560px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.bx-marque{margin:0;font-weight:800;font-size:15px;letter-spacing:-.01em}
+.bx-compte{margin:0;font-size:13px;color:var(--moov-primary-200);text-align:right}
+
+.bx-scene{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:300px}
+.bx-objet{position:relative;width:200px;height:230px;border-radius:44px 44px 36px 36px;
+  background:linear-gradient(180deg,var(--moov-white),var(--moov-neutral-100) 70%,var(--moov-neutral-200));
+  box-shadow:0 30px 60px -20px var(--moov-black),inset 0 -6px 0 var(--moov-neutral-200),inset 0 2px 0 var(--moov-white);
+  display:flex;flex-direction:column;align-items:center;padding-top:26px}
+.bx-dome{position:relative;width:92px;height:92px;border-radius:50%;
+  background:radial-gradient(circle at 38% 32%,var(--moov-white) 0 8%,var(--led) 30%,color-mix(in srgb,var(--led) 70%,var(--moov-black)) 100%);
+  box-shadow:0 0 0 6px var(--moov-neutral-150),0 0 38px 6px color-mix(in srgb,var(--led) 70%,transparent);transition:background .6s ease,box-shadow .6s ease}
+.bx-halo{position:absolute;inset:-16px;border-radius:50%;border:2px solid var(--led);opacity:0}
+.bx-page[data-couleur=rouge] .bx-halo,.bx-page[data-couleur=orange] .bx-halo{animation:bx-onde 1.6s ease-out infinite}
+.bx-page[data-couleur=rouge] .bx-dome{animation:bx-pouls 1s ease-in-out infinite}
+@keyframes bx-onde{from{transform:scale(.85);opacity:.9}to{transform:scale(1.45);opacity:0}}
+@keyframes bx-pouls{50%{filter:brightness(1.25)}}
+.bx-grille{margin-top:26px;width:110px;height:44px;
+  background:radial-gradient(circle,var(--moov-neutral-400) 0 2px,transparent 2.5px) 0 0/11px 11px}
+.bx-nom{margin:14px 0 0;font-size:12px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--moov-neutral-500)}
+.bx-socle{width:150px;height:14px;margin-top:-4px;border-radius:50%;background:color-mix(in srgb,var(--moov-black) 45%,transparent);filter:blur(6px)}
+
+.bx-etat{text-align:center;max-width:520px}
+.bx-titre{margin:0;font-size:clamp(28px,7vw,44px);font-weight:800;letter-spacing:-.03em;line-height:1.05}
+.bx-phrase{margin:12px auto 0;font-size:17px;line-height:1.45;color:var(--moov-primary-100);max-width:30ch}
+.bx-actions{display:flex;gap:12px;width:100%;max-width:420px}
+.bx-bouton{flex:1;min-height:52px;border-radius:999px;border:1.5px solid var(--moov-primary-300);background:transparent;color:var(--moov-white);font:inherit;font-weight:700;font-size:16px;cursor:pointer;transition:transform .15s ease,opacity .2s}
+.bx-bouton:active{transform:scale(.97)}
+.bx-bouton:disabled{opacity:.4;cursor:default}
+.bx-bouton--plein{background:var(--moov-accent);border-color:var(--moov-accent);color:var(--moov-on-accent)}
+.bx-bouton:focus-visible{outline:3px solid var(--moov-accent-200);outline-offset:3px}
+.bx-aide{margin:0;max-width:420px;text-align:center;font-size:14px;color:var(--moov-primary-100)}
+.bx-aide a{color:var(--moov-accent-200)}
+@media (min-width:900px){.bx-objet{transform:scale(1.25)}.bx-socle{margin-top:26px;transform:scale(1.25)}.bx-scene{min-height:420px}}
+@media (prefers-reduced-motion:reduce){.bx-halo,.bx-dome{animation:none!important}.bx-page,.bx-dome{transition:none}}
