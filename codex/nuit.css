@@ -581,3 +581,20 @@
 :root[data-mode=dark] .journey[data-espace=client] .ae-mois-pay.is-soft{background:color-mix(in srgb,var(--ds-white) 10%,transparent);color:var(--ds-white)}
 :root[data-mode=dark] .journey[data-espace=client] .ae-mois.is-low .ae-mois-txt strong{color:var(--moov-danger-500)}
 :root[data-mode=dark] .journey[data-espace=client] .ae-mois-ok{background:color-mix(in srgb,var(--moov-success-500) 18%,transparent);color:var(--moov-success-500)}
+
+/* ---------- Le haut de l'écran (heure, batterie) de la couleur de l'en-tête (10 décembre 2026, TAFFO) ----------
+   Sur iPhone, Safari peint la barre d'état avec le bandeau collé en haut de la page (l'en-tête bleu nuit des autres pages)
+   et, s'il n'y en a pas (l'accueil), avec la couleur de fond du body : d'où la bande blanche au-dessus de l'accueil.
+   C'est aussi cette couleur qu'on voit quand on tire la page vers le bas. Le body est caché sous .journey :
+   on change seulement sa couleur de fond, pour qu'elle soit celle du haut de l'en-tête. Rien d'autre ne bouge à l'écran. */
+/* Seulement sur téléphone : sur grand écran, le haut de la page est l'en-tête blanc. */
+@media(max-width:760px){
+ html:root body:has(.journey[data-espace=client][data-view]){background-color:var(--moov-primary-900)}
+ html:root body:has(.journey[data-espace=client] .ae-hero){background-color:var(--moov-primary-800)}
+ html:root body:has(.journey[data-espace=client] .ae-hero.ae-jour:not(.ae-down)){background-color:var(--moov-primary-600)}
+ html:root body:has(.journey[data-espace=client] .ae-hero.ae-down){background-color:var(--moov-neutral-800)}
+ /* Sombre : la règle de design-system.css vise #root, il faut donc #root ici aussi pour passer devant. */
+ html:root[data-mode=dark] body:has(#root .journey[data-espace=client][data-view]){background-color:var(--moov-primary-900)}
+ html:root[data-mode=dark] body:has(#root .journey[data-espace=client] .ae-hero:not(.ae-down)){background-color:color-mix(in srgb,var(--moov-primary-500) 26%,var(--moov-primary-900))}
+ html:root[data-mode=dark] body:has(#root .journey[data-espace=client] .ae-hero.ae-down){background-color:var(--dk-page)}
+}
