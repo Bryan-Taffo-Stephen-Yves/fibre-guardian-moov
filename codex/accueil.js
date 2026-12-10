@@ -204,5 +204,32 @@
     kind==='mobile'&&onReboot&&h('button',{type:'button',className:'ac-where-go',onClick:onReboot,disabled:busy},h(Icon,{d:P.refresh,size:18}),'Redémarrer ma box'),
     h('button',{type:'button',className:'ac-where-ok',onClick:hide},'Compris')));
  }
- window.FGAccueil={Home,News,status,Where,hello};
+
+ // « Ce mois-ci » (10 décembre 2026, TAFFO : « on est le 10, le mois finit dans 21 jours ») : internet illimité ou
+ // volume en Go (Go utilisés, Go restants), le compte à rebours jusqu'à la fin du mois, et le bouton pour payer en avance.
+ // Le compte à rebours suit la date du téléphone et se met à jour tout seul (chaque minute, et au retour sur l'app).
+ const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+ function monthLeft(now=new Date()){const total=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),day=now.getDate();
+  return {days:total-day,day,total,month:MOIS[now.getMonth()],next:'1er '+MOIS[(now.getMonth()+1)%12]};}
+ const go1=v=>String(Math.round(v*10)/10).replace('.',',');
+ function Mois({volume,bill,onPay,onMore,money=n=>Number(n||0).toLocaleString('fr-FR')+' F'}){
+  const [,tick]=React.useState(0);
+  React.useEffect(()=>{const t=setInterval(()=>tick(n=>n+1),60000),wake=()=>{if(!document.hidden)tick(n=>n+1);};document.addEventListener('visibilitychange',wake);return()=>{clearInterval(t);document.removeEventListener('visibilitychange',wake);};},[]);
+  const m=monthLeft(),v=volume&&volume.go>0?volume:null,b=bill&&bill.bill,due=b&&!b.paid&&!b.split?b:null;
+  const days=m.days===0?'Le mois se termine ce soir':m.days+' jour'+(m.days>1?'s':'')+' avant la fin du mois';
+  const pct=v?Math.min(100,Math.round(v.used/v.go*100)):Math.round(m.day/m.total*100),low=v&&v.left<=v.go*.2;
+  const title=v?(v.left>0?'Il vous reste '+go1(v.left)+' Go':'Vos '+v.go+' Go sont utilisés'):'Internet illimité';
+  const sub=v?go1(v.used)+' Go utilisés sur '+v.go+' Go':days;
+  const amount=due&&(bill.online?bill.online.amount:due.amount);
+  return h('section',{className:'ae-mois'+(v?' is-volume':' is-illimite')+(low?' is-low':''),'aria-labelledby':'ae-mois-t'},
+   h('div',{className:'ae-mois-head'},
+    h('span',{className:'ae-mois-ico','aria-hidden':true},h(Ico,{name:v?'gauge':'wallet',d:v?P.gauge:S.star,size:24})),
+    h('div',{className:'ae-mois-txt'},h('small',{className:'ae-mois-kicker'},'Ce mois-ci · '+m.month),h('strong',{id:'ae-mois-t'},title),h('span',null,sub))),
+   h('div',{className:'ae-mois-bar',role:'progressbar','aria-valuemin':0,'aria-valuemax':100,'aria-valuenow':pct,'aria-label':v?go1(v.used)+' Go utilisés sur '+v.go:'Jour '+m.day+' sur '+m.total+' du mois'},h('i',{style:{width:pct+'%'}})),
+   h('div',{className:'ae-mois-foot'},h('p',null,v?(m.days===0?'Dernier jour du mois':m.days+' jour'+(m.days>1?'s':'')+' restants'):'Jour '+m.day+' sur '+m.total,h('br'),due?'Facture '+money(amount)+(due.late?' · en retard':''):'Renouvelé le '+m.next),
+    due&&onPay?h('button',{type:'button',className:'ae-mois-pay j-bill-row',onClick:onPay,'aria-label':'Payer ma facture de '+due.label+' : '+money(amount)},m.days>3?'Payer en avance':'Payer')
+     :v&&onMore?h('button',{type:'button',className:'ae-mois-pay is-soft',onClick:onMore},'Plus de Go')
+     :b&&b.paid?h('span',{className:'ae-mois-ok'},h(Icon,{d:P.check,size:16,stroke:2.6}),'Payé'):null));
+ }
+ window.FGAccueil={Home,News,status,Where,hello,Mois,monthLeft};
 })();

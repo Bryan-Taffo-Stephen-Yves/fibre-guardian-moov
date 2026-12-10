@@ -547,3 +547,31 @@
 .journey[data-espace=client] .fv-phrase{grid-template-columns:38px minmax(0,1fr);align-items:center;align-content:center;gap:10px;min-height:64px;padding:10px 12px;border-radius:18px}
 .journey[data-espace=client] .fv-phrase-icon{width:38px;height:38px;border-radius:12px}
 .journey[data-espace=client] .fv-phrase b{font-size:15px;line-height:1.25}
+
+/* « Ce mois-ci » sur l'accueil (10 décembre 2026) : illimité ou Go restants, jours avant la fin du mois, Payer en avance.
+   Une carte blanche comme « Mon installation », une barre fine (le mois qui avance, ou les Go utilisés), un bouton orange. */
+.journey[data-espace=client] .ae-mois{display:grid;gap:12px;padding:16px;border-radius:22px;background:var(--moov-surface);box-shadow:var(--ec-lift-1);color:var(--ec-ink)}
+.journey[data-espace=client] .ae-mois-head{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:12px}
+.journey[data-espace=client] .ae-mois-ico{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:var(--moov-primary-50);color:var(--moov-primary-600);--ico-accent:var(--moov-accent-500)}
+.journey[data-espace=client] .ae-mois-txt{display:grid;gap:2px;min-width:0}
+.journey[data-espace=client] .ae-mois-kicker{font:700 11.5px/1.2 var(--ds-font);letter-spacing:.06em;text-transform:uppercase;color:var(--ec-muted)}
+.journey[data-espace=client] .ae-mois-txt strong{font:800 18px/1.2 var(--ds-font);letter-spacing:-.02em;color:var(--ec-ink)}
+.journey[data-espace=client] .ae-mois-txt>span{font-size:13.5px;line-height:1.3;color:var(--ec-muted)}
+.journey[data-espace=client] .ae-mois-pay{min-height:44px;padding:0 16px;border:0;border-radius:999px;background:var(--moov-accent);color:var(--ds-white);font:700 14px/1 var(--ds-font);white-space:nowrap;cursor:pointer;box-shadow:0 8px 18px -10px var(--moov-accent-600);transition:transform .15s ease}
+.journey[data-espace=client] .ae-mois-pay.is-soft{background:var(--moov-primary-50);color:var(--moov-primary-700);box-shadow:none}
+.journey[data-espace=client] .ae-mois-pay:active{transform:scale(.95)}
+.journey[data-espace=client] .ae-mois-pay:focus-visible{outline:3px solid var(--moov-primary-300);outline-offset:2px}
+.journey[data-espace=client] .ae-mois-ok{display:inline-flex;align-items:center;gap:5px;padding:7px 11px;border-radius:999px;background:var(--moov-success-50);color:var(--moov-success-700);font:700 13px/1 var(--ds-font)}
+.journey[data-espace=client] .ae-mois-bar{height:8px;border-radius:999px;background:color-mix(in srgb,var(--moov-primary-500) 12%,transparent);overflow:hidden}
+.journey[data-espace=client] .ae-mois-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--moov-primary-500),var(--moov-primary-700));transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.journey[data-espace=client] .ae-mois.is-volume .ae-mois-bar i{background:linear-gradient(90deg,var(--moov-primary-500),var(--moov-accent))}
+.journey[data-espace=client] .ae-mois.is-low .ae-mois-bar i{background:linear-gradient(90deg,var(--moov-accent),var(--moov-danger-500))}
+.journey[data-espace=client] .ae-mois.is-low .ae-mois-txt strong{color:var(--moov-danger-700)}
+.journey[data-espace=client] .ae-mois-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:-2px}
+.journey[data-espace=client] .ae-mois-foot p{margin:0;font-size:13px;line-height:1.45;color:var(--ec-muted)}
+@media (prefers-reduced-motion:reduce){.journey[data-espace=client] .ae-mois-bar i,.journey[data-espace=client] .ae-mois-pay{transition:none}}
+:root[data-mode=dark] .journey[data-espace=client] .ae-mois{background:var(--dk-surface)}
+:root[data-mode=dark] .journey[data-espace=client] .ae-mois-ico{background:var(--nu-tile-bg);box-shadow:var(--nu-tile-ring);color:var(--moov-primary-200)}
+:root[data-mode=dark] .journey[data-espace=client] .ae-mois-pay.is-soft{background:color-mix(in srgb,var(--ds-white) 10%,transparent);color:var(--ds-white)}
+:root[data-mode=dark] .journey[data-espace=client] .ae-mois.is-low .ae-mois-txt strong{color:var(--moov-danger-500)}
+:root[data-mode=dark] .journey[data-espace=client] .ae-mois-ok{background:color-mix(in srgb,var(--moov-success-500) 18%,transparent);color:var(--moov-success-500)}
