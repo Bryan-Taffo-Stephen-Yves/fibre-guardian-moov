@@ -14,7 +14,7 @@
     incident_zone: 'Incident dans le quartier', suspendue: 'Internet suspendu', redemarrage: 'La box redémarre', reparation: 'Réparation en cours'
   };
   const TOUR_MS = 3000, ECHECS = 3, RAPPEL_MS = 60000, SONS = 24;
-  let code = '', couleur = 'bleu', son = 0, echecs = 0, pret = false, muet = false, compris = false, dernierCri = 0;
+  let code = '', couleur = 'bleu', son = 0, echecs = 0, dejaJoint = false, enCours = false, pret = false, muet = false, compris = false, dernierCri = 0;
   let ctx = null, lecture = null, verrou = null;
 
   // Jeton du boîtier : lu une fois dans l'adresse (#jeton=…), gardé sur le téléphone, puis effacé de l'adresse.
@@ -75,24 +75,30 @@
     if (etat.code !== 'ok') await crier();
   }
 
+  // Sans réponse en 8 secondes, l'essai compte comme raté (sinon une fibre coupée ferait attendre des minutes).
   async function tour() {
+    if (enCours) return;
+    enCours = true;
     try {
+      const signal = AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined;
       const r = jeton
-        ? await fetch('/api/boitier/etat', {headers: {Authorization: 'Bearer ' + jeton}, cache: 'no-store'})
-        : await fetch('/api/boitier/moi', {credentials: 'same-origin', cache: 'no-store'});
+        ? await fetch('/api/boitier/etat', {headers: {Authorization: 'Bearer ' + jeton}, cache: 'no-store', signal})
+        : await fetch('/api/boitier/moi', {credentials: 'same-origin', cache: 'no-store', signal});
       if (r.status === 401) {
         if (jeton) { try { localStorage.removeItem('guardian-boitier-jeton'); } catch {} jeton = null; return; }
         $('bx-aide').hidden = false; montrer({code: '', couleur: 'bleu'}, 'Ce téléphone n’est relié à aucun compte.'); return;
       }
       if (!r.ok) throw new Error(String(r.status));
       const etat = await r.json();
-      echecs = 0; $('bx-aide').hidden = true;
+      echecs = 0; dejaJoint = true; $('bx-aide').hidden = true;
       if (etat.zone) $('bx-compte').textContent = 'Maison · ' + etat.zone.split('·')[0].trim();
       await annoncer(etat);
     } catch {
-      // Plus de réponse : comme le vrai boîtier, au bout de 3 essais on annonce la fibre coupée.
+      // Plus de réponse : comme le vrai boîtier, au bout de 3 essais (15 à 25 secondes) on annonce la fibre coupée.
+      // Seulement si le serveur a déjà répondu une fois : au tout premier démarrage, il peut juste être en train de se réveiller.
+      if (!dejaJoint) { if (!code) montrer({code: '', couleur: 'bleu'}, 'Connexion à Guardian…'); return; }
       if (++echecs >= ECHECS) await annoncer({code: 'fibre_coupee', couleur: 'rouge', son: 4, texte: 'Attention : internet est coupé chez vous. Votre box est allumée, mais la fibre ne répond plus.'});
-    } finally { $('bx-repeter').disabled = !son; }
+    } finally { enCours = false; $('bx-repeter').disabled = !son; }
   }
 
   // Écran toujours allumé (Android, iPhone 16.4 et plus). Le système le relâche quand la page est cachée : on le reprend.
