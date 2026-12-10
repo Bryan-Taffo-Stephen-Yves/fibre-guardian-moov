@@ -37,9 +37,9 @@
   E(()=>{if(call?.phase!=='live')return;const t=setInterval(()=>SEC(v=>v+1),1000);return()=>clearInterval(t);},[call?.phase]);
   // Chaque phrase est dite à voix haute (appel-voix.js) ; la suivante s'affiche quand la voix a fini.
   E(()=>{if(call?.phase!=='live'||!call.data)return;const n=call.data.lines.length;let gone=false,t=0;const next=()=>{if(!gone&&lines<n)LI(v=>v+1);};
-   if(!lines)t=setTimeout(next,400);
-   else if(speakerOn.current&&voice())voice().say(lines-1,call.data.lines[lines-1]).then(()=>{if(!gone)t=setTimeout(next,350);});
-   else if(lines<n)t=setTimeout(next,1400);
+   if(!lines)t=setTimeout(next,250);
+   else if(speakerOn.current&&voice())voice().say(lines-1,call.data.lines[lines-1]).then(()=>{if(!gone)t=setTimeout(next,120);});
+   else if(lines<n)t=setTimeout(next,1100);
    return()=>{gone=true;clearTimeout(t);};},[call,lines]);
   E(()=>{sound()?.mute(!speaker);if(!speaker)voice()?.stop();},[speaker]);
 
