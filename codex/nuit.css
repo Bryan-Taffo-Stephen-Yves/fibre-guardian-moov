@@ -496,3 +496,54 @@
  .journey[data-espace=client] :is(.ch-plan::after,.fl-entry .fl-medal::after){display:none}
  .journey[data-espace=client] .fl-entry .fl-track b{animation:none}
 }
+
+/* ===== Écrans resserrés (9 décembre 2026, TAFFO : « des trucs trop écartés qu'on peut simplement compacter ») =====
+   Même contenu, mêmes boutons : seulement moins de vide. */
+/* Accueil : l'avis du quartier. L'icône et l'étiquette sur une ligne, le titre et le texte sur toute la largeur. */
+.journey[data-espace=client] .ac--epure .j-zone-news{grid-template-columns:40px minmax(0,1fr);gap:8px 12px;padding:14px 16px 16px;align-items:center}
+.journey[data-espace=client] .ac--epure .j-zone-news>div{display:contents}
+.journey[data-espace=client] .ac--epure .j-zone-news>div>*{position:relative}
+.journey[data-espace=client] .ac--epure .j-zone-news-icon{width:40px;height:40px;border-radius:13px;align-self:center}
+.journey[data-espace=client] .ac--epure .j-zone-news small{margin:0;align-self:center}
+.journey[data-espace=client] .ac--epure .j-zone-news :is(h2,p){grid-column:1/-1}
+.journey[data-espace=client] .ac--epure .j-zone-news h2{margin:2px 0 0;font-size:19px}
+.journey[data-espace=client] .ac--epure .j-zone-news p{font-size:14.5px;line-height:1.45}
+/* Accueil : derniers messages un peu plus serrés. */
+.journey[data-espace=client] .ac--epure .ac-recent li>button{min-height:56px;padding:7px 4px;gap:11px}
+.journey[data-espace=client] .ac--epure .ac-recent-ico{width:38px;height:38px;border-radius:12px}
+/* Mes appareils : les deux compteurs du haut. */
+.journey[data-espace=client] .device-usage .du-metric{padding:14px 14px 13px}
+.journey[data-espace=client] .device-usage .du-metric>strong{margin:8px 0 6px}
+/* Mes messages : en-tête plus court, cartes moins hautes. */
+.journey[data-espace=client] .j-inbox{gap:12px}
+.journey[data-espace=client] .j-inbox .j-heading{margin:0;gap:10px}
+.journey[data-espace=client] .j-inbox .j-heading h1{font-size:25px}
+.journey[data-espace=client] .j-inbox .j-heading p{margin-top:4px;font-size:14px;line-height:1.45}
+.journey[data-espace=client] .j-inbox .j-heading>.j-button{min-height:38px;padding:7px 14px;font-size:13.5px}
+.journey[data-espace=client] .j-inbox-toolbar{gap:8px}
+.journey[data-espace=client] .j-main .j-inbox-item{padding:14px 16px}
+.journey[data-espace=client] .j-inbox-item h2{margin:8px 0 3px;font-size:17.5px}
+.journey[data-espace=client] .j-inbox-item p{margin-bottom:8px}
+.journey[data-espace=client] .j-inbox-steps summary{min-height:36px}
+.journey[data-espace=client] .j-inbox-item .j-button{min-height:40px;width:auto}
+/* Fidélité : sur grand écran, le bouton des points à droite de chaque avantage ; sur téléphone, il reste dessous mais plus petit. */
+.journey[data-espace=client] .fl-rewards li{padding:11px 12px}
+.journey[data-espace=client] .fl-rewards .fl-btn{min-height:36px;padding:0 12px;white-space:nowrap}
+@media (min-width:600px){
+ .journey[data-espace=client] .fl-rewards li{grid-template-columns:auto minmax(0,1fr) auto}
+ .journey[data-espace=client] .fl-rewards .fl-btn{grid-column:3;grid-row:1}
+ .journey[data-espace=client] .fl-rewards .fl-confirm{grid-column:1/-1}
+}
+/* Ma réparation : moins de vide autour de « Aucune intervention ». */
+.journey[data-espace=client] .mr-feed{margin-top:8px;gap:12px}
+.journey[data-espace=client] .mr-feed .n-client-empty{padding:16px;gap:8px}
+.journey[data-espace=client] .mr-feed .n-client-empty .n-actions{margin:4px 0 0}
+.journey[data-espace=client] .mr-feed :is(.eb-open,.mr-history){margin:0}
+/* Parler à Guardian : micro un peu plus petit, phrases toutes prêtes en lignes. */
+.journey[data-espace=client] .fv-stage{gap:10px;padding:20px 16px 16px}
+.journey[data-espace=client] .fv-mic{width:108px;height:108px}
+.journey[data-espace=client] .fv-stage .fv-status{margin:0;font-size:18px;line-height:1.4}
+.journey[data-espace=client] .fv-sub{margin:0}
+.journey[data-espace=client] .fv-phrase{grid-template-columns:38px minmax(0,1fr);align-items:center;align-content:center;gap:10px;min-height:64px;padding:10px 12px;border-radius:18px}
+.journey[data-espace=client] .fv-phrase-icon{width:38px;height:38px;border-radius:12px}
+.journey[data-espace=client] .fv-phrase b{font-size:15px;line-height:1.25}
