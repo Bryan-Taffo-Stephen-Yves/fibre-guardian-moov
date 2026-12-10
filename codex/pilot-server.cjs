@@ -321,7 +321,13 @@ function createGuardianServer(options={}){
     if(route==='/api/noc/voix'&&method==='GET')return json(res,FV.stats(store,user.id));
     if(route==='/api/noc/avis'&&method==='GET'){const r=AV.stats(store,user.id);DP.seen(store,user.id,'avis');return json(res,r);}
     if(route==='/api/noc/avis'&&method==='POST')return json(res,AV.done(store,user.id,await body(req,1024)));
-    if(route==='/api/noc/call'&&method==='POST')return json(res,require('./appels.cjs').call(store,user.id,await body(req,1024)));
+    if(route==='/api/noc/call'&&method==='POST'){const r=require('./appels.cjs').call(store,user.id,await body(req,1024));
+     // La voix du serveur vocal (appel-voix.cjs), préparée pendant que la ligne sonne. Pas de voix Google si le client a refusé les services d'IA.
+     if(r.lines&&require('./donnees.cjs').iaAllowed(store,user.id))r.voice=require('./appel-voix.cjs').remember(user.id,r.lines,{fetchImpl:options.fetch||fetch,env:options.env||process.env});
+     return json(res,r);}
+    if(route.startsWith('/api/noc/call/voix/')&&method==='GET'){store.rate('call-voix:'+user.id,120,600000);const m=route.slice(19).match(/^([0-9a-f]{24})\/(\d{1,2})\.mp3$/);insist(m,'Introuvable.',404);
+     let sound=null;try{sound=await require('./appel-voix.cjs').sound(user.id,m[1],m[2]);}catch(e){insist(false,'La voix ne répond pas.',503);}
+     insist(sound,'Introuvable.',404);res.writeHead(200,{'Content-Type':'audio/mpeg','Content-Length':sound.length,'Cache-Control':'private, max-age=600'});res.end(sound);return;}
     // « Vos techniciens » (accueil client) : visage, équipe, quartier, note et missions. Jamais le téléphone ni la plaque.
     if(route==='/api/techniciens'&&method==='GET')return json(res,noc.publicTeam(store));
     // « Mes paiements » (Mon compte) : factures, parts et forfaits payés, avec leur reçu (paiements.cjs).
