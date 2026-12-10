@@ -20,24 +20,28 @@
  const icon=(d,size=26,stroke=false)=>h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:stroke?'none':'currentColor',stroke:stroke?'currentColor':'none',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true},h('path',{d}));
  const two=n=>String(n).padStart(2,'0');
  const sound=()=>window.FGSonnerie;
- const voiceOk=()=>typeof window!=='undefined'&&'speechSynthesis' in window;
+ const voice=()=>window.FGAppelVoix;
  function suggestion(typed){if(parse(typed)!==null)return 'Guardian · sans internet';if(typed===SERVICE)return SERVICE_NAME;return null;}
 
  // Le clavier, la fenêtre USSD et l'écran d'appel, comme sur un iPhone.
  function Phone({api,dial,onChange}){
   const [typed,T]=S(''),[step,ST]=S('dialer'),[screen,SC]=S(null),[history,HI]=S(''),[reply,RP]=S(''),[sms,SM]=S(null),[open,O]=S(false),[hint,HN]=S('');
   const [call,CA]=S(null),[lines,LI]=S(0),[secs,SEC]=S(0),[speaker,SPK]=S(true);
-  const input=R(null),alive=R(true),smsTimer=R(null),ring=R(null),timers=R([]),spoken=R(0);
+  const input=R(null),alive=R(true),smsTimer=R(null),ring=R(null),timers=R([]),speakerOn=R(true);speakerOn.current=speaker;
   const later=(fn,ms)=>{const t=setTimeout(fn,ms);timers.current.push(t);return t;};
-  function stopAll(){ring.current?.();ring.current=null;timers.current.forEach(clearTimeout);timers.current=[];if(voiceOk())speechSynthesis.cancel();}
-  E(()=>()=>{alive.current=false;clearTimeout(smsTimer.current);stopAll();},[]);
+  function stopAll(){ring.current?.();ring.current=null;timers.current.forEach(clearTimeout);timers.current=[];voice()?.stop();}
+  E(()=>()=>{alive.current=false;clearTimeout(smsTimer.current);stopAll();voice()?.release();},[]);
   E(()=>{if(dial){T(dial.code);HN('');}},[dial]);
   E(()=>{if(step==='reply')input.current?.focus();},[step]);
   // Appel en ligne : le chronomètre, puis les phrases du serveur vocal une à une.
   E(()=>{if(call?.phase!=='live')return;const t=setInterval(()=>SEC(v=>v+1),1000);return()=>clearInterval(t);},[call?.phase]);
-  E(()=>{if(call?.phase!=='live'||!call.data||lines>=call.data.lines.length)return;const t=setTimeout(()=>LI(v=>v+1),lines?1400:400);return()=>clearTimeout(t);},[call,lines]);
-  E(()=>{if(!speaker||!voiceOk()||call?.phase!=='live'||!call.data)return;while(spoken.current<lines){const u=new SpeechSynthesisUtterance(call.data.lines[spoken.current++]);u.lang='fr-FR';u.rate=1.02;speechSynthesis.speak(u);}},[lines,speaker,call]);
-  E(()=>{sound()?.mute(!speaker);if(!speaker&&voiceOk())speechSynthesis.cancel();},[speaker]);
+  // Chaque phrase est dite à voix haute (appel-voix.js) ; la suivante s'affiche quand la voix a fini.
+  E(()=>{if(call?.phase!=='live'||!call.data)return;const n=call.data.lines.length;let gone=false,t=0;const next=()=>{if(!gone&&lines<n)LI(v=>v+1);};
+   if(!lines)t=setTimeout(next,400);
+   else if(speakerOn.current&&voice())voice().say(lines-1,call.data.lines[lines-1]).then(()=>{if(!gone)t=setTimeout(next,350);});
+   else if(lines<n)t=setTimeout(next,1400);
+   return()=>{gone=true;clearTimeout(t);};},[call,lines]);
+  E(()=>{sound()?.mute(!speaker);if(!speaker)voice()?.stop();},[speaker]);
 
   async function send(text){
    ST('running');let r;
@@ -49,8 +53,8 @@
   }
   // L'appel au service client : la ligne sonne, puis le serveur vocal décroche.
   function startCall(){
-   ST('call');SEC(0);LI(0);spoken.current=0;CA({phase:'ringing',data:null,done:null,error:''});
-   const answer=api('/noc/call','POST',{type:'start'}).catch(e=>({error:e.message||'L’appel n’a pas abouti.'}));
+   ST('call');SEC(0);LI(0);CA({phase:'ringing',data:null,done:null,error:''});
+   const answer=api('/noc/call','POST',{type:'start'}).then(d=>{voice()?.prepare(d.voice);return d;}).catch(e=>({error:e.message||'L’appel n’a pas abouti.'}));
    ring.current=sound()?.ringback()||null;
    later(async()=>{ring.current?.();ring.current=null;const data=await answer;if(!alive.current)return;
     if(data.error){sound()?.end();CA({phase:'over',data:null,done:null,error:data.error});later(close,2200);return;}
@@ -64,11 +68,11 @@
   function dialNow(){
    sound()?.unlock();const text=parse(typed);SM(null);O(false);
    if(text!==null){HN('');send(text);return;}
-   if(typed===SERVICE){HN('');startCall();return;}
+   if(typed===SERVICE){HN('');voice()?.unlock();startCall();return;}
    HN(typed?'Ce numéro ne répond pas. Composez '+CODE+' ou le '+SERVICE+'.':'Composez '+CODE+' ou appelez le '+SERVICE+'.');
   }
   function answer(e){e.preventDefault();const v=reply.trim();if(!/^[0-9]{1,2}$/.test(v))return;send(history?history+'*'+v:v);}
-  function close(){stopAll();ST('dialer');SC(null);HI('');RP('');T('');CA(null);}
+  function close(){stopAll();voice()?.release();ST('dialer');SC(null);HI('');RP('');T('');CA(null);}
   function press(k){sound()?.unlock();sound()?.key(k);HN('');T(v=>(v+k).slice(0,18));}
   function type(k){sound()?.unlock();sound()?.key(k);RP(v=>(v+k).slice(0,2));}
   const time=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),match=suggestion(typed);
@@ -76,8 +80,8 @@
   return h('div',{className:'sv-phone','aria-label':'Téléphone sans internet'},h('div',{className:'sv-notch','aria-hidden':true}),
    h('div',{className:'sv-screen'},
     h('div',{className:'sv-status'},h('b',null,time),h('span',{className:'sv-carrier'},h(Bars),'Moov',h(NoWifi))),
-    sms&&!open&&h('button',{type:'button',className:'sv-sms-banner',onClick:()=>O(!open),'aria-expanded':open},h('span',{className:'sv-sms-icon','aria-hidden':true},'SMS'),h('span',null,h('strong',null,sms.from),h('small',null,sms.text+(sms.link?'lien de suivi':'')))),
-    open&&sms&&h('section',{className:'sv-messages','aria-label':'Message reçu'},h('header',null,h('strong',null,sms.from),B('Fermer',()=>O(false),'sv-link')),h('div',{className:'sv-bubble'},h('p',null,sms.text,sms.link&&h('a',{href:sms.link,target:'_blank',rel:'noopener'},location.origin.replace(/^https?:\/\//,'')+sms.link)),h('time',null,sms.at.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})))),
+    sms&&!open&&h(SmsBanner,{key:sms.at.getTime(),sms,onOpen:()=>O(true),onDismiss:()=>SM(null)}),
+    open&&sms&&h('section',{className:'sv-messages','aria-label':'Message reçu'},h('header',null,h('strong',null,sms.from),B('Fermer',()=>{O(false);SM(null);},'sv-link')),h('div',{className:'sv-bubble'},h('p',null,sms.text,sms.link&&h('a',{href:sms.link,target:'_blank',rel:'noopener'},location.origin.replace(/^https?:\/\//,'')+sms.link)),h('time',null,sms.at.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})))),
     h('div',{className:'sv-dialer'},
      h('span',{className:'sv-offline'},h(NoWifi),'Pas d’internet sur ce téléphone'),
      h('label',{className:'sv-display'},h('span',{className:'sv-sr'},'Numéro à composer'),h('input',{value:typed,inputMode:'none',autoComplete:'off',spellCheck:false,placeholder:CODE,onChange:e=>{HN('');T(e.target.value.replace(/[^0-9*#]/g,'').slice(0,18));},onKeyDown:e=>{if(e.key==='Enter')dialNow();}})),
@@ -114,6 +118,36 @@
    h('div',{className:'sv-home-bar','aria-hidden':true}));
  }
  function B(label,onClick,className){return h('button',{type:'button',className,onClick},label);}
+
+ // La notification du SMS, comme sur iPhone : un toucher l'ouvre ; un glissé vers le haut ou sur le côté l'enlève
+ // (elle suit le doigt, et un geste rapide suffit). Clavier : Entrée l'ouvre, Échap l'enlève.
+ const project=v=>v/1000*.998/(1-.998); // Où le geste emmènerait la notification s'il continuait (élan).
+ const rubber=(d,size)=>d*size*.55/(size+.55*Math.abs(d)); // Vers le bas, elle résiste.
+ function SmsBanner({sms,onOpen,onDismiss}){
+  const el=R(null),drag=R(null),moved=R(false),leaving=R(false);
+  function place(x,y,anim){const n=el.current;if(!n)return;const w=n.offsetWidth||300;
+   n.style.transition=anim?(slow()?'opacity .2s':'transform .34s cubic-bezier(.2,.9,.25,1),opacity .34s'):'none';
+   n.style.transform=slow()&&anim?'':'translate3d('+x+'px,'+y+'px,0)';n.style.opacity=String(Math.max(0,1-Math.max(Math.abs(x)/w,-y/(n.offsetHeight+40))*.9));}
+  function dismiss(dx,dy){if(leaving.current)return;leaving.current=true;const n=el.current,w=(n?.offsetWidth||300)+40,hh=(n?.offsetHeight||80)+70;
+   if(slow()){if(n){n.style.transition='opacity .2s';n.style.opacity='0';}}else place(dy?0:Math.sign(dx)*w,dy?-hh:0,true);
+   setTimeout(onDismiss,slow()?200:300);}
+  function down(e){if(e.button>0||leaving.current)return;moved.current=false;drag.current={x0:e.clientX,y0:e.clientY,axis:null,x:0,y:0,hist:[[e.timeStamp,0,0]]};try{el.current.setPointerCapture(e.pointerId);}catch(_){}}
+  function move(e){const d=drag.current;if(!d)return;const dx=e.clientX-d.x0,dy=e.clientY-d.y0;
+   if(!d.axis){if(Math.hypot(dx,dy)<8)return;d.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';moved.current=true;}
+   d.x=d.axis==='x'?dx:0;d.y=d.axis==='y'?(dy<0?dy:rubber(dy,120)):0;d.hist.push([e.timeStamp,d.x,d.y]);if(d.hist.length>6)d.hist.shift();place(d.x,d.y,false);}
+  function up(){const d=drag.current;drag.current=null;if(!d||!d.axis)return;
+   const a=d.hist[0],b=d.hist[d.hist.length-1],dt=Math.max(16,b[0]-a[0]),vx=(b[1]-a[1])/dt*1000,vy=(b[2]-a[2])/dt*1000,w=el.current?.offsetWidth||300;
+   if(d.axis==='y'&&d.y+project(vy)<-45)return dismiss(0,-1);
+   if(d.axis==='x'&&Math.abs(d.x+project(vx))>w*.42)return dismiss(d.x+project(vx),0);
+   place(0,0,true);}
+  return h('button',{ref:el,type:'button',className:'sv-sms-banner','aria-label':'SMS de '+sms.from+' : '+sms.text+'. Toucher pour lire, glisser vers le haut pour fermer.',
+    onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:()=>{drag.current=null;place(0,0,true);},
+    onClick:()=>{if(moved.current){moved.current=false;return;}if(!leaving.current)onOpen();},
+    onKeyDown:e=>{if(e.key==='Escape'||e.key==='Delete'||e.key==='Backspace'){e.preventDefault();dismiss(0,-1);}}},
+   h('span',{className:'sv-sms-icon','aria-hidden':true},'SMS'),
+   h('span',{className:'sv-sms-body','aria-hidden':true},h('span',{className:'sv-sms-top'},h('strong',null,sms.from),h('time',null,'maintenant')),h('small',null,sms.text+(sms.link?' lien de suivi':''))),
+   h('i',{className:'sv-sms-grip','aria-hidden':true}));
+ }
 
  function View({api,onChange,onNavigate}){
   const [dial,D]=S(null);
