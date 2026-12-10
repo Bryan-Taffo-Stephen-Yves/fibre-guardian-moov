@@ -158,7 +158,13 @@ Pas encore les pièces, ou le boîtier lâche le jour J ? Un vieux téléphone f
 5. Toucher **Démarrer l'alarme** (le téléphone autorise alors le son et garde l'écran allumé). Monter le volume au maximum. Sur iPhone, couper le mode silencieux.
 
 Ce qu'il fait : il suit la Régie en direct comme le boîtier, et il comprend tout seul la fibre coupée (plus aucune réponse pendant 10 secondes environ).
-Limites : l'écran doit rester allumé et la page ouverte (un téléphone ne laisse pas une page crier quand elle est fermée) ; sur un iPhone plus ancien qu'iOS 16.4, régler « Verrouillage automatique : Jamais » dans Réglages > Luminosité.
+**Le laisser branché sur son chargeur, posé près de la box.** L'écran reste allumé tout seul tant que la page est ouverte (sur un iPhone plus ancien qu'iOS 16.4 : Réglages > Luminosité > Verrouillage automatique : Jamais).
+
+**Si l'écran s'éteint quand même** (page fermée, téléphone redémarré) : la page ne peut plus crier, mais le téléphone peut encore **sonner avec une notification**. À faire une fois sur ce même téléphone :
+1. ouvrir Fibre Guardian (sur iPhone : depuis l'icône ajoutée à l'écran d'accueil, iOS 16.4 ou plus) avec le compte du client ;
+2. **Mon compte > Alertes sur ce téléphone > Activer**, puis accepter les notifications ;
+3. dans les réglages du téléphone, laisser le son des notifications de Fibre Guardian (et le mode Ne pas déranger coupé).
+Ainsi : écran allumé → l'alarme crie ; écran éteint → la notification sonne quand même.
 
 ## 10. Pour aller plus loin (après le concours)
 
