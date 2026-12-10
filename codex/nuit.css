@@ -41,9 +41,10 @@
 .journey[data-espace=client] .ae-hero.ae-jour:not(.ae-down){background:
   radial-gradient(70% 60% at 0% 100%,color-mix(in oklab,var(--moov-accent-500) 22%,transparent) 0,transparent 70%),
   linear-gradient(170deg,var(--moov-primary-600) 0%,var(--moov-primary-800) 70%)}
+/* En panne : l'en-tête passe au rouge (10 décembre 2026, TAFFO), du rouge Moov en haut à un rouge plus profond en bas. */
 .journey[data-espace=client] .ae-hero.ae-down{background:
-  radial-gradient(70% 60% at 0% 100%,color-mix(in oklab,var(--moov-danger-500) 30%,transparent) 0,transparent 70%),
-  linear-gradient(170deg,var(--moov-neutral-800) 0%,var(--moov-primary-900) 60%)}
+  radial-gradient(70% 60% at 0% 100%,color-mix(in oklab,var(--moov-primary-900) 32%,transparent) 0,transparent 70%),
+  linear-gradient(170deg,var(--moov-danger-500) 0%,var(--moov-danger-700) 72%)}
 
 /* Bonjour : avatar cerclé d'orange, nom, date ; cloche et badge Démo en verre */
 .journey[data-espace=client] .ae-top{gap:12px}
@@ -68,7 +69,7 @@
  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .journey[data-espace=client] .ae-pill::before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:var(--moov-success-300);box-shadow:0 0 0 3px color-mix(in srgb,var(--moov-success-300) 25%,transparent)}
 .journey[data-espace=client] .ae-hero.ae-slow .ae-pill::before{background:var(--moov-accent-500);box-shadow:0 0 0 3px color-mix(in srgb,var(--moov-accent-500) 25%,transparent)}
-.journey[data-espace=client] .ae-hero.ae-down .ae-pill::before{background:var(--moov-danger-300);box-shadow:0 0 0 3px color-mix(in srgb,var(--moov-danger-300) 25%,transparent)}
+.journey[data-espace=client] .ae-hero.ae-down .ae-pill::before{background:var(--ds-white);box-shadow:0 0 0 3px color-mix(in srgb,var(--ds-white) 30%,transparent)}
 .journey[data-espace=client] .ae-hero.ae-wait .ae-pill::before{background:var(--moov-primary-200);box-shadow:none}
 
 /* ---------- Le décor : poteau → câble → box Wi-Fi → ondes → maison (scene-maison.js) ---------- */
@@ -82,8 +83,12 @@
 .fs-hill{fill:var(--moov-primary-800)}
 .ae-jour .fs-hill-back{fill:var(--moov-primary-700)}
 .ae-jour .fs-hill{fill:var(--moov-primary-800)}
-.ae-down .fs-hill-back{fill:color-mix(in oklab,var(--moov-primary-800) 70%,var(--moov-neutral-800))}
-.ae-down .fs-hill{fill:var(--moov-primary-900)}
+/* En panne, les collines prennent le rouge du bas de l'en-tête (sinon on voit où le dessin s'arrête sur grand écran).
+   En sombre, danger-700 devient clair : on repart de danger-500 mélangé au fond, comme l'en-tête sombre. */
+.ae-down .fs-hill-back{fill:color-mix(in oklab,var(--moov-danger-500) 55%,var(--moov-danger-700))}
+.ae-down .fs-hill{fill:var(--moov-danger-700)}
+:root[data-mode=dark] .ae-down .fs-hill-back{fill:color-mix(in srgb,var(--moov-danger-500) 46%,var(--dk-page))}
+:root[data-mode=dark] .ae-down .fs-hill{fill:color-mix(in srgb,var(--moov-danger-500) 34%,var(--dk-page))}
 .fs-spill-in{stop-color:var(--moov-accent-200);stop-opacity:.5}
 .fs-palm-trunk{fill:none;stroke:var(--moov-accent-800);stroke-width:5;stroke-linecap:round}
 .fs-leaf{fill:var(--moov-success-700)}
@@ -368,6 +373,9 @@
   linear-gradient(180deg,var(--moov-primary-900) 0%,var(--moov-primary-900) 35%,color-mix(in srgb,var(--moov-primary-500) 26%,var(--moov-primary-900)) 100%);
  --ec-night:var(--nu-rings),var(--nu-panel)}
 :root[data-mode=dark] .journey[data-espace=client] .ae-hero:not(.ae-down){background:var(--nu-hero)}
+:root[data-mode=dark] .journey[data-espace=client] .ae-hero.ae-down{background:
+  radial-gradient(70% 60% at 0% 100%,color-mix(in oklab,var(--dk-page) 45%,transparent) 0,transparent 70%),
+  linear-gradient(170deg,color-mix(in srgb,var(--moov-danger-500) 58%,var(--dk-page)) 0%,color-mix(in srgb,var(--moov-danger-500) 34%,var(--dk-page)) 75%)}
 :root[data-mode=dark] .journey[data-espace=client] .ae-hero :is(.ae-label,.ae-num small,.ae-hi small){color:color-mix(in srgb,var(--ds-white) 72%,transparent)}
 :root[data-mode=dark] .journey[data-espace=client] .j-header{background:var(--moov-primary-900)}
 
@@ -592,9 +600,9 @@
  html:root body:has(.journey[data-espace=client][data-view]){background-color:var(--moov-primary-900)}
  html:root body:has(.journey[data-espace=client] .ae-hero){background-color:var(--moov-primary-800)}
  html:root body:has(.journey[data-espace=client] .ae-hero.ae-jour:not(.ae-down)){background-color:var(--moov-primary-600)}
- html:root body:has(.journey[data-espace=client] .ae-hero.ae-down){background-color:var(--moov-neutral-800)}
+ html:root body:has(.journey[data-espace=client] .ae-hero.ae-down){background-color:var(--moov-danger-500)}
  /* Sombre : la règle de design-system.css vise #root, il faut donc #root ici aussi pour passer devant. */
  html:root[data-mode=dark] body:has(#root .journey[data-espace=client][data-view]){background-color:var(--moov-primary-900)}
  html:root[data-mode=dark] body:has(#root .journey[data-espace=client] .ae-hero:not(.ae-down)){background-color:color-mix(in srgb,var(--moov-primary-500) 26%,var(--moov-primary-900))}
- html:root[data-mode=dark] body:has(#root .journey[data-espace=client] .ae-hero.ae-down){background-color:var(--dk-page)}
+ html:root[data-mode=dark] body:has(#root .journey[data-espace=client] .ae-hero.ae-down){background-color:color-mix(in srgb,var(--moov-danger-500) 58%,var(--dk-page))}
 }
