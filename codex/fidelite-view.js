@@ -100,12 +100,18 @@
     const [d, D] = S(null);
     E(() => { api('/fidelite').then(D).catch(() => {}); }, []);
     if (!d) return null;
-    return h('button', {type: 'button', className: 'fl-entry is-' + d.tier.id, onClick: onOpen},
-      h('span', {className: 'fl-medal'}, h(Svg, {d: MEDAL, size: 26})),
-      h('span', {className: 'fl-entry-main'}, h('strong', null, 'Fidélité ' + d.tier.name + ' · ' + pts(d.points) + ' points'), h('small', null, d.bill.paid ? nextText(d) : d.bill.split ? 'Facture de ' + d.bill.label.split(' ')[0] + ' en ' + d.bill.split.count + ' fois : ' + d.bill.split.paid + ' part' + (d.bill.split.paid > 1 ? 's' : '') + ' payée' + (d.bill.split.paid > 1 ? 's' : '') : 'Facture de ' + d.bill.label.split(' ')[0] + ' à payer : +' + (d.rules.online + d.rules.onTime) + ' points'),
-        h('i', {className: 'fl-track', 'aria-hidden': true}, h('b', {style: {width: Math.max(4, d.progress) + '%'}}))),
+    // Compacte (9 décembre 2026) : niveau et points sur une ligne, la jauge, puis une phrase courte. La phrase complète reste lue par le lecteur d'écran.
+    const pay = !d.bill.paid && !d.bill.split, month = d.bill.label.split(' ')[0];
+    const full = d.bill.paid ? nextText(d) : d.bill.split ? 'Facture de ' + month + ' en ' + d.bill.split.count + ' fois : ' + d.bill.split.paid + ' part' + (d.bill.split.paid > 1 ? 's' : '') + ' payée' + (d.bill.split.paid > 1 ? 's' : '') : 'Facture de ' + month + ' à payer : +' + (d.rules.online + d.rules.onTime) + ' points';
+    const short = d.bill.paid ? (d.next ? pts(d.next.missing) + ' pts avant ' + d.next.name : 'Niveau le plus haut, merci !') : d.bill.split ? month.charAt(0).toUpperCase() + month.slice(1) + ' en ' + d.bill.split.count + ' fois · ' + d.bill.split.paid + ' payée' + (d.bill.split.paid > 1 ? 's' : '') : 'Payez ' + month + ' : +' + (d.rules.online + d.rules.onTime) + ' pts';
+    return h('button', {type: 'button', className: 'fl-entry is-' + d.tier.id, onClick: onOpen, 'aria-label': 'Fidélité ' + d.tier.name + ', ' + pts(d.points) + ' points. ' + full + '. ' + (pay ? 'Payer' : 'Voir')},
+      h('span', {className: 'fl-medal'}, h(Svg, {d: MEDAL, size: 22})),
+      h('span', {className: 'fl-entry-main'},
+        h('span', {className: 'fl-entry-top'}, h('strong', null, 'Fidélité ' + d.tier.name), h('b', {className: 'fl-entry-pts'}, pts(d.points), h('small', null, ' pts'))),
+        h('i', {className: 'fl-track', 'aria-hidden': true}, h('b', {style: {width: Math.max(4, d.progress) + '%'}})),
+        h('small', {className: 'fl-entry-hint'}, short)),
       // Le bouton se voit comme un bouton : « Payer » quand la facture attend, sinon « Voir ».
-      h('span', {className: 'fl-entry-go' + (!d.bill.paid && !d.bill.split ? ' is-pay' : '')}, !d.bill.paid && !d.bill.split ? 'Payer' : 'Voir', h(Svg, {d: 'm9 6 6 6-6 6', size: 16})));
+      h('span', {className: 'fl-entry-go' + (pay ? ' is-pay' : ''), 'aria-hidden': true}, pay ? 'Payer' : 'Voir', h(Svg, {d: 'm9 6 6 6-6 6', size: 16})));
   }
 
   // Superviseur : clients par niveau, paiements en ligne du mois, derniers échanges.

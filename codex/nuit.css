@@ -463,3 +463,87 @@
 :root:not([data-mode=dark]) :is(.journey[data-espace=client] .j-main,.lp) .pv-use.on{border-color:var(--moov-primary-900)}
 :root:not([data-mode=dark]) :is(.journey[data-espace=client] .j-main,.lp) .pv-use.on .pv-use-box{border-color:var(--moov-primary-900);background:var(--moov-primary-900)}
 :root:not([data-mode=dark]) .journey[data-espace=client] .j-main .n-client-feed form>.j-button{border:0;background:var(--moov-primary-900);background-image:none;color:var(--ds-white)}
+
+/* ---- Mon compte plus compact (9 décembre 2026, TAFFO : « ça prend trop de place, redynamise ») ---- */
+/* Le forfait tient sur une ligne : pastille débit, « Fibre 100 Mb/s · 20 000 F par mois », bouton « Changer ».
+   Une lumière de fibre court en bas du bloc. */
+.journey[data-espace=client] .ch-plan{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 12px;padding:10px 10px 10px 12px;border-radius:18px;overflow:hidden}
+.journey[data-espace=client] .ch-plan-ico{display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:color-mix(in srgb,var(--ds-white) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ds-white) 16%,transparent);color:var(--moov-accent-500)}
+.journey[data-espace=client] .ch-plan-txt{display:grid;gap:2px;min-width:0}
+.journey[data-espace=client] .ch-plan-txt strong{font-size:17px;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+.journey[data-espace=client] .ch-plan-txt small{font-size:13px;line-height:1.2}
+.journey[data-espace=client] .ch-plan .ch-chip.strong{margin:0;min-height:38px;padding:0 16px;font-size:14px;font-weight:700}
+.journey[data-espace=client] .ch-plan .ch-plan-next{grid-column:1/-1;margin:2px 0 0}
+.journey[data-espace=client] .ch-plan::after{content:'';position:absolute;left:0;bottom:0;width:34%;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--moov-accent-500),transparent);transform:translateX(-100%);animation:ch-plan-run 3.6s cubic-bezier(.5,0,.5,1) infinite;pointer-events:none}
+@keyframes ch-plan-run{to{transform:translateX(300%)}}
+/* Fidélité : une carte basse. Niveau et points sur une ligne, la jauge qui se remplit, une phrase courte, « Payer » ou « Voir ».
+   La médaille brille de temps en temps. */
+.journey[data-espace=client] .fl-entry{gap:12px;padding:12px 12px 12px 14px;border-radius:20px;align-items:center}
+.journey[data-espace=client] .fl-entry .fl-medal{position:relative;overflow:hidden;flex:none;width:42px;height:42px}
+.journey[data-espace=client] .fl-entry .fl-medal::after{content:'';position:absolute;inset:-20%;background:linear-gradient(115deg,transparent 40%,color-mix(in srgb,var(--ds-white) 80%,transparent) 50%,transparent 60%);transform:translateX(-120%);animation:fl-shine 5s ease-in-out 1.2s infinite;pointer-events:none}
+@keyframes fl-shine{0%,72%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.journey[data-espace=client] .fl-entry-main{gap:6px}
+.journey[data-espace=client] .fl-entry-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}
+.journey[data-espace=client] .fl-entry-top strong{font-size:15.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.journey[data-espace=client] .fl-entry-pts{flex:none;font-size:15px;font-weight:700;color:var(--fl-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.journey[data-espace=client] .fl-entry .fl-entry-pts small{font-size:12px;font-weight:600;color:inherit}
+.journey[data-espace=client] .fl-entry .fl-track{height:6px;margin:0}
+.journey[data-espace=client] .fl-entry .fl-track b{transform-origin:left;animation:fl-fill .9s cubic-bezier(.2,.8,.2,1) .25s both}
+@keyframes fl-fill{from{transform:scaleX(0)}}
+.journey[data-espace=client] .fl-entry .fl-entry-hint{font-size:12.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.journey[data-espace=client] .fl-entry-go{min-height:36px;padding:0 8px 0 13px;font-size:14px;font-weight:700}
+@media (prefers-reduced-motion:reduce){
+ .journey[data-espace=client] :is(.ch-plan::after,.fl-entry .fl-medal::after){display:none}
+ .journey[data-espace=client] .fl-entry .fl-track b{animation:none}
+}
+
+/* ===== Écrans resserrés (9 décembre 2026, TAFFO : « des trucs trop écartés qu'on peut simplement compacter ») =====
+   Même contenu, mêmes boutons : seulement moins de vide. */
+/* Accueil : l'avis du quartier. L'icône et l'étiquette sur une ligne, le titre et le texte sur toute la largeur. */
+.journey[data-espace=client] .ac--epure .j-zone-news{grid-template-columns:40px minmax(0,1fr);gap:8px 12px;padding:14px 16px 16px;align-items:center}
+.journey[data-espace=client] .ac--epure .j-zone-news>div{display:contents}
+.journey[data-espace=client] .ac--epure .j-zone-news>div>*{position:relative}
+.journey[data-espace=client] .ac--epure .j-zone-news-icon{width:40px;height:40px;border-radius:13px;align-self:center}
+.journey[data-espace=client] .ac--epure .j-zone-news small{margin:0;align-self:center}
+.journey[data-espace=client] .ac--epure .j-zone-news :is(h2,p){grid-column:1/-1}
+.journey[data-espace=client] .ac--epure .j-zone-news h2{margin:2px 0 0;font-size:19px}
+.journey[data-espace=client] .ac--epure .j-zone-news p{font-size:14.5px;line-height:1.45}
+/* Accueil : derniers messages un peu plus serrés. */
+.journey[data-espace=client] .ac--epure .ac-recent li>button{min-height:56px;padding:7px 4px;gap:11px}
+.journey[data-espace=client] .ac--epure .ac-recent-ico{width:38px;height:38px;border-radius:12px}
+/* Mes appareils : les deux compteurs du haut. */
+.journey[data-espace=client] .device-usage .du-metric{padding:14px 14px 13px}
+.journey[data-espace=client] .device-usage .du-metric>strong{margin:8px 0 6px}
+/* Mes messages : en-tête plus court, cartes moins hautes. */
+.journey[data-espace=client] .j-inbox{gap:12px}
+.journey[data-espace=client] .j-inbox .j-heading{margin:0;gap:10px}
+.journey[data-espace=client] .j-inbox .j-heading h1{font-size:25px}
+.journey[data-espace=client] .j-inbox .j-heading p{margin-top:4px;font-size:14px;line-height:1.45}
+.journey[data-espace=client] .j-inbox .j-heading>.j-button{min-height:38px;padding:7px 14px;font-size:13.5px}
+.journey[data-espace=client] .j-inbox-toolbar{gap:8px}
+.journey[data-espace=client] .j-main .j-inbox-item{padding:14px 16px}
+.journey[data-espace=client] .j-inbox-item h2{margin:8px 0 3px;font-size:17.5px}
+.journey[data-espace=client] .j-inbox-item p{margin-bottom:8px}
+.journey[data-espace=client] .j-inbox-steps summary{min-height:36px}
+.journey[data-espace=client] .j-inbox-item .j-button{min-height:40px;width:auto}
+/* Fidélité : sur grand écran, le bouton des points à droite de chaque avantage ; sur téléphone, il reste dessous mais plus petit. */
+.journey[data-espace=client] .fl-rewards li{padding:11px 12px}
+.journey[data-espace=client] .fl-rewards .fl-btn{min-height:36px;padding:0 12px;white-space:nowrap}
+@media (min-width:600px){
+ .journey[data-espace=client] .fl-rewards li{grid-template-columns:auto minmax(0,1fr) auto}
+ .journey[data-espace=client] .fl-rewards .fl-btn{grid-column:3;grid-row:1}
+ .journey[data-espace=client] .fl-rewards .fl-confirm{grid-column:1/-1}
+}
+/* Ma réparation : moins de vide autour de « Aucune intervention ». */
+.journey[data-espace=client] .mr-feed{margin-top:8px;gap:12px}
+.journey[data-espace=client] .mr-feed .n-client-empty{padding:16px;gap:8px}
+.journey[data-espace=client] .mr-feed .n-client-empty .n-actions{margin:4px 0 0}
+.journey[data-espace=client] .mr-feed :is(.eb-open,.mr-history){margin:0}
+/* Parler à Guardian : micro un peu plus petit, phrases toutes prêtes en lignes. */
+.journey[data-espace=client] .fv-stage{gap:10px;padding:20px 16px 16px}
+.journey[data-espace=client] .fv-mic{width:108px;height:108px}
+.journey[data-espace=client] .fv-stage .fv-status{margin:0;font-size:18px;line-height:1.4}
+.journey[data-espace=client] .fv-sub{margin:0}
+.journey[data-espace=client] .fv-phrase{grid-template-columns:38px minmax(0,1fr);align-items:center;align-content:center;gap:10px;min-height:64px;padding:10px 12px;border-radius:18px}
+.journey[data-espace=client] .fv-phrase-icon{width:38px;height:38px;border-radius:12px}
+.journey[data-espace=client] .fv-phrase b{font-size:15px;line-height:1.25}

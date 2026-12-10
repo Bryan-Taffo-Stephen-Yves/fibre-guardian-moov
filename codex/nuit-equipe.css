@@ -249,3 +249,37 @@ body:has(.noc),.noc{background:var(--moov-neutral-50)}
 /* Régie, « chez un client » : plus de boutons marron. « Lancer » en bleu nuit, sauf l'alerte urgente qui reste rouge. */
 .jy .sim-card.tone-accent{--tint:var(--moov-accent-700)}
 .jy .sim-card:not(.tone-danger) .sim-go{background:var(--moov-primary-900);color:var(--ds-white)}
+
+/* ===== Écrans resserrés (9 décembre 2026, TAFFO : « des trucs trop écartés qu'on peut simplement compacter ») =====
+   Même contenu, mêmes boutons : seulement moins de vide. */
+/* Haut de chaque page : « Réseau surveillé · Dernier contrôle » sur une seule ligne. */
+.noc .n-mode{flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:12px;font-size:12.5px}
+.noc .n-mode small{flex-basis:auto;margin:0;font-size:12.5px}
+.noc .n-mode small::before{content:'·';margin-right:8px;color:var(--moov-neutral-400)}
+@media (max-width:720px){
+ .noc .n-header{padding:8px 16px 4px;margin-bottom:8px;gap:10px}
+ .noc .n-header h1{font-size:24px}
+ .noc .n-header h1>span{font-size:13.5px;line-height:1.45}
+}
+/* Superviseur : la carte du haut ne répète plus « Je regarde tout le réseau » (déjà écrit sous le titre de la page). */
+@media (max-width:720px){
+ .noc .gs .gs-who{gap:4px 12px}
+ .noc .gs .gs-who>div p{display:none}
+ .noc .gs .gs-live{grid-column:2;margin:0;padding:4px 10px 4px 9px}
+ .noc .gs .gs-numbers div{padding:8px 12px}
+}
+/* Impact : les curseurs « Vos chiffres » plus rapprochés. */
+.noc .im-fields{gap:14px}
+.noc .im-field label{margin:0 0 2px}
+.noc .im-field input[type=range]{margin-top:2px}
+.noc .im-field .im-source{margin:0}
+/* Technicien : « Aucune mission » prend moins de place. */
+.tv-root .tv-empty{padding:20px 18px 22px;gap:4px}
+.tv-root .tv-empty .fg-sticker{--s:88px!important;margin-bottom:2px}
+.tv-root .tv-empty .fg-sticker svg{width:88px;height:88px}
+.tv-root .tv-empty h2{margin-top:4px;font-size:19px}
+.tv-root .tv-empty p{font-size:15.5px}
+/* Superviseur, onglet Clients : « 5 clients inscrits · 5 jours » ne dépasse plus de la carte sur téléphone. */
+.noc .fd-head>div:first-child{min-width:0}
+.noc .fd-total{flex:none;max-width:48%}
+.noc .fd-total small{white-space:normal}
