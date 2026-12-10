@@ -26,6 +26,7 @@
   ['demenagement','Jour du déménagement','Après la confirmation du conseiller : le technicien installe la fibre à la nouvelle adresse, le client change de quartier et donne son avis.','home','primary'],
   ['retard','Technicien en retard','Le technicien Koffi est bloqué sur la route. Guardian prévient le client, puis Yao prend le relais.','user','warning'],
   ['arnaque','Message d’arnaque','Un faux SMS « Moov » demande le code Moov Money. Guardian prévient le client de ne jamais le donner.','sms','danger'],
+  ['volume','Forfait limité à 50 Go','Le client voit ses Go utilisés, ce qu’il lui reste et les jours avant la fin du mois, sur son accueil.','gauge','accent'],
  ];
  const TITLE=Object.fromEntries(SCENES.map(s=>[s[0],s[1]]));
  const PANNE=[['confirmed','Panne confirmée'],['assigned','Technicien choisi'],['en_route','En route'],['on_site','Sur place'],['repairing','Réparation'],['verifying','Vérification'],['resolved','Internet revenu']];

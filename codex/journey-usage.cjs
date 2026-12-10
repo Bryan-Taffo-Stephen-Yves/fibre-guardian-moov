@@ -41,6 +41,8 @@ function observe(s,uid,state,now=Date.now()){
  if(!cursor||now>=cursor.at)s.run('INSERT INTO journey_usage_cursor VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET at=excluded.at,body=excluded.body',uid,now,JSON.stringify(next));
  s.run('DELETE FROM journey_usage_minutes WHERE user_id=? AND at<?',uid,now-8*DAY);
 }
+// Octets comptés depuis une date (au plus 8 jours de relevés sont gardés) : sert au volume d'un forfait limité en Go.
+function since(s,uid,from,now=Date.now()){let bytes=0;for(const r of s.all('SELECT body FROM journey_usage_minutes WHERE user_id=? AND at>=? AND at<=?',uid,Math.floor(from/MINUTE)*MINUTE,now))for(const d of Object.values(JSON.parse(r.body)))bytes+=d.bytes||0;return bytes;}
 function clear(s,uid){s.run('DELETE FROM journey_usage_cursor WHERE user_id=?',uid);s.run('DELETE FROM journey_usage_minutes WHERE user_id=?',uid);}
 function read(s,uid,window,state,now=Date.now()){
  insist(Object.hasOwn(WINDOWS,window),'Période inconnue : choisissez 1h, 24h ou 7d.');
@@ -68,4 +70,4 @@ function read(s,uid,window,state,now=Date.now()){
  else if(saturatedMs/observedMs>=.6&&state.scenario!=='slow')advice={kind:'review',title:'Capacité à discuter, usages à préserver',body:'La capacité de votre ligne est très sollicitée sur les instants observés. Vérifiez vos besoins prioritaires avant de déplacer des transferts ou de comparer un forfait. Aucun achat ni blocage automatique.'};
  return {source:'simulation-recorded',sourceLabel:'Téléchargement mesuré à la box',direction:'download',byteUnit:'B',rateUnit:'Mbps',window,timezone:'UTC',generatedAt:now,start,end:now,bucketMs:config.step,context,contexts:CONTEXTS,devices,buckets,summary:{bytes,observedMs,spanMs,coverageRatio,saturatedMs,currentMbps:current.devices.reduce((sum,d)=>sum+d.mbps,0),capacityMbps:current.capacity,connected:current.devices.filter(d=>!d.blocked).length,retentionDays:8,maximumGapMs:MAX_GAP},advice};
 }
-module.exports={migrate,observe,read,clear,rates,CONTEXTS,WINDOWS,MAX_GAP};
+module.exports={migrate,observe,read,clear,since,rates,CONTEXTS,WINDOWS,MAX_GAP};

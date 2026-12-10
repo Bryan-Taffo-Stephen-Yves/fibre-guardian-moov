@@ -40,6 +40,7 @@ const SCENES = {
   recurrente: 'Panne qui revient (3e coupure en 30 jours)',
   demenagement: 'Jour du déménagement (installation à la nouvelle adresse)',
   arnaque: 'Message d’arnaque',
+  volume: 'Forfait limité à 50 Go par mois',
 };
 const OUTAGES = ['panne', 'vol', 'retard']; // scènes qui coupent internet : refusées si une vraie panne est déjà en cours
 // « box » est refusée aussi pendant une panne (start) : la box ne répondrait de toute façon pas, ce serait deux causes à la fois.
@@ -73,7 +74,7 @@ function status(st, now = Date.now()) {
 function clear(st, {keepScenario = false} = {}) {
   st.devices = st.devices.filter(d => !d.sim);
   st.incidents = st.incidents.filter(i => !i.sim);
-  st.simQueue = []; st.simBusy = null; st.simBoxOff = null; st.simScene = null; st.simAt = null;
+  st.simQueue = []; st.simBusy = null; st.simBoxOff = null; st.simVolume = null; st.simScene = null; st.simAt = null;
   if (st.upgrade?.source === 'simulation') st.upgrade = null;
   if (keepScenario) return; // le client vient de choisir lui-même un état de la box
   if (['download', 'devices'].includes(st.scenario)) { st.scenario = 'normal'; const ps5 = st.devices.find(d => d.id === 'ps5'); if (ps5) ps5.demand = 6; }
@@ -137,6 +138,14 @@ function start(st, scene, now = Date.now(), {fault = null, s = null, uid = null}
     note(st, {page: 'home', title: 'Votre box ne répond plus', body: 'Le réseau de votre quartier va bien : ce n’est pas une panne Moov. Vérifiez que la box est branchée et allumée. Une coupure de courant chez vous ?'}, now);
     say(st, 'Votre box ne me répond plus depuis ' + hm(now) + ', alors que les autres box de ' + quarter(st) + ' vont bien. Ce n’est donc pas une panne Moov. Vérifiez la prise, le bouton de la box et le courant chez vous. Je vous préviens dès qu’elle revient.');
     later(st, now + BOX_MS, {type: 'note', n: {page: 'home', title: 'Votre box est revenue', body: 'Le courant est revenu : votre box répond de nouveau et internet marche.'}, boxOn: true});
+  } else if (scene === 'volume') {
+    // La fibre Moov est illimitée : la Régie montre ici ce que verrait le client d'un forfait limité à 50 Go par mois.
+    // 41,6 Go déjà pris ce mois-ci, puis la conso mesurée par le simulateur s'ajoute, minute par minute, sur l'accueil.
+    const d = new Date(now), days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate() - d.getUTCDate();
+    st.simVolume = {go: 50, base: 41.6, at: now};
+    const when = days > 1 ? 'pour les ' + days + ' jours qui restent' : days === 1 ? 'jusqu’à demain soir' : 'jusqu’à ce soir';
+    note(st, {page: 'home', title: 'Il vous reste 8,4 Go ' + when, body: 'Votre forfait compte 50 Go par mois et 41,6 Go sont déjà utilisés. Suivez ce qu’il reste sur l’accueil.'}, now);
+    say(st, 'Votre forfait compte 50 Go par mois. Vous en avez déjà utilisé 41,6 : il vous reste 8,4 Go ' + when + '. Les films et les jeux à télécharger prennent le plus. Sur l’accueil, vous voyez ce qu’il reste, à chaque instant.');
   } else if (scene === 'facture') {
     // La vraie facture du mois (fidelite.cjs) : Guardian rappelle gentiment, puis propose de payer en 2 ou 3 fois (acces.cjs).
     insist(s && uid, 'Client introuvable.', 404);
