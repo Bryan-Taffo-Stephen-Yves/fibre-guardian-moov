@@ -33,7 +33,7 @@ function source(s,p,key){
   return {...row,kind,key,plan:row.plan?JSON.parse(row.plan):null};
  }
  insist(p.scope==='all','Dossier introuvable ou hors de votre périmètre.',404);
- const row=s.get('SELECT t.id,t.subject AS title,t.body,t.created,t.home,h.name AS home_name,x.status,x.assignee,x.version,x.shared_at AS updated FROM support_shares x JOIN tickets t ON t.id=x.ticket_id JOIN homes h ON h.id=t.home WHERE x.ticket_id=? AND x.active=1',rid);
+ const row=s.get('SELECT t.id,t.subject AS title,t.body,t.created,t.home,h.name AS home_name,h.owner AS home_owner,x.status,x.assignee,x.version,x.shared_at AS updated FROM support_shares x JOIN tickets t ON t.id=x.ticket_id JOIN homes h ON h.id=t.home WHERE x.ticket_id=? AND x.active=1',rid);
  insist(row,'Dossier introuvable ou partage retiré.',404);return {...row,kind,key,mode:'local',description:JSON.parse(row.body).detail,plan:null};
 }
 function templates(i){
@@ -52,9 +52,30 @@ function templates(i){
  };
  const item=options[i.status];return item&&!(i.status==='resolved'&&i.mode!=='demo')?[{id:item[0],label:item[1],body:item[2]}]:[];
 }
+// Audit des portails (11 décembre 2026) : le dossier client dit qui est le client, où il habite, l'état de sa box
+// et ce que Guardian conseille, en mots simples. Règles lisibles, sans rien inventer : seulement les tables existantes.
+function tableExists(s,name){return !!s.get("SELECT name FROM sqlite_master WHERE type='table' AND name=?",name);}
+function adviceFor(text,outage){
+ const t=String(text||'').toLocaleLowerCase('fr');
+ if(outage)return 'Le quartier de ce client est touché par une panne en cours. Rassurez-le : l’équipe s’en occupe et il sera prévenu dès le retour d’Internet.';
+ if(/lent|coupe|saccad/.test(t)&&/console|télécharg|jeu/.test(t))return 'Une console qui télécharge le soir prend presque toute la connexion. Proposez au client de limiter la console dans « Appareils », ou de lancer les téléchargements la nuit.';
+ if(/inconnu|mot de passe|pirat/.test(t))return 'Proposez au client de bloquer cet appareil dans « Appareils », puis de changer le mot de passe du Wi-Fi.';
+ if(/lent|coupe/.test(t))return 'Demandez à quelle heure c’est lent et combien d’appareils sont connectés. L’écran « Appareils » du client montre qui consomme.';
+ if(/rouge|plus d.internet|aucune connexion|éteint/.test(t))return 'Demandez la couleur des voyants de la box. Voyant rouge : il faut un technicien, prévenez le superviseur.';
+ return 'Lisez la demande, puis répondez au client avec « Faire avancer ».';
+}
+function clientOf(s,i){
+ if(i.kind!=='ticket')return null;
+ const user=i.home_owner?s.get('SELECT name FROM users WHERE id=?',i.home_owner):null;
+ const member=i.home_owner&&tableExists(s,'noc_members')?s.get('SELECT m.segment_id,g.zone,g.online,g.total,g.alarm FROM noc_members m JOIN noc_segments g ON g.id=m.segment_id WHERE m.user_id=?',i.home_owner):null;
+ const outage=member?!!s.get("SELECT id FROM noc_incidents WHERE segment_id=? AND status NOT IN ('resolved','closed','false_alarm','rejected')",member.segment_id):false;
+ const zone=member?.zone||String(i.home_name||'').split(' · ').slice(1).join(' · ')||null;
+ const box=member?(outage||member.online<member.total*0.7?'Panne dans le quartier : '+member.online+' box sur '+member.total+' en ligne':'Box du quartier en ligne ('+member.online+' sur '+member.total+')'):null;
+ return {name:user?.name||null,zone,box,boxOk:member?!outage&&member.online>=member.total*0.7:null,advice:adviceFor(i.title+' '+(i.description||''),outage)};
+}
 function next(i,owner){
  if(['closed','resolved'].includes(i.status))return {nextRole:'agent',nextStep:i.status==='closed'?'Clôture administrative : aucune réparation réseau certifiée.':'Consulter le compte rendu et les éventuels retours clients.'};
- if(i.kind==='ticket')return {nextRole:'agent',nextStep:i.status==='waiting_customer'?'Attendre la réponse du client dans le ticket partagé.':owner?'Poursuivre le traitement dans le dossier support.':'Prendre en charge et qualifier la demande partagée.'};
+ if(i.kind==='ticket')return {nextRole:'agent',nextStep:i.status==='waiting_customer'?'Attendre la réponse du client dans le ticket partagé.':owner?'Répondez au client : touchez « Faire avancer », écrivez votre réponse, puis envoyez.':'Prendre ce dossier en charge et répondre au client.'};
  if(['reported','rejected'].includes(i.status))return {nextRole:'agent',nextStep:'Compléter les faits et préparer une analyse pour validation.'};
  if(i.status==='proposed')return {nextRole:'supervisor',nextStep:'Faire approuver ou réviser le plan par un responsable habilité.'};
  if(i.status==='approved')return {nextRole:'supervisor',nextStep:i.plan?.dispatch?'Affecter une équipe après contrôle de sécurité.':'Suivre le plan validé et vérifier les mesures.'};
@@ -78,7 +99,8 @@ function project(s,p,i,paused){
  const reportStatuses=report?(report.status==='resolved'?[{id:'reviewing',label:'Rouvrir pour examen'}]:[{id:'reviewing',label:'Examiner le signalement'},{id:'resolved',label:'Clôturer administrativement'}]):[];
  // Audit des portails (8 décembre 2026) : le dernier message écrit par le technicien remonte sur le dossier, pour qu'il ne se perde pas dans la chronologie.
  const fieldNote=!terminal&&i.kind==='incident'&&s.get("SELECT name FROM sqlite_master WHERE type='table' AND name='noc_field_accounts'")?s.get("SELECT e.body,e.at,u.name AS author FROM noc_workspace_events e JOIN users u ON u.id=e.actor JOIN noc_field_accounts f ON f.user_id=e.actor WHERE e.case_key=? AND e.kind='note' AND e.body NOT LIKE 'Compte rendu :%' ORDER BY e.at DESC,e.rowid DESC LIMIT 1",i.key):null;
- return {key:i.key,kind:i.kind,id:i.id,title:i.title,fieldNote:fieldNote||null,description:i.description,status:i.status,statusLabel:LABELS[i.status]||i.status,mode:i.mode,terminal,restorationVerified:i.kind==='incident'&&i.mode==='demo'&&i.status==='resolved',version:m.version,sourceVersion:i.version,createdAt:i.created,assignedAt:i.kind==='incident'&&i.technician?(s.get("SELECT max(at) AS at FROM noc_events WHERE incident_id=? AND kind='dispatched'",i.id)?.at||null):null,updatedAt:Math.max(i.updated||i.created,m.updated||0),owner,...route,segment:i.segment_id||null,technician:tech?{id:tech.id,name:tech.name,team:tech.team}:null,allowed,ticketStatuses,reportStatus:report?.status||null,reportStatuses,notificationTemplates,notes,checklist,history,plan:i.plan,suggestion:{title:route.nextStep,body:i.plan?i.plan.title:'Qualification à partir des éléments explicitement transmis ; aucune télémétrie opérateur présumée.',requiresApproval:true}};
+ const client=clientOf(s,i);
+ return {key:i.key,kind:i.kind,id:i.id,title:i.title,client,fieldNote:fieldNote||null,description:i.description,status:i.status,statusLabel:LABELS[i.status]||i.status,mode:i.mode,terminal,restorationVerified:i.kind==='incident'&&i.mode==='demo'&&i.status==='resolved',version:m.version,sourceVersion:i.version,createdAt:i.created,assignedAt:i.kind==='incident'&&i.technician?(s.get("SELECT max(at) AS at FROM noc_events WHERE incident_id=? AND kind='dispatched'",i.id)?.at||null):null,updatedAt:Math.max(i.updated||i.created,m.updated||0),owner,...route,segment:i.segment_id||null,technician:tech?{id:tech.id,name:tech.name,team:tech.team}:null,allowed,ticketStatuses,reportStatus:report?.status||null,reportStatuses,notificationTemplates,notes,checklist,history,plan:i.plan,suggestion:{title:route.nextStep,body:i.plan?i.plan.title:client?client.advice:'Qualification à partir des éléments explicitement transmis ; aucune télémétrie opérateur présumée.',requiresApproval:true}};
 }
 function overview(s,uid){
  const p=access(s,uid),settings=s.get('SELECT paused,last_scan FROM noc_settings WHERE id=1'),paused=!!settings.paused;

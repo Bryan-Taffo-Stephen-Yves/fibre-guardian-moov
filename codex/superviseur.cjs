@@ -28,6 +28,8 @@ const FLAWS={dirty:['Connecteur sale chez le client','Prévoir un passage pour n
 const SCENARIO_WORDS={fiber:'une coupure de fibre',pole:'un poteau abattu',power:'une coupure de courant',congestion:'une saturation',works:'un chantier',flood:'une inondation',theft:'un vol de câble',olt:'une panne de la centrale'};
 
 const plainZone=zone=>{const [commune,area]=String(zone||'').split(' · ');return area&&area!==commune?commune+' · '+area:commune;};
+// Un titre qui commence par un prénom (« Ibrahim est bloqué ») garde sa majuscule au milieu d'une phrase.
+const low=t=>/^\S+ est bloqué/.test(t)?t:t.charAt(0).toLowerCase()+t.slice(1);
 const minutes=ms=>{const m=Math.max(0,Math.round(ms/60000));return m<1?'moins d’une minute':m===1?'1 minute':m<120?m+' minutes':Math.round(m/60)+' heures';};
 const dbm=v=>v===null||v===undefined?'—':String(v).replace('.',',')+' dBm';
 // La lumière qui arrive aux box, d'abord en mots : un responsable n'a pas à connaître les seuils en dBm.
@@ -58,6 +60,11 @@ function agents(s,{settings,ports,incidents,pending,technicians,calls,whatsapp,f
  ];
 }
 
+function fixedBy(technicians,i){const t=technicians.find(x=>x.id===i.technician);return (t?t.name:'Le technicien')+' a dit « C’est réparé »'+(i.repair_at?' à '+new Date(i.repair_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Abidjan'}):'')+'.';}
+function hasTable(s,name){return !!s.get("SELECT name FROM sqlite_master WHERE type='table' AND name=?",name);}
+// Dernier message écrit par le technicien sur sa mission (hors compte rendu de fin), comme sur la carte du Centre.
+function fieldMessage(s,i){if(!i.technician||!hasTable(s,'noc_workspace_events')||!hasTable(s,'noc_field_accounts'))return null;return s.get("SELECT e.body,e.at,u.name AS author FROM noc_workspace_events e JOIN users u ON u.id=e.actor JOIN noc_field_accounts f ON f.user_id=e.actor WHERE e.case_key=? AND e.kind='note' AND e.body NOT LIKE 'Compte rendu :%' ORDER BY e.at DESC,e.rowid DESC LIMIT 1",'incident:'+i.id)||null;}
+function waitingTickets(s){if(!hasTable(s,'support_shares'))return [];return s.all("SELECT x.shared_at AS at,t.subject FROM support_shares x JOIN tickets t ON t.id=x.ticket_id WHERE x.active=1 AND x.assignee IS NULL AND x.status='submitted' ORDER BY x.shared_at");}
 function findings(s,{ports,incidents,technicians,forecasts,olts,now,signals}){
  const out=[],open=seg=>incidents.find(i=>i.segment_id===seg);
  const freeTechs=technicians.filter(t=>!t.busy);
@@ -75,10 +82,10 @@ function findings(s,{ports,incidents,technicians,forecasts,olts,now,signals}){
    facts.push({label:'Dossier',value:STATUS[i.status]||i.status});
    // Une panne = un seul dossier, ouvert dans le Centre d'opérations : chaque étape (valider, envoyer, suivre, vérifier) s'y fait au même endroit.
    go={page:'operations',label:'Ouvrir le dossier'};
-   if(i.status==='proposed'){next='Validez le plan préparé : il attend depuis '+minutes(now-i.updated)+'. '+advice;go={page:'operations',label:'Valider le plan'};}
+   if(i.status==='proposed'){next='Validez le plan préparé : il attend depuis '+minutes(now-i.updated)+'. '+advice;go={page:'operations',label:'Valider le plan',version:i.version};}
    else if(i.status==='approved'){next=freeTechs.length?'Envoyez un technicien : '+freeTechs[0].name+' est disponible.':'Aucun technicien libre : rappelez une équipe ou libérez une mission.';go={page:'operations',label:'Envoyer un technicien'};}
    else if(['dispatched','en_route','on_site'].includes(i.status)){const t=technicians.find(t=>t.id===i.technician);next=(t?t.name+' ':'L’équipe ')+(i.status==='on_site'?'est sur place.':i.status==='en_route'?'est en route.':'doit confirmer son départ.')+' Je préviens les clients à chaque étape.';go={page:'operations',label:'Suivre le technicien'};}
-   else if(i.status==='verifying'){next='Vérifiez le retour des mesures avant de clore le dossier.';go={page:'operations',label:'Vérifier le rétablissement'};}
+   else if(i.status==='verifying'){next=fixedBy(technicians,i)+' Vérifiez que toutes les box reviennent, puis clôturez le dossier.';go={page:'operations',label:'Vérifier le rétablissement'};}
   }else facts.push({label:'Dossier',value:'ouverture au prochain passage de la détection'});
   if(i)facts.unshift({label:'Dossier n°',value:N.ref(i.id)});
   out.push({key:'panne:'+p.id,level:p.tone==='down'?'critique':'majeure',segment:p.id,zone:plainZone(p.zone),title,cause,facts,advice:next,go:{...go,incidentId:i?.id||null,segment:p.id},since:p.since||now,off,incidentId:i?.id||null,ref:i?N.ref(i.id):null});
@@ -88,6 +95,18 @@ function findings(s,{ports,incidents,technicians,forecasts,olts,now,signals}){
   out.push({key:'partielle:'+i.id,level:'critique',segment:i.segment_id,zone,title:'Réparation incomplète à '+zone+' : '+hold.remaining+' foyer'+(hold.remaining>1?'s':'')+' encore coupé'+(hold.remaining>1?'s':''),cause:'Branche secondaire encore coupée après la réparation principale (probable)',
    facts:[{label:'Box en ligne',value:hold.online+' sur '+hold.total},{label:'Réparation déclarée',value:i.repair_at?minutes(now-i.repair_at)+' plus tôt':'—'}],
    advice:i.status==='verifying'?'Je garde le dossier ouvert. Lancez un contrôle ciblé de la branche secondaire avant toute clôture.':'Contrôle ciblé en cours : je vérifierai les mesures dès que la réparation sera de nouveau déclarée.',go:{page:'operations',label:'Ouvrir le dossier',incidentId:i.id,segment:i.segment_id},since:hold.at,incidentId:i.id});}
+ // Audit des portails (11 décembre 2026) : après « C'est réparé », le responsable est appelé tout de suite.
+ for(const i of incidents){if(i.status!=='verifying'||N.holdOf(s,i))continue;const f=out.find(x=>x.incidentId===i.id),p=ports.find(x=>x.id===i.segment_id),zone=plainZone(p?.zone||i.segment_id);
+  if(f){f.level='critique';f.title='Réparation à vérifier · '+f.title;continue;}
+  out.push({key:'verifier:'+i.id,level:'critique',segment:i.segment_id,zone,title:'Réparation à vérifier à '+zone,cause:fixedBy(technicians,i),facts:[{label:'Dossier n°',value:N.ref(i.id)},{label:'Box en ligne',value:p?p.online+' sur '+p.total:'—'},{label:'Réparation déclarée',value:i.repair_at?minutes(now-i.repair_at)+' plus tôt':'à l’instant'}],
+   advice:'Vérifiez que toutes les box reviennent, puis clôturez le dossier. Guardian prévient les clients.',go:{page:'operations',label:'Vérifier le rétablissement',incidentId:i.id,segment:i.segment_id},since:i.repair_at||now,incidentId:i.id,ref:N.ref(i.id)});}
+ // Le dernier message du technicien ne se perd plus dans la chronologie : il remonte ici, en tête s'il est bloqué.
+ for(const i of incidents){const m=fieldMessage(s,i);if(!m)continue;const t=technicians.find(x=>x.id===i.technician),who=t?t.name.split(' ')[0]:(m.author||'Le technicien').split(' ')[0],p=ports.find(x=>x.id===i.segment_id),zone=plainZone(p?.zone||i.segment_id),blocked=/^Bloqué/.test(m.body);
+  out.push({key:'message:'+i.id+':'+m.at,level:blocked?'critique':'majeure',segment:i.segment_id,zone,title:(blocked?who+' est bloqué à ':'Message de '+who+' à ')+zone,cause:'« '+m.body.replace(/^Bloqué\s*:\s*/,'')+' »',facts:[{label:'Dossier n°',value:N.ref(i.id)},{label:'Écrit',value:minutes(now-m.at)+' plus tôt'}],
+   advice:blocked?'Lisez son message, puis envoyez du renfort ou un autre technicien. Répondez-lui dans le dossier.':'Lisez son message et répondez-lui dans le dossier.',go:{page:'operations',label:'Ouvrir le dossier',incidentId:i.id,segment:i.segment_id},since:m.at,incidentId:i.id,ref:N.ref(i.id),off:blocked?1e6:0});}
+ // Les clients qui attendent un conseiller se voient aussi chez le superviseur.
+ const waiting=waitingTickets(s);
+ if(waiting.length){const w=waiting[0];out.push({key:'clients:attente',level:'attention',segment:null,zone:'Clients',title:waiting.length+(waiting.length>1?' clients attendent un conseiller':' client attend un conseiller'),cause:'Le plus ancien attend depuis '+minutes(now-w.at)+' : « '+w.subject+' »',facts:[{label:'Dossiers sans conseiller',value:String(waiting.length)}],advice:'Demandez à un conseiller de prendre ces dossiers.',go:{page:'operations',label:'Voir les dossiers clients',filter:'tickets'},since:w.at});}
  // Plan qui attend trop longtemps : on le fait remonter, même si la panne est « seulement » majeure.
  for(const f of out)if(f.go.label==='Valider le plan'){const i=incidents.find(x=>x.id===f.incidentId);if(i&&now-i.updated>180000)f.level='critique';}
  for(const o of olts){
@@ -116,8 +135,8 @@ function findings(s,{ports,incidents,technicians,forecasts,olts,now,signals}){
 function headline(list,{online,total,ports}){
  const top=list[0],count=level=>list.filter(f=>f.level===level).length;
  const crit=count('critique'),maj=count('majeure'),att=count('attention');
- if(crit)return {tone:'bad',text:'Attention : '+(crit>1?crit+' problèmes graves en cours':'un problème grave en cours')+'. Le plus urgent : '+top.title.charAt(0).toLowerCase()+top.title.slice(1)+'.'};
- if(maj)return {tone:'warn',text:(maj>1?maj+' problèmes à traiter':'Un problème à traiter')+' : '+top.title.charAt(0).toLowerCase()+top.title.slice(1)+'. Le reste du réseau va bien.'};
+ if(crit)return {tone:'bad',text:'Attention : '+(crit>1?crit+' problèmes graves en cours':'un problème grave en cours')+'. Le plus urgent : '+low(top.title)+'.'};
+ if(maj)return {tone:'warn',text:(maj>1?maj+' problèmes à traiter':'Un problème à traiter')+' : '+low(top.title)+'. Le reste du réseau va bien.'};
  if(att)return {tone:'watch',text:'Le réseau va bien : '+online+' box sur '+total+' en ligne. '+(att>1?att+' points à surveiller':'Un point à surveiller')+', rien d’urgent.'};
  return {tone:'ok',text:'Tout va bien sur les '+ports.length+' quartiers : '+online+' box sur '+total+' en ligne.'};
 }
@@ -207,14 +226,14 @@ function regles(b,question){
  const quartier=b.quartiers.find(x=>q.includes(x.zone.split(' · ').pop().toLowerCase())||q.includes(x.commune.toLowerCase()));
  if(quartier){
   const f=b.findings.filter(x=>x.segment===quartier.id);
-  return f.length?quartier.zone+' : '+f[0].title.charAt(0).toLowerCase()+f[0].title.slice(1)+'. Cause probable : '+bare(f[0].cause)+'. Mon conseil : '+lower(f[0].advice)
+  return f.length?quartier.zone+' : '+low(f[0].title)+'. Cause probable : '+bare(f[0].cause)+'. Mon conseil : '+lower(f[0].advice)
    :quartier.zone+' va bien : '+quartier.online+' box sur '+quartier.total+' en ligne, aucun problème repéré.';
  }
  if(/technicien|équipe|equipe|qui est libre|dispo/.test(q))return n.free+' technicien'+(n.free>1?'s':'')+' sur '+n.technicians+(n.free>1?' sont disponibles':' est disponible')+'. '+(n.open?n.open+' dossier'+(n.open>1?'s sont ouverts':' est ouvert')+' en ce moment.':'Aucun dossier ouvert en ce moment.');
  if(/appel|111|vocal|centre d.appel/.test(q))return 'Sur 24 heures, '+n.avoided+' appel'+(n.avoided>1?'s':'')+' au centre d’appels ont été évités, et '+n.reassured+' client'+(n.reassured>1?'s ont été rassurés':' a été rassuré')+' par le message de panne du 111.';
  if(/valid|plan|attend/.test(q))return n.pending?n.pending+' plan'+(n.pending>1?'s attendent':' attend')+' la validation d’un responsable. '+(b.findings.find(f=>f.go.page==='approvals')?.advice||''):'Aucun plan n’attend de validation.';
  if(/directeur|résum|resum|bilan|point|situation|comment va|état|etat/.test(q)||!top)return b.headline.text+' '+n.open+' dossier'+(n.open>1?'s':'')+' ouvert'+(n.open>1?'s':'')+', '+n.free+' technicien'+(n.free>1?'s':'')+' disponible'+(n.free>1?'s':'')+', '+n.avoided+' appel'+(n.avoided>1?'s':'')+' évité'+(n.avoided>1?'s':'')+' sur 24 heures.';
- return 'Le plus urgent : '+top.title.charAt(0).toLowerCase()+top.title.slice(1)+'. Cause probable : '+bare(top.cause)+'. Mon conseil : '+lower(top.advice);
+ return 'Le plus urgent : '+low(top.title)+'. Cause probable : '+bare(top.cause)+'. Mon conseil : '+lower(top.advice);
 }
 
 async function ask(s,uid,d,options={}){

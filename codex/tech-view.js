@@ -8,11 +8,12 @@
  const NEXT={dispatched:{label:'Je pars',hint:'Le client verra votre fourgon arriver sur la carte.'},en_route:{label:'Je suis arrivé',hint:'Le client sera prévenu que vous êtes sur place.'},on_site:{label:'C’est réparé',hint:'Moov vérifiera le retour du réseau avant de prévenir les clients.'}};
  const STATUS={dispatched:'À faire',en_route:'En route',on_site:'Sur place',verifying:'Moov vérifie le réseau',resolved:'Internet est revenu',closed:'Dossier clôturé'};
  const CAUSE={FIBER_CUT_DISTRIBUTION:'Câble de fibre coupé',ROADWORK_CUT:'Câble arraché par un chantier',CABINET_FLOOD:'Armoire de rue inondée',CABLE_THEFT:'Câble volé',OLT_FAILURE:'Équipement central en panne',UPLINK_CONGESTION:'Réseau très chargé',POWER_OUTAGE:'Courant coupé (CIE)',DROP_CABLE:'Câble tombé devant chez le client',POLE_DAMAGE:'Poteau endommagé',CABINET_OPEN:'Boîtier de rue abîmé',BOX_SILENT:'Box du client muette'};
- function Icon({name,size=20}){const p={truck:'M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4',pin:'M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0ZM14 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0',check:'m5 12 5 5 9-10',home:'M4 11 12 4l8 7M6 10v10h12V10M10 20v-5h4v5',tool:'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5Z',flag:'M5 21V4h11l-2 4 2 4H5',clock:'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18',logout:'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11',note:'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',arrow:'M5 12h14m-6-6 6 6-6 6',bell:'M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4',shield:'m12 3 8 3v6c0 6-8 9-8 9s-8-3-8-9V6Zm-4 9 3 3 5-6'}[name];
+ function Icon({name,size=20}){const p={truck:'M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4',pin:'M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0ZM14 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0',check:'m5 12 5 5 9-10',home:'M4 11 12 4l8 7M6 10v10h12V10M10 20v-5h4v5',tool:'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5Z',flag:'M5 21V4h11l-2 4 2 4H5',clock:'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18',logout:'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11',note:'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',arrow:'M5 12h14m-6-6 6 6-6 6',bell:'M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4',phone:'M5 3h4l2 5-3 2a11 11 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2',shield:'m12 3 8 3v6c0 6-8 9-8 9s-8-3-8-9V6Zm-4 9 3 3 5-6'}[name];
   return h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true,focusable:false},h('path',{d:p}));}
  function Face({name,size=44}){return window.FGRideMap?.Portrait?h(FGRideMap.Portrait,{name,size}):h('span',{className:'tv-face',style:{width:size,height:size}},(name||'?').slice(0,1));}
  const first=n=>(n||'').split(' ')[0];
  // Compte rendu en un geste : le technicien touche ce qu'il a fait, puis complète s'il veut.
+ const STUCK=['Je n’arrive pas à entrer','Il me faut une nacelle','Il me manque du matériel','Danger électrique','Ce n’est pas la panne annoncée'];
  const REPORT_CHIPS=['Câble remplacé','Connecteur nettoyé','Soudure refaite','Box redémarrée','Signal vérifié','Client satisfait'];
  const hour=v=>v?new Date(v).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}).replace(':',' h '):'';
  const DAYF=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long'});
@@ -49,7 +50,7 @@
   const fail=(key,e,fallback)=>X({key,text:e?.message||fallback});
   function load(){api('/tech/installations').then(r=>{if(alive.current)IN(r.items||[]);}).catch(()=>{});return api('/noc/workspace').then(r=>{if(alive.current){D(r);X(v=>v&&v.key?v:null);}}).catch(e=>{if(alive.current)fail('',e,'Vos missions sont momentanément indisponibles.');});}
   // Installations fibre : mêmes règles que pour l'équipe Moov, revérifiées par le serveur (welcome.cjs).
-  async function install(it,action){if(busy)return;BZ(it.id);X(null);try{const r=await api('/tech/installations','POST',{id:it.id,action});IN(r.items||[]);T(action==='depart'?'Bonne route ! '+it.client+' vous voit arriver.':'Fibre posée. '+it.client+' est prévenu.');}catch(e){fail(it.id,e,'Action impossible pour le moment.');}finally{BZ('');}}
+  async function install(it,action){if(busy)return;BZ(it.id);X(null);try{const r=await api('/tech/installations','POST',{id:it.id,action});IN(r.items||[]);T(action==='depart'?'Bonne route ! '+it.client+' vous voit arriver.':action==='devant'?it.client+' est prévenu que vous êtes devant chez lui.':'Fibre posée. '+it.client+' est prévenu.');}catch(e){fail(it.id,e,'Action impossible pour le moment.');}finally{BZ('');}}
   E(()=>{alive.current=true;load();const t=setInterval(load,4000),s=setInterval(()=>TICK(n=>n+1),1000);addEventListener('fg-mission-ping',load);return()=>{alive.current=false;clearInterval(t);clearInterval(s);removeEventListener('fg-mission-ping',load);};},[]);
   E(()=>{if(!toast)return;const t=setTimeout(()=>T(''),4000);return()=>clearTimeout(t);},[toast]);
   E(()=>{if(!leaving)return;stay.current?.focus();const esc=e=>{if(e.key==='Escape')LV(false);};addEventListener('keydown',esc);return()=>removeEventListener('keydown',esc);},[leaving]);
@@ -107,7 +108,14 @@
     before:onSite&&h(React.Fragment,null,tasks,reportBox()),
     button:next&&m.allowed?.advance&&{label:next.label,icon:m.status==='dispatched'?'truck':m.status==='en_route'?'pin':'check',go,main:isMain},why,hint:next?.hint,
     wait:m.status==='verifying'&&'Merci ! Moov vérifie que les box du quartier se rallument. Vous serez prévenu ici.',
-    after:h(React.Fragment,null,!onSite&&tasks,['dispatched','en_route'].includes(m.status)&&h('div',{className:'tv-map'},live?.status==='en_route'&&live.position&&window.FGLiveTrip?h(FGLiveTrip.Card,{incident:live,compact:true,map:incident=>h(FGNoc.NetworkMap,{segments,incident})}):window.FGNoc?h(FGNoc.NetworkMap,{segments,incident:live||null}):null))});
+    after:h(React.Fragment,null,stuckBox(m),!onSite&&tasks,['dispatched','en_route'].includes(m.status)&&h('div',{className:'tv-map'},live?.status==='en_route'&&live.position&&window.FGLiveTrip?h(FGLiveTrip.Card,{incident:live,compact:true,map:incident=>h(FGNoc.NetworkMap,{segments,incident})}):window.FGNoc?h(FGNoc.NetworkMap,{segments,incident:live||null}):null))});
+  }
+  // « Je suis bloqué » : un toucher, et le superviseur le voit tout de suite en tête de sa page (superviseur.cjs).
+  function stuckBox(m){
+   if(!m.allowed?.note||!['en_route','on_site'].includes(m.status))return null;
+   return h('details',{className:'tv-stuck'},h('summary',null,h(Icon,{name:'bell',size:18}),'Je suis bloqué'),
+    h('p',null,'Choisissez ce qui vous bloque. Le superviseur est prévenu tout de suite.'),
+    h('div',{className:'tv-chips'},STUCK.map(t=>h('button',{type:'button',key:t,className:'tv-chip-btn',disabled:!!busy,onClick:()=>act(m,'note',{body:'Bloqué : '+t+'.'},'Le superviseur est prévenu. Restez en sécurité.')},t))));
   }
   // Installation d'un nouvel abonné : départ, trajet suivi par le client (le serveur constate l'arrivée), fibre posée.
   function installCard(it,isMain){
@@ -116,7 +124,9 @@
     when:planned&&slot(it.slot),where:[it.quartier,it.commune],steps:['Prévue','En route','Sur place','Fibre posée'],step:planned?0:arrived?2:1,
     button:planned?{label:'Je pars',icon:'truck',go:()=>install(it,'depart'),main:isMain}:{label:'Fibre installée',icon:'check',go:()=>install(it,'done'),main:isMain},
     why:!planned&&!arrived?'Ce bouton s’active à votre arrivée chez le client'+(left?', dans '+left+' s.':'.'):'',
-    hint:planned?it.client+' verra votre fourgon arriver sur la carte.':'Posez la box, testez le débit, puis confirmez. '+it.client+' sera prévenu.'});
+    hint:planned?it.client+' verra votre fourgon arriver sur la carte.':'Posez la box, testez le débit, puis confirmez. '+it.client+' sera prévenu.',
+    after:!planned&&h('div',{className:'tv-call'},it.phone&&h('a',{className:'tv-btn',href:'tel:'+it.phone},h(Icon,{name:'phone',size:20}),'Appeler '+it.client),
+     h('button',{type:'button',className:'tv-btn',disabled:!!busy||it.told||!arrived,onClick:()=>install(it,'devant')},h(Icon,{name:'bell',size:20}),it.told?it.client+' est prévenu':'Prévenir : je suis devant chez vous'))});
   }
   function empty(){
    return h('section',{className:'tv-card tv-empty'},window.FGAvatar?h(FGAvatar.Sticker,{name:user.name,role:'tech',pose:'thumbs',size:120,say:'Tout est calme !'}):h('span',{className:'tv-empty-icon'},h(Icon,{name:'truck',size:30})),h('h2',null,'Aucune mission pour l’instant.'),h('p',null,'Vous serez prévenu ici.'));

@@ -296,3 +296,13 @@
 .oc-command .oc-field-note{margin:12px 0 4px;padding:12px 14px;border-radius:14px;border:1px solid var(--moov-warning-300);background:var(--moov-warning-100);color:var(--moov-neutral-900)}
 .oc-command .oc-field-note strong{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--moov-warning-700)}
 .oc-command .oc-field-note p{margin:6px 0 0;font-size:15px;line-height:1.45}
+/* Audit des portails (11 décembre 2026) : le client du dossier en un coup d'œil, et ce que fait le conseiller pendant une panne. */
+.oc-command .oc-client{margin:12px 0 4px;padding:12px 14px;border-radius:14px;border:1px solid var(--moov-neutral-200);background:var(--moov-neutral-25)}
+.oc-command .oc-client dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px 14px;margin:0}
+.oc-command .oc-client dt{font-size:12px;color:var(--moov-neutral-600)}
+.oc-command .oc-client dd{margin:2px 0 0;font-size:14px;font-weight:600;color:var(--moov-neutral-900)}
+.oc-command .oc-client dd.is-ok{color:var(--moov-success-700)}
+.oc-command .oc-client dd.is-bad{color:var(--moov-danger-500)}
+.oc-command .oc-client-advice{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--moov-primary-50);color:var(--moov-neutral-900);font-size:14px;line-height:1.45}
+.oc-command .oc-client-advice b{display:flex;align-items:center;gap:6px;margin-bottom:2px;font-size:12px;color:var(--moov-primary-700)}
+.oc-command .oc-net-you{margin:8px 0 0;font-size:14px;line-height:1.45}

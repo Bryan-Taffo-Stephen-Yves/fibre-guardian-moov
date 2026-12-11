@@ -247,18 +247,24 @@ function advance(s,row,action,now){
 
 // Côté technicien : les installations qui lui sont confiées (compte terrain), et seulement celles-là.
 function fieldOf(s,uid){const f=s.get('SELECT technician_id FROM noc_field_accounts WHERE user_id=?',uid);insist(f,'Réservé aux techniciens Moov.',403);return f.technician_id;}
+// Audit des portails (11 décembre 2026) : le technicien peut joindre le client de son installation.
+// Numéro connu seulement si le client a relié son WhatsApp (wa_accounts) ; sinon il le prévient dans ses messages.
+function phoneOf(s,uid){try{const r=s.get('SELECT phone FROM wa_accounts WHERE user_id=?',uid);return r?'+'+String(r.phone).replace(/\D/g,''):null;}catch{return null;}}
+function knocked(s,row){const st=require('./journey-store.cjs').get(s,row.user_id);return !!st?.notifications?.some(n=>n.key==='welcome:'+row.id+':devant');}
 function missions(s,uid,now=Date.now()){
  const tid=fieldOf(s,uid);
  const rows=s.all("SELECT w.*,u.name FROM fibre_welcome w JOIN users u ON u.id=w.user_id WHERE json_extract(w.tech,'$.id')=? AND (w.status IN ('planifie','en_route') OR (w.status='installe' AND w.updated>=?)) ORDER BY CASE w.status WHEN 'en_route' THEN 0 WHEN 'planifie' THEN 1 ELSE 2 END,w.slot",tid,now-DAY);
- return {items:rows.map(r=>{const v=view(r,now);return {id:v.id,status:v.status,plan:v.plan,commune:v.commune,quartier:v.quartier,slot:v.slot,trip:v.trip,rating:v.rating,comment:r.comment||'',client:shortName(r.name),events:v.events.slice(-4)};})};
+ return {items:rows.map(r=>{const v=view(r,now);return {id:v.id,status:v.status,plan:v.plan,commune:v.commune,quartier:v.quartier,slot:v.slot,trip:v.trip,rating:v.rating,comment:r.comment||'',client:shortName(r.name),phone:phoneOf(s,r.user_id),told:knocked(s,r),events:v.events.slice(-4)};})};
 }
 function fieldAct(s,uid,d,now=Date.now()){return s.transaction(()=>{
  const tid=fieldOf(s,uid);
- insist(d&&typeof d.id==='string'&&['depart','done'].includes(d.action),'Action incomplète.');
+ insist(d&&typeof d.id==='string'&&['depart','done','devant'].includes(d.action),'Action incomplète.');
  const row=s.get('SELECT * FROM fibre_welcome WHERE id=?',d.id);
  insist(row&&JSON.parse(row.tech||'{}').id===tid,'Installation introuvable.',404);
  // Sur le terrain, « Installation terminée » se dit une fois arrivé chez le client.
  if(d.action==='done')insist(row.status!=='en_route'||!row.departed||now-row.departed>=TRIP(),'Vous n’êtes pas encore arrivé chez le client.',409);
+ if(d.action==='devant'){insist(row.status==='en_route','Prévenez le client une fois en route vers chez lui.',409);const t=JSON.parse(row.tech||'{}');
+  tell(s,row,'devant','Votre technicien est devant chez vous',(t.name||'Votre technicien')+' est arrivé. Ouvrez-lui, s’il vous plaît.',now);push(s,row.user_id,'welcome:'+row.id+':devant','Votre technicien est devant chez vous',(t.name||'Votre technicien')+' est arrivé. Ouvrez-lui, s’il vous plaît.','./?section=bienvenue');return missions(s,uid,now);}
  advance(s,row,d.action,now);
  return missions(s,uid,now);
 });}
