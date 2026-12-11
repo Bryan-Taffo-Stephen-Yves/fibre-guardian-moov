@@ -1,0 +1,17 @@
+{
+  "id": "/codex/boitier/",
+  "name": "Alarme Guardian",
+  "short_name": "Alarme Guardian",
+  "description": "Un téléphone posé dans la maison qui crie dès que la fibre a un souci.",
+  "lang": "fr-CI",
+  "start_url": "/codex/boitier/",
+  "scope": "/codex/boitier/",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#0a2540",
+  "theme_color": "#0a2540",
+  "icons": [
+    {"src": "../pwa/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "../pwa/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}
