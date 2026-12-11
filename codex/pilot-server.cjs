@@ -12,7 +12,7 @@ const workspace=require('./noc-workspace.cjs');
 const roleBar=require('./role-bar.cjs');
 const {id,token,hash,Problem,insist,word,paragraph,number,metrics,diagnose,recording,floorplan,placement}=require('./pilot-model.cjs');
 const ROOT=path.resolve(__dirname,'..'),TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.woff2':'font/woff2','.png':'image/png','.webmanifest':'application/manifest+json','.mp3':'audio/mpeg','.m4a':'audio/mp4','.ogg':'audio/ogg','.opus':'audio/ogg'};
-const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms)),LOGIN_FAILS=20,LOGIN_FAIL_MS=15*60000;
 // Fichiers fixes gardés en mémoire avec leur empreinte (ETag) et leur version compressée ; relus seulement s'ils changent sur le disque.
 const STATIC=new Map(),ZIP=new Set(['.html','.js','.css','.svg','.json','.webmanifest']);
 async function staticFile(target,ext){const st=await fs.promises.stat(target);if(!st.isFile())throw new Error('pas un fichier');const known=STATIC.get(target);if(known&&known.mtime===st.mtimeMs&&known.size===st.size)return known;
@@ -109,7 +109,10 @@ function createGuardianServer(options={}){
  const demoCredentials=()=>options.db===':memory:'?null:path.join(path.dirname(options.db||path.join(__dirname,'.local','pilot.sqlite')),'identifiants-demo.txt');
  const pool=crypto.randomBytes(2*1024*1024),active=new Set();
  const json=(res,data,status=200)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
- function ip(req){if(!proxy)return req.socket.remoteAddress;const real=String(req.headers['x-real-ip']||'').trim(),chain=String(req.headers['x-forwarded-for']||'').split(',').map(v=>v.trim()).filter(Boolean);return (real||chain.at(-1)||req.socket.remoteAddress).slice(0,64);}
+ // Test de sécurité du 2026-12-11 : sur Render, Cloudflare est devant. X-Real-IP n'y est pas posé par l'hébergeur (un visiteur pouvait l'inventer
+ // et contourner les limites d'essais) et la dernière adresse de X-Forwarded-For est celle de Cloudflare (tous les visiteurs mélangés).
+ // CF-Connecting-IP et True-Client-IP sont réécrits par Cloudflare à chaque requête : ce sont eux qu'on lit d'abord.
+ function ip(req){if(!proxy)return req.socket.remoteAddress;const edge=String(req.headers['cf-connecting-ip']||req.headers['true-client-ip']||'').trim();if(edge)return edge.slice(0,64);const real=String(req.headers['x-real-ip']||'').trim(),chain=String(req.headers['x-forwarded-for']||'').split(',').map(v=>v.trim()).filter(Boolean);return (real||chain.at(-1)||req.socket.remoteAddress).slice(0,64);}
  function cookie(res,value,expires){res.setHeader('Set-Cookie','guardian='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+expires+(secure?'; Secure':''));}
  // Passe de la barre des rôles (role-bar.cjs) : cookie séparé de la session, posé par la direction sur son appareil.
  function demoPass(req){return (req.headers.cookie||'').match(/(?:^|;\s*)guardian_demo=([^;]+)/)?.[1];}
@@ -192,7 +195,11 @@ function createGuardianServer(options={}){
      insist(secure||local,'Les comptes nécessitent HTTPS hors de cet ordinateur.',403);store.rate('auth:'+ip(req),15);const d=await body(req,8192);let result;
      if(route.endsWith('/register')){insist(store.get('SELECT count(*) AS n FROM users').n<500,'Capacité du pilote atteinte.',409);result=await store.register(d);}
      else if(route.endsWith('/recover')){const u=store.get('SELECT * FROM users WHERE email=?',String(d.email||'').toLowerCase().trim());insist(typeof d.recovery==='string'&&u&&hash(d.recovery)===u.recovery,'Code ou compte incorrect.',401);const pw=await passwordHash(d.password),recovery=token();store.transaction(()=>{insist(store.get('SELECT recovery FROM users WHERE id=?',u.id)?.recovery===hash(d.recovery),'Code déjà utilisé.',401);store.run('UPDATE users SET password=?,recovery=? WHERE id=?',pw,hash(recovery),u.id);store.run('DELETE FROM sessions WHERE user_id=?',u.id);});result={user:{id:u.id,name:u.name,email:u.email},recovery};}
-     else result={user:await store.login(d.email,d.password)};
+     else {
+      // Test de sécurité du 2026-12-11 : 20 mauvais mots de passe en 15 minutes sur un même compte, puis on attend, quelle que soit l'adresse.
+      const fail='login-fail:'+hash(String(d.email||'').toLowerCase().trim()),f=store.get('SELECT * FROM limits WHERE key=?',fail);
+      insist(!f||Date.now()-f.start>=LOGIN_FAIL_MS||f.count<LOGIN_FAILS,'Trop d’essais pour ce compte. Réessayez dans un quart d’heure.',429);
+      try{result={user:await store.login(d.email,d.password)};}catch(e){if(e instanceof Problem&&e.status===401){try{store.rate(fail,LOGIN_FAILS,LOGIN_FAIL_MS);}catch{}}throw e;}}
      const s=store.session(result.user);cookie(res,s.secret,8*3600);if(route.endsWith('/login'))directionPass(res,result.user.id);return json(res,{...result,user:{...result.user,csrf:s.csrf,role:workspace.sessionRole(store,result.user.id)}});
     }
     // Lien de suivi du technicien : public, en lecture seule, limité en débit.
@@ -470,7 +477,7 @@ function createGuardianServer(options={}){
    // Salle du jury : l'application ajoutée à l'écran d'accueil (seul moyen d'avoir les alertes sur iPhone) s'ouvre sur la salle.
    if(route==='/codex/manifest.webmanifest'&&method==='GET'&&/^[A-Z2-9]{6}$/.test(url.searchParams.get('jury')||'')){const m=JSON.parse(fs.readFileSync(path.join(__dirname,'manifest.webmanifest'),'utf8'));m.start_url='/codex/?jury='+url.searchParams.get('jury')+'&source=app';res.writeHead(200,{'Content-Type':TYPES['.webmanifest'],'Cache-Control':'no-cache'});res.end(JSON.stringify(m));return;}
    if(!['GET','HEAD'].includes(method)){res.writeHead(405);res.end();return;}
-   let pathname=decodeURIComponent(url.pathname);if(pathname==='/'){res.writeHead(302,{Location:'/codex/'});res.end();return;}if(pathname.endsWith('/'))pathname+='index.html';
+   let pathname;try{pathname=decodeURIComponent(url.pathname);}catch{throw new Problem(400,'Adresse invalide.');}if(pathname==='/'){res.writeHead(302,{Location:'/codex/'});res.end();return;}if(pathname.endsWith('/'))pathname+='index.html';
    const target=path.resolve(ROOT,'.'+pathname),ext=path.extname(target);insist(target.startsWith(ROOT+path.sep)&&TYPES[ext]&&/^\/(codex\/|src\/|vendor\/|config\.js$|icon\.svg$|index\.html$)/.test(pathname)&&!pathname.split('/').some(p=>p.startsWith('.')),'Introuvable',404);
    // Fichiers fixes : le navigateur garde sa copie et demande seulement « a-t-elle changé ? » (ETag, réponse 304 vide).
    // « no-cache » oblige cette question à chaque visite : jamais d'ancienne version affichée après une mise à jour.
@@ -480,7 +487,7 @@ function createGuardianServer(options={}){
    if(String(req.headers['if-none-match']||'').split(',').map(v=>v.trim()).includes(file.etag)){res.writeHead(304,headers);res.end();return;}
    const zipped=file.gz&&/\bgzip\b/.test(String(req.headers['accept-encoding']||''));if(zipped)headers['Content-Encoding']='gzip';
    const data=zipped?file.gz:file.raw;headers['Content-Length']=data.length;res.writeHead(200,headers);res.end(method==='HEAD'?undefined:data);
-  }catch(e){if(res.headersSent){res.end();return;}json(res,{error:e instanceof Problem?e.message:'Erreur interne. Aucune action confirmée.'},e instanceof Problem?e.status:500);if(!(e instanceof Problem)&&options.onError)options.onError(e);}
+  }catch(e){if(!(e instanceof Problem)&&/cannot be bound to SQLite parameter|Unknown named parameter/.test(e?.message||''))e=new Problem(400,'Requête invalide.');if(res.headersSent){res.end();return;}json(res,{error:e instanceof Problem?e.message:'Erreur interne. Aucune action confirmée.'},e instanceof Problem?e.status:500);if(!(e instanceof Problem)&&options.onError)options.onError(e);}
  };
  const server=options.tls?https.createServer(options.tls,listener):http.createServer(listener);server.on('close',()=>pushLoop.stop());server.requestTimeout=15000;server.headersTimeout=10000;server.maxHeadersCount=60;server.guardianStore=store;const nocTimer=setInterval(()=>{try{store.transaction(()=>{if(options.liveTelemetry&&!store.demoSeeding)noc.refreshTelemetry(store);noc.scan(store);if(!store.demoSeeding)noc.arrivals(store);});}catch(e){options.onError?.(e);}},5000);nocTimer.unref();const expiry=setInterval(()=>{try{approvals.tick(store);}catch(e){if(options.onError)options.onError(e);}},30000);expiry.unref();const forgetJury=()=>{try{jury.forgetWhatsapp(store);}catch(e){options.onError?.(e);}};forgetJury();const cleanup=setInterval(()=>{store.cleanup();forgetJury();},3600000);cleanup.unref();server.on('close',()=>{whatsapp.stop();clearInterval(simTimer);clearInterval(vwTimer);clearInterval(cleanup);clearInterval(nocTimer);clearInterval(expiry);if(!options.store)store.close();});return server;
 }
