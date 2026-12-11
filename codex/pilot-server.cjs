@@ -12,7 +12,7 @@ const workspace=require('./noc-workspace.cjs');
 const roleBar=require('./role-bar.cjs');
 const {id,token,hash,Problem,insist,word,paragraph,number,metrics,diagnose,recording,floorplan,placement}=require('./pilot-model.cjs');
 const ROOT=path.resolve(__dirname,'..'),TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.woff2':'font/woff2','.png':'image/png','.webmanifest':'application/manifest+json','.mp3':'audio/mpeg','.m4a':'audio/mp4','.ogg':'audio/ogg','.opus':'audio/ogg'};
-const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms)),LOGIN_FAILS=20,LOGIN_FAIL_MS=15*60000;
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms)),LOGIN_FAILS=5,LOGIN_FAIL_MS=15*60000;
 // Fichiers fixes gardés en mémoire avec leur empreinte (ETag) et leur version compressée ; relus seulement s'ils changent sur le disque.
 const STATIC=new Map(),ZIP=new Set(['.html','.js','.css','.svg','.json','.webmanifest']);
 async function staticFile(target,ext){const st=await fs.promises.stat(target);if(!st.isFile())throw new Error('pas un fichier');const known=STATIC.get(target);if(known&&known.mtime===st.mtimeMs&&known.size===st.size)return known;
@@ -196,7 +196,7 @@ function createGuardianServer(options={}){
      if(route.endsWith('/register')){insist(store.get('SELECT count(*) AS n FROM users').n<500,'Capacité du pilote atteinte.',409);result=await store.register(d);}
      else if(route.endsWith('/recover')){const u=store.get('SELECT * FROM users WHERE email=?',String(d.email||'').toLowerCase().trim());insist(typeof d.recovery==='string'&&u&&hash(d.recovery)===u.recovery,'Code ou compte incorrect.',401);const pw=await passwordHash(d.password),recovery=token();store.transaction(()=>{insist(store.get('SELECT recovery FROM users WHERE id=?',u.id)?.recovery===hash(d.recovery),'Code déjà utilisé.',401);store.run('UPDATE users SET password=?,recovery=? WHERE id=?',pw,hash(recovery),u.id);store.run('DELETE FROM sessions WHERE user_id=?',u.id);});result={user:{id:u.id,name:u.name,email:u.email},recovery};}
      else {
-      // Test de sécurité du 2026-12-11 : 20 mauvais mots de passe en 15 minutes sur un même compte, puis on attend, quelle que soit l'adresse.
+      // Test de sécurité du 2026-12-11 (5 essais, choix de TAFFO) : 5 mauvais mots de passe en 15 minutes sur un même compte, puis on attend, quelle que soit l'adresse.
       const fail='login-fail:'+hash(String(d.email||'').toLowerCase().trim()),f=store.get('SELECT * FROM limits WHERE key=?',fail);
       insist(!f||Date.now()-f.start>=LOGIN_FAIL_MS||f.count<LOGIN_FAILS,'Trop d’essais pour ce compte. Réessayez dans un quart d’heure.',429);
       try{result={user:await store.login(d.email,d.password)};}catch(e){if(e instanceof Problem&&e.status===401){try{store.rate(fail,LOGIN_FAILS,LOGIN_FAIL_MS);}catch{}}throw e;}}

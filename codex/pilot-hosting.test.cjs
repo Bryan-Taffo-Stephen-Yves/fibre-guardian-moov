@@ -32,7 +32,8 @@ test('Mode hébergé : HTTP est redirigé vers HTTPS, et le cookie de session es
 test('Mode hébergé : la limite de connexions est comptée par visiteur, pas pour tout le proxy',async()=>{
  const {server,port}=await hosted();
  try{
-  const login=ip=>call(port,{method:'POST',path:'/api/auth/login',headers:{...HOSTED,'X-Real-IP':ip},body:{email:'personne@example.test',password:'mauvais-mot-de-passe'}});
+  // Une adresse e-mail différente à chaque essai : on mesure ici la limite par visiteur, pas celle par compte (5 échecs, securite-dec.test.cjs).
+  let n=0;const login=ip=>call(port,{method:'POST',path:'/api/auth/login',headers:{...HOSTED,'X-Real-IP':ip},body:{email:'personne'+(n++)+'@example.test',password:'mauvais-mot-de-passe'}});
   for(let i=0;i<15;i++)assert.equal((await login('41.202.10.1')).status,401);
   assert.equal((await login('41.202.10.1')).status,429,'le même visiteur est freiné');
   assert.equal((await login('41.202.10.2')).status,401,'un autre visiteur n’est pas bloqué');
