@@ -85,7 +85,7 @@ function list(s,uid,now=Date.now()){
 // Étape suivante : agence → « prete » puis « echangee » ; technicien → « envoye » puis « echangee ».
 function advance(s,uid,d,now=Date.now()){
  O.requireOperator(s,uid);
- const r=s.get('SELECT * FROM box_echanges WHERE id=?',d?.id);insist(r,'Demande introuvable.',404);
+ const r=s.get('SELECT * FROM box_echanges WHERE id=?',String(d?.id??''));insist(r,'Demande introuvable.',404);
  const next={demandee:r.mode==='agence'?'prete':'envoye',prete:'echangee',envoye:'echangee'}[r.status];
  insist(next&&d.to===next,'Cette demande a déjà avancé. Rechargez la page.',409);
  s.run('UPDATE box_echanges SET status=?,updated=?,done_by=? WHERE id=?',next,now,uid,r.id);
