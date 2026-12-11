@@ -93,7 +93,7 @@
         h('p', {className: 'gs-advice'}, h('b', null, 'Mon conseil'), plain(f.advice)),
         measures.length > 0 && h('details', {className: 'gs-measures'}, h('summary', null, 'Voir les mesures'), h('dl', {className: 'gs-facts'}, measures.map(x => h('div', {key: x.label}, h('dt', null, x.label), h('dd', null, x.value))))),
         h('div', {className: 'gs-f-actions'},
-          go && h('button', {type: 'button', className: 'gs-btn is-primary', onClick: () => onGo(f)}, f.go.label, h(Icon, {name: 'arrow', size: 16})),
+          go && h('button', {type: 'button', className: 'gs-btn is-primary', onClick: () => onGo(f), disabled: busy}, f.go.label, h(Icon, {name: 'arrow', size: 16})),
           f.signaled ? h('span', {className: 'gs-signaled'}, h(Icon, {name: 'flag', size: 15}), 'Transmis par ' + f.signaled.by + ' à ' + clock(f.signaled.at) + (f.ref ? ' · dans le dossier n° ' + f.ref + ', en attente de décision' : ''))
             : h('button', {type: 'button', className: 'gs-btn' + (go ? '' : ' is-primary'), onClick: () => onSignal(f), disabled: busy}, h(Icon, {name: 'flag', size: 16}), 'Transmettre au responsable'))));
   }
@@ -110,12 +110,22 @@
       catch (e) { setError(e.message || 'Transmission impossible.'); }
       finally { setBusy(false); }
     }
+    // « Valider le plan » valide vraiment ici (le serveur revérifie le droit), puis ouvre le dossier pour envoyer le technicien.
+    async function go(f) {
+      if (f.go.label === 'Valider le plan' && f.go.incidentId && Number.isInteger(f.go.version)) {
+        setBusy(true); setError('');
+        try { await api('/noc/action', 'POST', {id: f.go.incidentId, version: f.go.version, type: 'approve', note: 'Plan validé depuis la page Superviseur.'}); }
+        catch (e) { setError(e.message || 'Validation impossible. Ouvrez le dossier pour réessayer.'); setBusy(false); return; }
+        setBusy(false);
+      }
+      onNavigate(f.go.page, f.go.incidentId);
+    }
     // Les gestes Fair Deal (fair-deal-view.js) sont rangés dans l'onglet « Clients et offres » (7 décembre 2026).
     return h(React.Fragment, null, h('section', {className: 'gs-block', 'aria-labelledby': 'gs-f-title'},
       h('div', {className: 'gs-block-head'}, h('h3', {id: 'gs-f-title'}, 'Ce que j’ai repéré'), h('span', {className: 'gs-count'}, all.length)),
       h('p', {className: 'gs-note'}, 'Classé du plus urgent au moins urgent. Je propose, un responsable décide.'),
       error && h('p', {className: 'gs-error', role: 'alert'}, error),
-      list.length ? h('ul', {className: 'gs-findings'}, list.map(f => h(Finding, {key: f.key, f, open: isOpen(f), busy, onToggle: () => setOpened(isOpen(f) ? '' : f.key), onGo: f => onNavigate(f.go.page, f.go.incidentId), onSignal: signal})))
+      list.length ? h('ul', {className: 'gs-findings'}, list.map(f => h(Finding, {key: f.key, f, open: isOpen(f), busy, onToggle: () => setOpened(isOpen(f) ? '' : f.key), onGo: go, onSignal: signal})))
         : h('p', {className: 'gs-empty'}, 'Rien à signaler : toutes les box ont une bonne lumière et aucun dossier n’est ouvert.'),
       hidden > 0 && h('button', {type: 'button', className: 'gs-more', 'aria-expanded': more, onClick: () => setMore(!more)}, more ? 'Montrer seulement l’urgent' : 'Voir aussi ' + several(hidden, 'un signalement pour info', 'signalements pour info'))));
   }

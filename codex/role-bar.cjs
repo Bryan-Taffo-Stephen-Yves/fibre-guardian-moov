@@ -24,7 +24,7 @@ const ROLES=[
  {key:'conseiller',label:'Conseiller',email:staff('agent'),role:'agent',open:true,page:'?portal=moov&section=operations'},
  {key:'technicien',label:'Technicien',email:DEMO.technician.email,role:'technician',open:true,page:'?portal=client&section=home'},
  {key:'superviseur',label:'Superviseur',email:staff('supervisor'),role:'supervisor',open:true,page:'?portal=moov&section=superviseur'},
- {key:'direction',label:'Direction',email:DEMO.admin.email,role:'admin',open:false,page:'?portal=moov&section=operations',login:'?portal=moov&compte=direction'}
+ {key:'direction',label:'Direction',email:DEMO.admin.email,role:'admin',open:false,page:'?portal=moov&section=superviseur&vue=rapport',login:'?portal=moov&compte=direction'}
 ];
 const enabled=()=>String(process.env.GUARDIAN_DEMO_ACCOUNTS||'').toLowerCase()!=='off';
 const pinSet=()=>/^\d{4,12}$/.test(String(process.env.GUARDIAN_DIRECTION_PIN||''));

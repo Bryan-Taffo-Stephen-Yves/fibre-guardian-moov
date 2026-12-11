@@ -28,6 +28,8 @@ function harness(data=fixture(),respond,saved='[]'){
   posts:()=>calls.filter(c=>c.method==='POST')};
 }
 
+// Les filtres « Clients », « À valider »… sont devenus les cases du haut : la case « Dossiers clients » filtre la file.
+const tile=(h,re)=>h.all(n=>n.type==='button'&&n.props.className?.startsWith('oc-metric')).find(n=>re.test(text(n))).props,clientsTile=h=>tile(h,/Dossiers clients/);
 test('La file distingue tous les périmètres sans inventer les statistiques',()=>{
  const h=harness(),queue=fixture().queue;
  const selected=h.exports.selectQueue(queue,{filter:'tickets'});assert.equal(selected.length,1);assert.equal(selected[0].kind,'ticket');
@@ -38,7 +40,7 @@ test('La file distingue tous les périmètres sans inventer les statistiques',()
  assert.equal(h.all(n=>n.type==='h1').length,0,'Le titre de page reste dans le shell');
  assert.match(text(h.tree),/Responsable de supervision/);
  assert.deepEqual(h.selectedCalls,['incident:I1']);
- h.button('Clients').props.onClick();h.render();assert.deepEqual(h.selectedCalls,['incident:I1','ticket:T1']);
+ clientsTile(h).onClick();h.render();assert.deepEqual(h.selectedCalls,['incident:I1','ticket:T1']);
 });
 
 test('Une clôture support ou administrative ne constitue pas une réparation réseau',()=>{
@@ -49,10 +51,10 @@ test('Une clôture support ou administrative ne constitue pas une réparation r�
  assert.equal(workflow({kind:'ticket',status:'resolved',terminal:true}).stages.at(-1),'Clôture support');
 });
 
-test('La prise en charge attend une confirmation et transmet les deux versions',async()=>{
- const h=harness();await tick();h.button('Prendre en charge').props.onClick();assert.equal(h.posts().length,0);h.render();
- assert.match(text(h.find(n=>n.props.role==='dialog')),/ne dépêche pas de technicien/);
- await h.button('Confirmer').props.onClick();
+// Audit des portails (11 décembre 2026) : prendre un dossier est sans risque, il part tout de suite, sans fenêtre de confirmation.
+test('La prise en charge part en un toucher et transmet les deux versions',async()=>{
+ const h=harness();await tick();await h.button('Prendre en charge').props.onClick();h.render();
+ assert.equal(h.find(n=>n.props.role==='dialog'),undefined);
  assert.equal(h.posts().length,1);assert.deepEqual(JSON.parse(JSON.stringify(h.posts()[0])),{route:'/noc/workspace/action',method:'POST',body:{key:'incident:I1',version:4,sourceVersion:8,type:'claim',confirm:true}});
 });
 
@@ -64,7 +66,7 @@ test('Passer d’une note interne à un message client efface le brouillon',()=>
 });
 
 test('Le traitement client change de statut avec une réponse publique confirmée',async()=>{
- const h=harness();await tick();h.button('Clients').props.onClick();h.render();h.button('Faire avancer').props.onClick();h.render();
+ const h=harness();await tick();clientsTile(h).onClick();h.render();h.button('Faire avancer').props.onClick();h.render();
  h.find(n=>n.type==='textarea').props.onChange({target:{value:'Pouvez-vous préciser le voyant de la box ?'}});h.find(n=>n.type==='select'&&n.props.value==='in_progress').props.onChange({target:{value:'waiting_customer'}});h.render();
  const form=h.find(n=>n.type==='form'&&nodes(n,c=>c.type==='textarea').length);form.props.onSubmit({preventDefault(){}});assert.equal(h.posts().length,0);h.render();
  assert.match(text(h.find(n=>n.props.role==='dialog')),/Message visible par le client/);await h.button('Confirmer').props.onClick();
@@ -97,7 +99,7 @@ test('Le polling n’est pas réinitialisé par une nouvelle fonction api du par
 
 test('Un ancien poll ne remplace jamais le résultat plus récent d’une action',async()=>{
  const gate=deferred(),latest=fixture();latest.queue[0].owner={id:'U1',name:'Awa'};const h=harness(fixture(),async(route,method)=>method==='POST'?latest:gate.promise);
- h.button('Prendre en charge').props.onClick();h.render();await h.button('Confirmer').props.onClick();assert.equal(h.state[0].queue[0].owner.name,'Awa');
+ await h.button('Prendre en charge').props.onClick();assert.equal(h.state[0].queue[0].owner.name,'Awa');
  gate.resolve(fixture());await tick();assert.equal(h.state[0].queue[0].owner.name,'Awa');
 });
 
@@ -155,7 +157,7 @@ test('Le terrain voit les compteurs et filtres de ses missions, pas ceux du supp
 test('Une erreur d’action reste affichée après les polls, jusqu’à l’actualisation manuelle',async()=>{
  const data=fixture(),failure=Object.assign(new Error('Terminez la checklist avant de déclarer la réparation.'),{status:409});
  const h=harness(data,async(route,method)=>{if(method==='POST')throw failure;return data;});await tick();
- h.button('Prendre en charge').props.onClick();h.render();await h.button('Confirmer').props.onClick();h.render();
+ await h.button('Prendre en charge').props.onClick();h.render();
  assert.equal(h.state[3],failure.message);assert.equal(h.button('Prendre en charge').props.disabled,true);
  await h.intervals[0]();h.render();assert.equal(h.state[3],failure.message);assert.match(text(h.find(n=>n.props.role==='alert')),/Terminez la checklist/);assert.equal(h.button('Prendre en charge').props.disabled,true);
  await h.button('Réessayer').props.onClick();h.render();assert.equal(h.state[3],'');assert.equal(h.find(n=>n.props.role==='alert'),undefined);assert.equal(h.button('Prendre en charge').props.disabled,false);
@@ -163,8 +165,8 @@ test('Une erreur d’action reste affichée après les polls, jusqu’à l’act
 
 test('Changer de dossier efface l’erreur d’action précédente, sans masquer les erreurs de lecture',async()=>{
  const data=fixture();const h=harness(data,async(route,method)=>{if(method==='POST')throw Object.assign(new Error('Action refusée sur I1'),{status:409});return data;});await tick();
- h.button('Prendre en charge').props.onClick();h.render();await h.button('Confirmer').props.onClick();h.render();assert.equal(h.state[3],'Action refusée sur I1');
- h.button('Clients').props.onClick();h.render();h.render();assert.equal(h.state[3],'');assert.equal(h.selectedCalls.at(-1),'ticket:T1');
+ await h.button('Prendre en charge').props.onClick();h.render();assert.equal(h.state[3],'Action refusée sur I1');
+ clientsTile(h).onClick();h.render();h.render();assert.equal(h.state[3],'');assert.equal(h.selectedCalls.at(-1),'ticket:T1');
 });
 
 test('Une erreur de lecture disparaît au prochain poll réussi',async()=>{
@@ -184,7 +186,7 @@ test('Un lien du copilote ouvre exactement le dossier demandé, malgré les filt
 
 test('Le retour de sélection au parent ne rejoue pas un ancien lien et ne crée pas de boucle',()=>{
  const h=harness(),request={key:'ticket:T1'};h.render({selectionRequest:request});h.render();
- h.button('À valider').props.onClick();h.render();assert.equal(h.selectedCalls.at(-1),'incident:I1');
+ tile(h,/Plans à valider/).onClick();h.render();assert.equal(h.selectedCalls.at(-1),'incident:I1');
  const before=h.selectedCalls.length;h.render({selectionRequest:request,onSelectionChange:key=>h.selectedCalls.push(key)});h.render();
  assert.equal(h.state[6],'approval');assert.equal(h.selectedCalls.length,before);assert.equal(h.intervals.length,1);
  // Une nouvelle activation du même lien constitue bien une nouvelle demande.

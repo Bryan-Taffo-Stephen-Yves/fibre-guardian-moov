@@ -44,7 +44,8 @@
 
   function Banner({alerts = [], onOpen}) {
     const [seen, setSeen] = useState(readSeen), [now, setNow] = useState(Date.now()), rung = useRef(new Set());
-    const live = alerts.filter(a => !seen.has(a.id) && Date.now() - a.detectedAt < FRESH);
+    // La panne qui prive le plus de foyers passe en tête (20 box éteintes avant un réseau saturé), puis la plus récente.
+    const live = alerts.filter(a => !seen.has(a.id) && Date.now() - a.detectedAt < FRESH).sort((a, b) => (b.offline || 0) - (a.offline || 0) || b.detectedAt - a.detectedAt);
     useEffect(() => { if (!live.length) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [live.length]);
     // Son et titre d'onglet seulement pour une panne repérée pendant que la page est ouverte.
     useEffect(() => {

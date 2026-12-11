@@ -146,7 +146,10 @@ function redeem(s,uid,d,now=Date.now()){
 function summary(s,uid,now=Date.now()){
  O.requireOperator(s,uid);
  const staff=new Set([...s.all('SELECT user_id FROM operator_grants'),...s.all('SELECT user_id FROM noc_field_accounts')].map(r=>r.user_id));
- const users=s.all('SELECT DISTINCT f.user_id,u.name FROM fidelite_factures f JOIN users u ON u.id=f.user_id').filter(u=>!staff.has(u.user_id));
+ // Mêmes clients que la carte « Clients à garder » (retention.cjs) : ceux qui ont une facture et tous les abonnés des quartiers.
+ // Un abonné sans facture encore payée compte au niveau Bronze, avec 0 point (16 clients des deux côtés, plus 16 contre 12).
+ const members=s.get("SELECT name FROM sqlite_master WHERE type='table' AND name='noc_members'")?s.all('SELECT m.user_id,u.name FROM noc_members m JOIN users u ON u.id=m.user_id'):[];
+ const seen=new Set(),users=[...s.all('SELECT DISTINCT f.user_id,u.name FROM fidelite_factures f JOIN users u ON u.id=f.user_id'),...members].filter(u=>!staff.has(u.user_id)&&!seen.has(u.user_id)&&seen.add(u.user_id));
  const tiers=Object.fromEntries(TIERS.map(t=>[t.id,0]));let points=0;
  for(const u of users){const l=ledger(s,u.user_id,now);tiers[tierOf(l).id]++;points+=l.points;}
  const month=s.all('SELECT paid_at,channel FROM fidelite_factures WHERE month=?',monthOf(now)).filter(r=>r.paid_at);

@@ -185,3 +185,11 @@ html:root .tv .tv-toast{top:calc(84px + env(safe-area-inset-top));bottom:auto!im
 @media(prefers-reduced-motion:reduce){.tv-sheet-box{animation:none}.tv-fold summary:after{transition:none}}
 .tv-me-row{grid-template-columns:auto 1fr}
 .tv-me-row .tv-chip{grid-column:2;justify-self:start}
+/* Audit des portails (11 décembre 2026) : « Je suis bloqué » et joindre le client de l'installation. */
+.tv-stuck{margin-top:12px;padding:4px 14px;border:1px solid var(--moov-warning-300);border-radius:14px;background:var(--moov-warning-100)}
+.tv-stuck summary{display:flex;align-items:center;gap:8px;min-height:48px;font-weight:600;font-size:15.5px;color:var(--moov-warning-700);cursor:pointer;list-style:none}
+.tv-stuck summary::-webkit-details-marker{display:none}
+.tv-stuck summary:focus-visible{outline:3px solid var(--moov-focus);outline-offset:2px;border-radius:10px}
+.tv-stuck p{margin:0 0 10px;font-size:14.5px;line-height:1.4;color:var(--moov-ink)}
+.tv-stuck .tv-chips{margin-bottom:12px}
+.tv-call{display:grid;gap:8px;margin-top:12px}
