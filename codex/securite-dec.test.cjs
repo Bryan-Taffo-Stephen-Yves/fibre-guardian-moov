@@ -37,11 +37,11 @@ test('derrière Render, un X-Real-IP inventé ne contourne plus la limite d’es
   } finally { await close(); }
 });
 
-test('mot de passe deviné : 20 échecs en 15 minutes sur un compte, puis attente, même en changeant d’adresse ; le bon mot de passe ne passe pas non plus', async () => {
+test('mot de passe deviné : 5 échecs en 15 minutes sur un compte, puis attente, même en changeant d’adresse ; le bon mot de passe ne passe pas non plus', async () => {
   const {s, port, close} = await start({proxy: true, origin: 'https://fg.test'});
   try {
     await s.register({email: 'direction@example.test', name: 'Direction', password: 'le-vrai-mot-de-passe-2026'});
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 5; i++) {
       const r = await call(port, 'POST', '/api/auth/login', {headers: {...hosted, 'CF-Connecting-IP': '41.1.' + Math.floor(i / 10) + '.' + i}, body: {email: 'Direction@example.test', password: 'essai-' + i}});
       assert.equal(r.status, 401);
     }
@@ -55,7 +55,7 @@ test('mot de passe deviné : 20 échecs en 15 minutes sur un compte, puis attent
   } finally { await close(); }
 });
 
-test('un bon mot de passe après quelques erreurs passe toujours (les échecs ne bloquent qu’au-delà de 20)', async () => {
+test('un bon mot de passe après quelques erreurs passe toujours (les échecs ne bloquent qu’au-delà de 5)', async () => {
   const {s, port, close} = await start();
   try {
     await s.register({email: 'kader@example.test', name: 'Kader', password: 'kader-mot-de-passe-2026'});
