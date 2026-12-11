@@ -112,7 +112,7 @@ function list(s,uid,now=Date.now()){
 // Un conseiller (ou un responsable pour le niveau 2 et plus) répond : le client est prévenu.
 function answer(s,uid,d,now=Date.now()){
  const role=O.requireOperator(s,uid);
- const r=s.get('SELECT * FROM reclamations WHERE id=?',d?.id);
+ const r=s.get('SELECT * FROM reclamations WHERE id=?',String(d?.id??''));
  insist(r,'Réclamation introuvable.',404);insist(r.status==='open','Cette réclamation a déjà une réponse.',409);
  insist(r.level<2||['admin','supervisor'].includes(role),'Un responsable doit répondre à cette réclamation.',403);
  insist(typeof d.outcome==='string'&&Object.hasOwn(OUTCOMES,d.outcome),'Choisissez ce qui a été fait.');
